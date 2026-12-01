@@ -38,6 +38,40 @@ public record Message
     public MessageDataId MessageId =>
         (MessageChain!.Messages.FirstOrDefault(m => m.Type == MessageDataType.Id) as MessageDataId)!;
 
+    public long? QuoteId
+    {
+        get
+        {
+            var quote = MessageChain?.Messages.FirstOrDefault(m => m.Type == MessageDataType.Quote) as MessageDataOneBotSegment;
+            if (quote is null || !quote.Data.TryGetValue("id", out var raw) || raw is null) return null;
+
+            return raw switch
+            {
+                long l => l,
+                int i => i,
+                string s when long.TryParse(s, out var parsed) => parsed,
+                _ => long.TryParse(raw.ToString(), out var fallback) ? fallback : null
+            };
+        }
+    }
+
+    public string? ForwardId
+    {
+        get
+        {
+            var forward = MessageChain?.Messages.FirstOrDefault(m => m.Type == MessageDataType.Forward) as MessageDataOneBotSegment;
+            if (forward is null) return null;
+
+            if (forward.Data.TryGetValue("id", out var raw) && raw is not null)
+            {
+                var id = raw.ToString();
+                if (!string.IsNullOrWhiteSpace(id)) return id;
+            }
+
+            return null;
+        }
+    }
+
     /// <summary>
     ///     消息在哪，群或者私聊
     /// </summary>
@@ -115,6 +149,11 @@ public record Message
     public void Reply(string text, bool quote = true)
     {
         Reply(MessageChain.FromText(text), quote);
+    }
+
+    public Task<long?> ReplyWithIdAsync(string text, bool quote = true)
+    {
+        return _sender.ReplyWithIdAsync(text, this, quote && MessageChain!.CanBeReferenced);
     }
 
     #endregion

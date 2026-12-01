@@ -48,6 +48,21 @@ public class MessageSenderProvider(MessageQueueProvider queue)
         await Reply(MessageChain.FromText(text), recv, quote);
     }
 
+    public async Task<long?> ReplyWithIdAsync(MessageChain message, Entity.Message.Message recv, bool quote = true)
+    {
+        var tcs = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Send(new MessageToSend(message, recv.Type, recv.Location, quote ? recv.MessageId.Id : null)
+        {
+            SentMessageId = tcs
+        });
+        return await tcs.Task;
+    }
+
+    public Task<long?> ReplyWithIdAsync(string text, Entity.Message.Message recv, bool quote = true)
+    {
+        return ReplyWithIdAsync(MessageChain.FromText(text), recv, quote);
+    }
+
     /// <summary>
     ///     回复群里的消息，但是通过临时消息的方法发出
     /// </summary>

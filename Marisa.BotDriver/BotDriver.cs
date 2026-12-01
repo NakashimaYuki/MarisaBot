@@ -127,6 +127,12 @@ public abstract class BotDriver(
     /// </summary>
     protected abstract Task SendMessage();
 
+    public virtual Task<Message?> GetMessageAsync(long messageId, CancellationToken cancellationToken = default)
+        => Task.FromResult<Message?>(null);
+
+    public virtual Task<IReadOnlyList<ForwardedMessageNode>?> GetForwardMessagesAsync(string forwardId, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<ForwardedMessageNode>?>(null);
+
     /// <summary>
     /// 登录
     /// </summary>

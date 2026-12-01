@@ -92,25 +92,17 @@ public class OneBotBackend : BotDriver.BotDriver
 
         async Task SendQueuedMessageSafely(MessageToSend s)
         {
+            long? sentId = null;
             try
             {
-                switch (s.Type)
+                sentId = s.Type switch
                 {
-                    case MessageType.GroupMessage:
-                        await SendGroupMessage(s.MessageChain, s.ReceiverId, s.QuoteId);
-                        break;
-                    case MessageType.FriendMessage:
-                        await SendFriendMessage(s.MessageChain, s.ReceiverId, s.QuoteId);
-                        break;
-                    case MessageType.TempMessage:
-                        await SendTempMessage(s.MessageChain, s.ReceiverId, s.GroupId, s.QuoteId);
-                        break;
-                    case MessageType.StrangerMessage:
-                        await SendFriendMessage(s.MessageChain, s.ReceiverId, s.QuoteId);
-                        break;
-                    default:
-                        throw new InvalidEnumArgumentException();
-                }
+                    MessageType.GroupMessage => await SendGroupMessage(s.MessageChain, s.ReceiverId, s.QuoteId),
+                    MessageType.FriendMessage => await SendFriendMessage(s.MessageChain, s.ReceiverId, s.QuoteId),
+                    MessageType.TempMessage => await SendTempMessage(s.MessageChain, s.ReceiverId, s.GroupId, s.QuoteId),
+                    MessageType.StrangerMessage => await SendFriendMessage(s.MessageChain, s.ReceiverId, s.QuoteId),
+                    _ => throw new InvalidEnumArgumentException()
+                };
             }
             catch (OperationCanceledException) when (ShutdownToken.IsCancellationRequested)
             {
@@ -123,29 +115,37 @@ public class OneBotBackend : BotDriver.BotDriver
             {
                 _logger.Error(ex, $"Failed to send {s.Type} to {DescribeTarget(s)}: {s.MessageChain}");
             }
+            finally
+            {
+                s.SentMessageId?.TrySetResult(sentId);
+            }
         }
 
-        async Task SendGroupMessage(MessageChain message, long target, long? quote = null)
+        async Task<long?> SendGroupMessage(MessageChain message, long target, long? quote = null)
         {
             _logger.Info($"{target} <= {message}");
-            await SendAction("send_group_msg", new Dictionary<string, object?>
+            var data = await SendAction("send_group_msg", new Dictionary<string, object?>
             {
                 ["group_id"] = target.ToString(),
                 ["message"] = ConstructSegments(quote, message)
             });
+            var id = ReadLong(data, "message_id");
+            return id != 0 ? id : null;
         }
 
-        async Task SendFriendMessage(MessageChain message, long target, long? quote = null)
+        async Task<long?> SendFriendMessage(MessageChain message, long target, long? quote = null)
         {
             _logger.Info($"{target} <- {message}");
-            await SendAction("send_private_msg", new Dictionary<string, object?>
+            var data = await SendAction("send_private_msg", new Dictionary<string, object?>
             {
                 ["user_id"] = target.ToString(),
                 ["message"] = ConstructSegments(quote, message)
             });
+            var id = ReadLong(data, "message_id");
+            return id != 0 ? id : null;
         }
 
-        async Task SendTempMessage(MessageChain message, long target, long? groupId, long? quote = null)
+        async Task<long?> SendTempMessage(MessageChain message, long target, long? groupId, long? quote = null)
         {
             _logger.Info($"{target} <-[temp:{groupId}] {message}");
 
@@ -161,7 +161,9 @@ public class OneBotBackend : BotDriver.BotDriver
                 parameters["group_id"] = groupId.Value.ToString();
             }
 
-            await SendAction("send_private_msg", parameters);
+            var data = await SendAction("send_private_msg", parameters);
+            var id = ReadLong(data, "message_id");
+            return id != 0 ? id : null;
         }
     }
 
@@ -193,6 +195,186 @@ public class OneBotBackend : BotDriver.BotDriver
         _receiveTask = Task.Run(ReceiveLoop, ShutdownToken);
         await InitializeSelfInfo();
         await base.Invoke();
+    }
+
+    public override async Task<Message?> GetMessageAsync(long messageId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var data = await SendAction("get_msg", new Dictionary<string, object?>
+            {
+                ["message_id"] = messageId.ToString()
+            });
+            return ConvertMessageEvent(data, isSentBySelf: true, ignoreUnknownSegments: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn("Failed to fetch message {0} via OneBot get_msg ({1}: {2})", messageId, ex.GetType().Name, ex.Message);
+            return null;
+        }
+    }
+
+    public override async Task<IReadOnlyList<ForwardedMessageNode>?> GetForwardMessagesAsync(string forwardId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var data = await SendAction("get_forward_msg", new Dictionary<string, object?>
+            {
+                ["id"] = forwardId
+            });
+            return ParseForwardMessages(data);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn("Failed to fetch forward message {0} via OneBot get_forward_msg ({1}: {2})", forwardId, ex.GetType().Name, ex.Message);
+            return null;
+        }
+    }
+
+    public static IReadOnlyList<ForwardedMessageNode> ParseForwardMessages(JsonElement data)
+    {
+        if (data.ValueKind == JsonValueKind.Array)
+            return ParseForwardNodeArray(data);
+
+        if (data.ValueKind != JsonValueKind.Object)
+            return [];
+
+        if (data.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Array)
+            return ParseForwardNodeArray(messages);
+
+        if (data.TryGetProperty("message", out var messageArray) && messageArray.ValueKind == JsonValueKind.Array)
+            return ParseForwardNodeArray(messageArray);
+
+        return [];
+    }
+
+    private static List<ForwardedMessageNode> ParseForwardNodeArray(JsonElement array)
+    {
+        var result = new List<ForwardedMessageNode>();
+        foreach (var item in array.EnumerateArray())
+        {
+            var parsed = ParseForwardNode(item);
+            if (parsed is not null)
+            {
+                result.Add(parsed);
+            }
+        }
+
+        return result;
+    }
+
+    private static ForwardedMessageNode? ParseForwardNode(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object) return null;
+
+        var payload = ReadString(item, "type") == "node" &&
+                      item.TryGetProperty("data", out var nodeData) &&
+                      nodeData.ValueKind == JsonValueKind.Object
+            ? nodeData
+            : item;
+
+        var sender = payload.TryGetProperty("sender", out var senderEl) && senderEl.ValueKind == JsonValueKind.Object
+            ? senderEl
+            : default;
+
+        var senderId = ReadLong(payload, "user_id");
+        if (senderId == 0) senderId = ReadLong(payload, "uin");
+        if (senderId == 0 && sender.ValueKind == JsonValueKind.Object) senderId = ReadLong(sender, "user_id");
+
+        var senderName = ReadString(payload, "nickname")
+                         ?? ReadString(payload, "name")
+                         ?? (sender.ValueKind == JsonValueKind.Object
+                             ? ReadString(sender, "card") ?? ReadString(sender, "nickname")
+                             : null)
+                         ?? (senderId != 0 ? senderId.ToString() : "群友");
+
+        var unixTime = ReadLong(payload, "time");
+        DateTimeOffset? timestamp = unixTime > 0 ? DateTimeOffset.FromUnixTimeSeconds(unixTime) : null;
+
+        var textParts = new List<string>();
+        var images = new List<MessageDataImage>();
+        var nestedIds = new List<string>();
+        var inlineNested = new List<ForwardedMessageNode>();
+
+        JsonElement content = default;
+        if (payload.TryGetProperty("content", out var contentProp))
+            content = contentProp;
+        else if (payload.TryGetProperty("message", out var messageProp))
+            content = messageProp;
+
+        if (content.ValueKind == JsonValueKind.String)
+        {
+            var s = content.GetString();
+            if (!string.IsNullOrWhiteSpace(s)) textParts.Add(s.Trim());
+        }
+        else if (content.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var seg in content.EnumerateArray())
+            {
+                if (seg.ValueKind != JsonValueKind.Object) continue;
+                var segType = ReadString(seg, "type");
+                var segData = seg.TryGetProperty("data", out var sd) && sd.ValueKind == JsonValueKind.Object ? sd : default;
+
+                switch (segType)
+                {
+                    case "text":
+                    {
+                        var t = ReadString(segData, "text");
+                        if (!string.IsNullOrWhiteSpace(t)) textParts.Add(t.Trim());
+                        break;
+                    }
+                    case "image":
+                        images.Add(ConvertImageSegment(segData));
+                        break;
+                    case "forward":
+                    {
+                        if (segData.ValueKind == JsonValueKind.Object &&
+                            segData.TryGetProperty("content", out var nestedContent) &&
+                            nestedContent.ValueKind == JsonValueKind.Array)
+                        {
+                            inlineNested.AddRange(ParseForwardNodeArray(nestedContent));
+                        }
+                        else
+                        {
+                            var nestedId = ReadString(segData, "id");
+                            if (!string.IsNullOrWhiteSpace(nestedId)) nestedIds.Add(nestedId);
+                        }
+
+                        break;
+                    }
+                    case "node":
+                    {
+                        var nestedNode = ParseForwardNode(seg);
+                        if (nestedNode is not null) inlineNested.Add(nestedNode);
+                        break;
+                    }
+                    case "at":
+                    {
+                        var name = ReadString(segData, "name") ?? ReadString(segData, "qq");
+                        if (!string.IsNullOrWhiteSpace(name)) textParts.Add($"@{name}");
+                        break;
+                    }
+                    case "record":
+                        textParts.Add("[语音]");
+                        break;
+                    case "video":
+                        textParts.Add("[视频]");
+                        break;
+                    case "file":
+                    {
+                        var fileName = ReadString(segData, "file") ?? ReadString(segData, "name");
+                        textParts.Add(string.IsNullOrWhiteSpace(fileName) ? "[文件]" : $"[文件:{fileName}]");
+                        break;
+                    }
+                }
+            }
+        }
+
+        var text = string.Join(' ', textParts).Trim();
+        if (string.IsNullOrEmpty(text) && images.Count == 0 && nestedIds.Count == 0 && inlineNested.Count == 0)
+            return null;
+
+        return new ForwardedMessageNode(senderName, senderId, timestamp, text, images, nestedIds, inlineNested);
     }
 
     public override void Stop()
@@ -337,9 +519,14 @@ public class OneBotBackend : BotDriver.BotDriver
         }
     }
 
-    private Message? ConvertMessageEvent(JsonElement root, bool isSentBySelf = false)
+    private Message? ConvertMessageEvent(JsonElement root, bool isSentBySelf = false, bool ignoreUnknownSegments = false)
     {
+        var sender = root.TryGetProperty("sender", out var senderElement) ? senderElement : default;
         var senderId = ReadLong(root, "user_id");
+        if (senderId == 0 && sender.ValueKind == JsonValueKind.Object)
+        {
+            senderId = ReadLong(sender, "user_id");
+        }
         if (!isSentBySelf && senderId == _selfId) return null;
 
         var messageType = ReadString(root, "message_type");
@@ -362,7 +549,11 @@ public class OneBotBackend : BotDriver.BotDriver
             foreach (var segment in rawMessage.EnumerateArray())
             {
                 var converted = ConvertSegment(segment);
-                if (converted is null) return null;
+                if (converted is null)
+                {
+                    if (ignoreUnknownSegments) continue;
+                    return null;
+                }
                 if (converted.Type != MessageDataType.Unknown)
                 {
                     ds.Add(converted);
@@ -374,7 +565,6 @@ public class OneBotBackend : BotDriver.BotDriver
             return null;
         }
 
-        var sender = root.TryGetProperty("sender", out var senderElement) ? senderElement : default;
         var senderName = ReadString(sender, "card") ?? ReadString(sender, "nickname") ?? string.Empty;
         var role = ReadString(sender, "role") ?? string.Empty;
 

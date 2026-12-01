@@ -9,6 +9,7 @@ public class MessageToSend
     public long ReceiverId;
     public long? GroupId;
     public long? QuoteId;
+    public TaskCompletionSource<long?>? SentMessageId { get; init; }
 
     public MessageToSend(MessageChain messageChain, MessageType type, long receiverId, long? quoteId)
     {
