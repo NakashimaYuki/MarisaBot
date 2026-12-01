@@ -40,6 +40,7 @@ public class Translate : MarisaPluginBase, IHandleCommonException
         switch (CommonExceptionHandler.UnwrapCommonException(exception))
         {
             case FlurlHttpTimeoutException:
+            case TimeoutException:
                 message.Reply("超时");
                 break;
             case FlurlHttpException e:
