@@ -44,7 +44,7 @@
                                 v-if="draft.player.trophyName"
                                 :name="draft.player.trophyName"
                                 :color="draft.player.trophyColor"
-                                size="sm"
+                                size="md"
                             />
                             <img v-if="danBadge" :src="danBadge" alt="" class="ys-dan-badge"/>
                         </div>
@@ -308,6 +308,7 @@
 
         <!-- Section: Dark Obsidian Gallery Showcase — 2026 Achieved Plates -->
         <section
+            v-if="achievedPlateItems.length > 0"
             class="ys-gallery-band"
             :class="{ 'is-active': interactive && activeSection === 'plates' }"
             @click="onSelect('plates')"
@@ -324,7 +325,7 @@
                     </div>
                 </div>
 
-                <div v-if="achievedPlateItems.length > 0" class="ys-plate-grid" :style="plateGridStyle">
+                <div class="ys-plate-grid" :style="plateGridStyle">
                     <div v-for="plate in achievedPlateItems" :key="plate.key" class="ys-plate-item">
                         <div class="ys-plate-frame">
                             <img v-if="plate.image" :src="plate.image" :alt="plate.key" class="ys-plate-img"/>
@@ -333,11 +334,16 @@
                         <div class="ys-plate-name">{{ plate.key }}</div>
                     </div>
                 </div>
-
-                <div v-else class="ys-gallery-empty">
-                    {{ interactive ? '点击勾选在 DX2026 版本中新取得的牌子' : 'DX2026 版本暂未登记新取得的牌子' }}
-                </div>
             </div>
+        </section>
+
+        <section
+            v-else-if="interactive"
+            class="ys-gallery-omitted"
+            :class="{ 'is-active': activeSection === 'plates' }"
+            @click="onSelect('plates')"
+        >
+            <span>2026 取得牌子：无（导出图片时将自动隐藏此板块，点击可勾选）</span>
         </section>
 
         <!-- Section: Next Version Wishlist (Asymmetric CiRCLE Folio) -->
@@ -404,6 +410,7 @@
                             <mai-trophy-plate
                                 :name="draft.wishlist.trophy.name"
                                 :color="draft.wishlist.trophy.color"
+                                size="lg"
                                 block
                             />
                             <div class="ys-col-caption">
@@ -454,7 +461,7 @@
                             <span v-if="targetDeltaLabel" class="ys-target-gap ys-num">{{ targetDeltaLabel }}</span>
                         </div>
                         <div class="ys-target-ra-body">
-                            <mai-dx-rating-plate :rating="targetRatingVal" :width="244"/>
+                            <mai-dx-rating-plate :rating="targetRatingVal" :width="238"/>
                             <div class="ys-target-metrics ys-num">
                                 <div class="ys-target-metric">
                                     <small>当前</small>
@@ -846,8 +853,8 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-avatar {
-    width: 86px;
-    height: 86px;
+    width: 92px;
+    height: 92px;
     border-radius: 18px;
     overflow: hidden;
     flex-shrink: 0;
@@ -869,7 +876,7 @@ function onSelectHighlight(index: number) {
     align-items: center;
     justify-content: center;
     font-family: 'Torus', 'Microsoft YaHei', sans-serif;
-    font-size: 32px;
+    font-size: 36px;
     font-weight: 700;
     color: #5b6990;
     background: linear-gradient(135deg, #e5edfb, #f1eaf9);
@@ -889,7 +896,7 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-dan-badge {
-    height: 30px;
+    height: 34px;
     width: auto;
     object-fit: contain;
     filter: drop-shadow(0 2px 5px rgba(20, 25, 43, 0.2));
@@ -904,7 +911,7 @@ function onSelectHighlight(index: number) {
 
 .ys-nickname {
     font-family: 'Torus', 'Microsoft YaHei', sans-serif;
-    font-size: 34px;
+    font-size: 40px;
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.015em;
@@ -916,8 +923,8 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-equipped-plate {
-    width: 192px;
-    height: 31px;
+    width: 196px;
+    height: 32px;
     border-radius: 5px;
     overflow: hidden;
     flex-shrink: 0;
@@ -940,8 +947,8 @@ function onSelectHighlight(index: number) {
 .ys-year-watermark {
     position: absolute;
     right: -4px;
-    bottom: 24px;
-    font-size: 92px;
+    bottom: 26px;
+    font-size: 98px;
     font-weight: 700;
     line-height: 0.85;
     letter-spacing: -0.04em;
@@ -954,9 +961,9 @@ function onSelectHighlight(index: number) {
     position: relative;
     margin: 0;
     font-family: 'Torus', 'Microsoft YaHei', sans-serif;
-    font-size: 33px;
+    font-size: 38px;
     font-weight: 700;
-    line-height: 1.15;
+    line-height: 1.14;
     letter-spacing: -0.01em;
     color: var(--ink);
 }
@@ -964,7 +971,7 @@ function onSelectHighlight(index: number) {
 .ys-title-meta {
     position: relative;
     margin-top: 6px;
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 400;
     letter-spacing: 0.03em;
     color: var(--ink-2);
@@ -972,7 +979,11 @@ function onSelectHighlight(index: number) {
 
 /* Section Headers — Quiet, Typographic, Crisp Weight Contrast */
 .ys-section {
-    padding: 36px 54px 44px;
+    padding: 38px 54px 46px;
+}
+
+.ys-highlights + .ys-wishlist {
+    border-top: 1px solid var(--rule);
 }
 
 .ys-sec-head {
@@ -991,7 +1002,7 @@ function onSelectHighlight(index: number) {
 .ys-sec-title {
     margin: 0;
     font-family: 'Torus', 'Microsoft YaHei', sans-serif;
-    font-size: 24px;
+    font-size: 29px;
     font-weight: 700;
     letter-spacing: -0.01em;
     color: var(--ink);
@@ -1002,16 +1013,16 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-sec-caption {
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 400;
-    color: var(--ink-3);
+    color: var(--ink-2);
 }
 
 /* Section: Chronicle */
 .ys-chronicle-grid {
     display: grid;
     grid-template-columns: 248px 1fr;
-    gap: 48px;
+    gap: 44px;
     align-items: center;
 }
 
@@ -1022,8 +1033,8 @@ function onSelectHighlight(index: number) {
 
 .ys-dial-wrap {
     position: relative;
-    width: 214px;
-    height: 214px;
+    width: 228px;
+    height: 228px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1047,8 +1058,8 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-dial-kicker {
-    font-size: 13px;
-    font-weight: 400;
+    font-size: 16px;
+    font-weight: 700;
     color: var(--ink-2);
 }
 
@@ -1061,26 +1072,26 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-dial-val b {
-    font-size: 52px;
+    font-size: 58px;
     font-weight: 700;
     letter-spacing: -0.03em;
 }
 
 .ys-dial-val small {
-    font-size: 15px;
-    font-weight: 400;
+    font-size: 18px;
+    font-weight: 700;
     color: var(--ink-2);
 }
 
 .ys-dial-empty {
-    font-size: 18px;
-    font-weight: 400;
+    font-size: 20px;
+    font-weight: 700;
     color: var(--ink-3);
 }
 
 .ys-dial-sub {
     margin-top: 3px;
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 400;
     color: var(--ink-2);
 }
@@ -1095,7 +1106,7 @@ function onSelectHighlight(index: number) {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 20px;
+    gap: 18px;
 }
 
 .ys-rating-endpoint {
@@ -1115,28 +1126,28 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-endpoint-title {
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 700;
-    color: var(--ink-2);
+    color: var(--ink);
 }
 
 .ys-endpoint-date {
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 400;
-    color: var(--ink-3);
+    color: var(--ink-2);
 }
 
 .ys-rating-delta {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
-    padding-top: 18px;
-    min-width: 96px;
+    gap: 6px;
+    padding-top: 20px;
+    min-width: 104px;
 }
 
 .ys-delta-value {
-    font-size: 32px;
+    font-size: 38px;
     font-weight: 700;
     line-height: 1;
     letter-spacing: -0.02em;
@@ -1147,15 +1158,15 @@ function onSelectHighlight(index: number) {
 .ys-delta-value.is-muted { color: var(--ink-3); }
 
 .ys-delta-rule {
-    width: 64px;
-    height: 1.5px;
+    width: 68px;
+    height: 2px;
     background: linear-gradient(90deg, rgba(46, 116, 232, 0.25), rgba(46, 116, 232, 0.85), rgba(217, 94, 162, 0.75));
 }
 
 .ys-delta-label {
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 400;
-    color: var(--ink-3);
+    color: var(--ink-2);
 }
 
 .ys-trend-wrap {
@@ -1169,12 +1180,12 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-trend-footer {
-    margin-top: 4px;
+    margin-top: 6px;
     display: flex;
     justify-content: space-between;
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 400;
-    color: var(--ink-3);
+    color: var(--ink-2);
 }
 
 .ys-spectrum-wrap {
@@ -1206,8 +1217,8 @@ function onSelectHighlight(index: number) {
     margin-top: 8px;
     display: flex;
     justify-content: space-between;
-    font-size: 13px;
-    color: var(--ink-3);
+    font-size: 16px;
+    color: var(--ink-2);
 }
 
 /* Section: Highlight Tracks — Exhibition Plaque + Jewel Track Plate */
@@ -1224,7 +1235,7 @@ function onSelectHighlight(index: number) {
 .ys-track-entry {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 10px;
     min-width: 0;
 }
 
@@ -1236,8 +1247,8 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-plaque-index {
-    font-size: 13px;
-    font-weight: 400;
+    font-size: 16px;
+    font-weight: 700;
     color: var(--ink-3);
     flex-shrink: 0;
 }
@@ -1245,7 +1256,7 @@ function onSelectHighlight(index: number) {
 .ys-plaque-tag {
     flex: 1;
     min-width: 0;
-    font-size: 15px;
+    font-size: 19px;
     font-weight: 700;
     color: var(--ink);
     white-space: nowrap;
@@ -1258,14 +1269,14 @@ function onSelectHighlight(index: number) {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 400;
     color: var(--ink-2);
 }
 
 .ys-diff-pip {
-    width: 8px;
-    height: 8px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     background: var(--diff, #9644dc);
 }
@@ -1279,8 +1290,8 @@ function onSelectHighlight(index: number) {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 18px;
-    padding: 15px 18px;
+    gap: 16px;
+    padding: 16px 18px;
     border-radius: 14px;
     background: #fff;
     border: 1px solid rgba(20, 25, 43, 0.08);
@@ -1322,8 +1333,8 @@ function onSelectHighlight(index: number) {
 
 .ys-track-jacket {
     position: relative;
-    width: 106px;
-    height: 106px;
+    width: 112px;
+    height: 112px;
     border-radius: 10px;
     overflow: hidden;
     flex-shrink: 0;
@@ -1346,7 +1357,7 @@ function onSelectHighlight(index: number) {
     position: absolute;
     left: 4px;
     bottom: 4px;
-    height: 17px;
+    height: 18px;
     width: auto;
     z-index: 2;
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
@@ -1362,7 +1373,7 @@ function onSelectHighlight(index: number) {
 
 .ys-track-title {
     font-family: 'SEGA NewRodin', 'Microsoft YaHei', sans-serif;
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 900;
     line-height: 1.2;
     color: var(--ink);
@@ -1380,7 +1391,7 @@ function onSelectHighlight(index: number) {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
 }
 
 .ys-ach {
@@ -1391,13 +1402,13 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-ach-int {
-    font-size: 33px;
+    font-size: 36px;
     font-weight: 900;
     letter-spacing: -0.025em;
 }
 
 .ys-ach-frac {
-    font-size: 19px;
+    font-size: 21px;
     font-weight: 800;
     color: var(--ink-2);
 }
@@ -1422,19 +1433,19 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-badge-icon {
-    height: 24px;
+    height: 25px;
     width: auto;
     object-fit: contain;
 }
 
 .ys-dx-star {
-    height: 20px;
+    height: 21px;
     width: auto;
     object-fit: contain;
 }
 
 .ys-track-dx {
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 400;
     color: var(--ink-2);
     display: flex;
@@ -1454,7 +1465,7 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-track-empty {
-    min-height: 162px;
+    min-height: 168px;
     border: 1.5px dashed rgba(20, 25, 43, 0.2);
     border-radius: 14px;
     background: rgba(255, 255, 255, 0.45);
@@ -1464,27 +1475,27 @@ function onSelectHighlight(index: number) {
     justify-content: center;
     gap: 8px;
     padding: 24px 16px;
-    color: var(--ink-3);
-    font-size: 15px;
+    color: var(--ink-2);
+    font-size: 18px;
     font-weight: 700;
 }
 
 .ys-empty-plus {
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     border: 1.5px solid rgba(20, 25, 43, 0.22);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 20px;
+    font-size: 22px;
     line-height: 1;
 }
 
 .ys-quiet-empty {
     padding: 24px 0;
     text-align: center;
-    font-size: 15px;
+    font-size: 18px;
     color: var(--ink-3);
 }
 
@@ -1496,6 +1507,26 @@ function onSelectHighlight(index: number) {
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     overflow: hidden;
+}
+
+.ys-gallery-omitted {
+    margin: 0 54px;
+    padding: 18px 24px;
+    border-radius: 12px;
+    border: 1.5px dashed rgba(20, 25, 43, 0.22);
+    background: rgba(255, 255, 255, 0.55);
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: border-color 160ms ease-out;
+}
+
+.ys-gallery-omitted:hover,
+.ys-gallery-omitted.is-active {
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 .ys-gallery-glint {
@@ -1510,34 +1541,34 @@ function onSelectHighlight(index: number) {
 .ys-gallery-inner {
     position: relative;
     z-index: 1;
-    padding: 38px 54px 46px;
+    padding: 40px 54px 48px;
 }
 
 .ys-plate-ledger {
     display: flex;
     align-items: baseline;
-    gap: 20px;
-    font-size: 14px;
+    gap: 22px;
+    font-size: 18px;
     font-weight: 700;
-    color: rgba(232, 238, 252, 0.9);
+    color: rgba(236, 241, 255, 0.94);
 }
 
 .ys-plate-ledger em {
     font-style: normal;
     font-weight: 400;
-    color: rgba(176, 190, 224, 0.72);
+    color: rgba(186, 200, 232, 0.78);
     margin-right: 4px;
 }
 
 .ys-plate-grid {
     display: grid;
-    gap: 20px 14px;
+    gap: 22px 14px;
 }
 
 .ys-plate-item {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 9px;
 }
 
 .ys-plate-frame {
@@ -1563,7 +1594,7 @@ function onSelectHighlight(index: number) {
     justify-content: center;
     background: rgba(255, 255, 255, 0.08);
     color: #f3f6fc;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 800;
 }
 
@@ -1575,33 +1606,24 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-plate-name {
-    font-size: 14px;
-    font-weight: 400;
-    color: rgba(234, 240, 252, 0.88);
+    font-size: 17px;
+    font-weight: 700;
+    color: rgba(238, 243, 255, 0.92);
     text-align: center;
-}
-
-.ys-gallery-empty {
-    padding: 32px 16px;
-    text-align: center;
-    font-size: 15px;
-    color: rgba(226, 232, 248, 0.68);
-    border: 1px dashed rgba(255, 255, 255, 0.2);
-    border-radius: 10px;
 }
 
 /* Section: Asymmetric Next Version Wishlist */
 .ys-wish-asymmetric {
     display: grid;
     grid-template-columns: 1.24fr 0.92fr;
-    gap: 36px;
+    gap: 32px;
     align-items: start;
 }
 
 .ys-wish-left-stack {
     display: grid;
     grid-template-columns: 1.08fr 0.92fr;
-    gap: 28px;
+    gap: 24px;
     min-width: 0;
 }
 
@@ -1610,17 +1632,17 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-wish-subhead {
-    margin: 0 0 16px;
-    font-size: 15px;
-    font-weight: 800;
-    color: var(--ink-2);
+    margin: 0 0 18px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
 }
 
 .ys-wish-songs,
 .ys-wish-areas {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
 }
 
 .ys-wish-song {
@@ -1631,9 +1653,9 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-wish-cover {
-    width: 58px;
-    height: 58px;
-    border-radius: 9px;
+    width: 66px;
+    height: 66px;
+    border-radius: 10px;
     overflow: hidden;
     flex-shrink: 0;
     box-shadow: 0 8px 16px -8px rgba(20, 25, 43, 0.34);
@@ -1653,7 +1675,7 @@ function onSelectHighlight(index: number) {
 
 .ys-wish-song-title {
     font-family: 'Torus', 'Microsoft YaHei', sans-serif;
-    font-size: 16px;
+    font-size: 19px;
     font-weight: 700;
     color: var(--ink);
     white-space: nowrap;
@@ -1662,18 +1684,19 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-wish-song-sub {
-    margin-top: 4px;
+    margin-top: 5px;
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 13px;
+    gap: 7px;
+    font-size: 15px;
     font-weight: 400;
     color: var(--ink-2);
+    white-space: nowrap;
 }
 
 .ys-diff-dot {
-    width: 8px;
-    height: 8px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
     flex-shrink: 0;
 }
@@ -1696,8 +1719,8 @@ function onSelectHighlight(index: number) {
 
 /* Double-ring CiRCLE emblem for areas */
 .ys-area-ring {
-    width: 56px;
-    height: 56px;
+    width: 62px;
+    height: 62px;
     border-radius: 50%;
     overflow: hidden;
     flex-shrink: 0;
@@ -1724,7 +1747,7 @@ function onSelectHighlight(index: number) {
 
 .ys-area-glyph {
     font-family: 'Torus', 'Microsoft YaHei', sans-serif;
-    font-size: 18px;
+    font-size: 22px;
     font-weight: 700;
     color: #3c548a;
 }
@@ -1735,7 +1758,7 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-wish-area-name {
-    font-size: 16px;
+    font-size: 19px;
     font-weight: 700;
     color: var(--ink);
     white-space: nowrap;
@@ -1744,12 +1767,12 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-wish-area-sub {
-    margin-top: 3px;
+    margin-top: 4px;
     display: flex;
     gap: 8px;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 400;
-    color: var(--ink-3);
+    color: var(--ink-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1759,20 +1782,20 @@ function onSelectHighlight(index: number) {
 .ys-collection-tray {
     background: var(--recess);
     border-radius: 14px;
-    padding: 20px 22px 22px;
+    padding: 22px 22px 24px;
     min-width: 0;
 }
 
 .ys-wish-collections {
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 16px;
 }
 
 .ys-col-entry {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
 }
 
 .ys-col-frame-preview {
@@ -1796,7 +1819,7 @@ function onSelectHighlight(index: number) {
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-    font-size: 14px;
+    font-size: 17px;
     font-weight: 700;
     color: var(--ink);
 }
@@ -1809,20 +1832,21 @@ function onSelectHighlight(index: number) {
 
 .ys-col-caption small {
     flex-shrink: 0;
-    font-size: 13px;
-    color: var(--ink-3);
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--ink-2);
 }
 
 .ys-col-icon-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
 }
 
 .ys-col-icon-preview {
-    width: 56px;
-    height: 56px;
-    border-radius: 11px;
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
     overflow: hidden;
     flex-shrink: 0;
     background: #dde3f0;
@@ -1841,8 +1865,8 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-col-icon-name {
-    font-size: 15px;
-    font-weight: 800;
+    font-size: 19px;
+    font-weight: 700;
     color: var(--ink);
     white-space: nowrap;
     overflow: hidden;
@@ -1850,32 +1874,32 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-col-icon-kind {
-    margin-top: 2px;
-    font-size: 13px;
-    color: var(--ink-3);
+    margin-top: 3px;
+    font-size: 15px;
+    color: var(--ink-2);
 }
 
 .ys-wish-empty {
-    font-size: 14px;
+    font-size: 16px;
     color: var(--ink-3);
     padding: 10px 0;
 }
 
 /* Bottom Folio: Silk-paper Handwritten Note + Target Panel */
 .ys-wish-bottom {
-    margin-top: 34px;
-    padding-top: 32px;
+    margin-top: 36px;
+    padding-top: 34px;
     border-top: 1px solid var(--rule);
     display: grid;
     grid-template-columns: 1.06fr 1fr;
-    gap: 44px;
+    gap: 40px;
     align-items: stretch;
 }
 
 .ys-letter-slip {
     background: #fbfaf7;
     border-radius: 12px;
-    padding: 24px 28px 26px;
+    padding: 26px 28px 28px;
     box-shadow: inset 0 0 0 1px rgba(20, 25, 43, 0.06);
 }
 
@@ -1883,7 +1907,7 @@ function onSelectHighlight(index: number) {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
 }
 
 .ys-letter-head .ys-wish-subhead {
@@ -1892,28 +1916,28 @@ function onSelectHighlight(index: number) {
 
 .ys-quote-glyph {
     font-family: Georgia, serif;
-    font-size: 46px;
+    font-size: 52px;
     line-height: 0.7;
     color: rgba(46, 116, 232, 0.22);
     user-select: none;
 }
 
 .ys-note-text {
-    margin: 6px 0 0;
-    max-width: 24em;
+    margin: 8px 0 0;
+    max-width: 22em;
     font-family: 'LXGW WenKai', 'Microsoft YaHei', serif;
-    font-size: 21px;
-    line-height: 1.85;
+    font-size: 25px;
+    line-height: 1.78;
     color: #1c2236;
     white-space: pre-wrap;
     word-break: break-word;
 }
 
 .ys-note-placeholder {
-    margin: 6px 0 0;
+    margin: 8px 0 0;
     font-family: 'LXGW WenKai', 'Microsoft YaHei', serif;
-    font-size: 19px;
-    line-height: 1.8;
+    font-size: 22px;
+    line-height: 1.78;
     color: var(--ink-3);
 }
 
@@ -1921,7 +1945,7 @@ function onSelectHighlight(index: number) {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    gap: 24px;
+    gap: 26px;
 }
 
 .ys-target-ra-head {
@@ -1931,7 +1955,7 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-target-gap {
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 700;
     color: var(--accent);
 }
@@ -1939,12 +1963,12 @@ function onSelectHighlight(index: number) {
 .ys-target-ra-body {
     display: flex;
     align-items: center;
-    gap: 26px;
+    gap: 22px;
 }
 
 .ys-target-metrics {
     display: flex;
-    gap: 26px;
+    gap: 22px;
 }
 
 .ys-target-metric {
@@ -1954,14 +1978,14 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-target-metric small {
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 400;
-    color: var(--ink-3);
+    color: var(--ink-2);
     font-family: 'Microsoft YaHei', sans-serif;
 }
 
 .ys-target-metric b {
-    font-size: 26px;
+    font-size: 30px;
     font-weight: 700;
     color: var(--ink);
 }
@@ -1975,7 +1999,7 @@ function onSelectHighlight(index: number) {
 .ys-target-plate {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
 }
 
 .ys-target-plate-img {
@@ -1988,8 +2012,8 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-target-plate-name {
-    font-size: 13px;
-    font-weight: 400;
+    font-size: 16px;
+    font-weight: 700;
     color: var(--ink-2);
     text-align: center;
 }
@@ -1999,10 +2023,10 @@ function onSelectHighlight(index: number) {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 54px 26px;
+    padding: 20px 54px 28px;
     border-top: 1px solid var(--rule);
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 400;
-    color: var(--ink-3);
+    color: var(--ink-2);
 }
 </style>

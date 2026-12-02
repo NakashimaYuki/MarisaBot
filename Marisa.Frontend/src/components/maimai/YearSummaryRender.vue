@@ -43,7 +43,7 @@ async function load() {
         const parsed = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
         draft.value = {...createEmptyDraft(), ...parsed}
     } catch (e) {
-        errMsg.value = e instanceof Error ? e.message : '加载年度总结数据失败'
+        errMsg.value = e instanceof Error ? e.message : '加载版本总结数据失败'
     } finally {
         ready.value = true
     }
