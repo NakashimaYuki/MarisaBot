@@ -435,6 +435,18 @@
                     <div v-if="activeSection === 'plates'" class="ys-form-stack">
                         <div class="ys-field-group">
                             <div class="ys-group-title">已选 2026 新取得牌子（{{ draft.achievedPlates.length }}/20）</div>
+                            <button
+                                type="button"
+                                class="ys-none-plate-btn"
+                                :class="{ 'is-on': draft.achievedPlates.length === 0 }"
+                                @click="clearAchievedPlates"
+                            >
+                                <div class="ys-none-plate-main">
+                                    <strong>无（本版本未取得牌子）</strong>
+                                    <span>导出总结图时将自动隐藏「2026 取得牌子」板块</span>
+                                </div>
+                                <em class="ys-none-plate-badge">{{ draft.achievedPlates.length === 0 ? '已选' : '点此清空' }}</em>
+                            </button>
                             <div v-if="draft.achievedPlates.length > 0" class="ys-selected-chips">
                                 <div v-for="(key, idx) in draft.achievedPlates" :key="key" class="ys-order-chip">
                                     <span>{{ key }}</span>
@@ -443,7 +455,7 @@
                                     <button type="button" class="is-remove" @click="toggleAchievedPlate(key)">×</button>
                                 </div>
                             </div>
-                            <div v-else class="ys-empty-hint">勾选你在 DX2026 版本中新取得的牌子；查分器已检测达成的牌子会置顶标出。</div>
+                            <div v-else class="ys-empty-hint">若你在 DX2026 新取得了牌子，可在下方直接勾选（查分器已检测达成的会置顶标出）。</div>
                         </div>
 
                         <div class="ys-field-group">
@@ -483,9 +495,16 @@
                     <div v-if="activeSection === 'wishlist'" class="ys-form-stack">
                         <!-- Wishlist Songs -->
                         <div class="ys-field-group">
-                            <div class="ys-group-title">想玩的乐曲（{{ draft.wishlist.songs.length }}/3 · CiRCLE）</div>
+                            <div class="ys-group-head-row">
+                                <div class="ys-group-title">想玩的乐曲（{{ draft.wishlist.songs.length }}/3 · CiRCLE）</div>
+                                <div class="ys-view-toggle" role="group" aria-label="乐曲视图切换">
+                                    <button type="button" :class="{ 'is-on': wishSongView === 'grid' }" @click="wishSongView = 'grid'">缩略图</button>
+                                    <button type="button" :class="{ 'is-on': wishSongView === 'list' }" @click="wishSongView = 'list'">列表</button>
+                                </div>
+                            </div>
+
                             <div v-if="draft.wishlist.songs.length > 0" class="ys-selected-rows">
-                                <div v-for="(s, idx) in draft.wishlist.songs" :key="`${s.songId}-${idx}`" class="ys-selected-row">
+                                <div v-for="(s, idx) in draft.wishlist.songs" :key="`${s.songId}-${s.levelIndex}-${idx}`" class="ys-selected-row">
                                     <span>{{ s.title }}（{{ diffZh(s.levelIndex) }} {{ s.level }}）</span>
                                     <div class="ys-row-actions">
                                         <button type="button" :disabled="idx === 0" @click="moveItem(draft.wishlist.songs, idx, -1)">↑</button>
@@ -496,33 +515,99 @@
                             </div>
 
                             <input v-model="wishSongSearch" type="text" class="ys-input" placeholder="搜索 CiRCLE 新曲（或输入曲名）…"/>
-                            <div class="ys-picker-list is-compact">
-                                <div v-for="song in filteredCircleSongs" :key="song.id" class="ys-picker-cn-song">
-                                    <div class="ys-picker-cn-head">
-                                        <div class="ys-picker-thumb">
-                                            <fallback-image :key="`ci-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" alt=""/>
-                                        </div>
-                                        <div class="ys-picker-meta">
-                                            <div class="ys-picker-title">{{ song.title }}</div>
-                                            <div class="ys-picker-sub">{{ song.version }} · {{ song.type }}</div>
-                                        </div>
-                                    </div>
-                                    <div class="ys-diff-pills">
+
+                            <div v-if="wishSongView === 'grid'" class="ys-song-thumb-wrap">
+                                <div class="ys-song-thumb-grid">
+                                    <div
+                                        v-for="song in filteredCircleSongs"
+                                        :key="song.id"
+                                        class="ys-song-tile"
+                                        :class="{ 'is-on': isWishlistSongSelected(song.id) }"
+                                    >
                                         <button
-                                            v-for="ch in song.charts.filter(c => c.levelIndex >= 2)"
-                                            :key="ch.levelIndex"
                                             type="button"
-                                            class="ys-diff-pick"
-                                            :style="{ '--dc': DIFF_COLORS[ch.levelIndex] }"
-                                            @click="addWishlistSong(song, ch.levelIndex, ch.level, ch.constant)"
-                                        >{{ diffZh(ch.levelIndex) }} {{ ch.level }}</button>
+                                            class="ys-song-tile-btn"
+                                            @click="onCircleSongTileClick(song)"
+                                        >
+                                            <div class="ys-song-tile-cover">
+                                                <fallback-image :key="`cig-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                                <span v-if="isWishlistSongSelected(song.id)" class="ys-tile-check">✓</span>
+                                                <span class="ys-tile-badge" :class="{ 'has-remas': Boolean(getReMasterChart(song)) }">
+                                                    {{ getReMasterChart(song) ? '紫/白' : (getMasterChart(song)?.level ?? '') }}
+                                                </span>
+                                            </div>
+                                            <div class="ys-song-tile-title" :title="song.title">{{ song.title }}</div>
+                                        </button>
+
+                                        <div v-if="pendingReMasterSongId === song.id && getReMasterChart(song)" class="ys-tile-diff-overlay">
+                                            <button
+                                                v-if="getMasterChart(song)"
+                                                type="button"
+                                                class="ys-overlay-diff is-mas"
+                                                :class="{ 'is-picked': isWishlistChartSelected(song.id, getMasterChart(song)!.levelIndex) }"
+                                                @click.stop="pickCircleSongDiff(song, getMasterChart(song)!)"
+                                            >紫谱 {{ getMasterChart(song)!.level }}</button>
+                                            <button
+                                                type="button"
+                                                class="ys-overlay-diff is-remas"
+                                                :class="{ 'is-picked': isWishlistChartSelected(song.id, getReMasterChart(song)!.levelIndex) }"
+                                                @click.stop="pickCircleSongDiff(song, getReMasterChart(song)!)"
+                                            >白谱 {{ getReMasterChart(song)!.level }}</button>
+                                            <button
+                                                type="button"
+                                                class="ys-overlay-cancel"
+                                                @click.stop="pendingReMasterSongId = null"
+                                            >取消</button>
+                                        </div>
                                     </div>
                                 </div>
                                 <button
                                     v-if="filteredCircleSongs.length < matchedCircleSongs.length"
                                     type="button"
                                     class="ys-load-more"
-                                    @click="circleSongLimit += 30"
+                                    @click="circleSongLimit += 48"
+                                >加载更多（已显示 {{ filteredCircleSongs.length }} / {{ matchedCircleSongs.length }}）</button>
+                                <div v-if="filteredCircleSongs.length === 0" class="ys-empty-hint">暂无匹配 CiRCLE 曲目</div>
+                            </div>
+
+                            <div v-else class="ys-picker-list is-compact">
+                                <div
+                                    v-for="song in filteredCircleSongs"
+                                    :key="song.id"
+                                    class="ys-picker-wish-row"
+                                    :class="{ 'is-on': isWishlistSongSelected(song.id) }"
+                                >
+                                    <div class="ys-picker-thumb">
+                                        <fallback-image :key="`ci-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                    </div>
+                                    <div class="ys-picker-meta">
+                                        <div class="ys-picker-title">{{ song.title }}</div>
+                                        <div class="ys-picker-sub">{{ song.version }} · {{ song.type }}</div>
+                                    </div>
+                                    <div class="ys-wish-diff-btns">
+                                        <button
+                                            v-if="getMasterChart(song)"
+                                            type="button"
+                                            class="ys-diff-pick"
+                                            :class="{ 'is-picked': isWishlistChartSelected(song.id, getMasterChart(song)!.levelIndex) }"
+                                            :style="{ '--dc': DIFF_COLORS[getMasterChart(song)!.levelIndex] }"
+                                            @click="toggleWishlistSongChart(song, getMasterChart(song)!)"
+                                        >紫 {{ getMasterChart(song)!.level }}</button>
+                                        <button
+                                            v-if="getReMasterChart(song)"
+                                            type="button"
+                                            class="ys-diff-pick"
+                                            :class="{ 'is-picked': isWishlistChartSelected(song.id, getReMasterChart(song)!.levelIndex) }"
+                                            :style="{ '--dc': DIFF_COLORS[4] }"
+                                            @click="toggleWishlistSongChart(song, getReMasterChart(song)!)"
+                                        >白 {{ getReMasterChart(song)!.level }}</button>
+                                    </div>
+                                </div>
+                                <button
+                                    v-if="filteredCircleSongs.length < matchedCircleSongs.length"
+                                    type="button"
+                                    class="ys-load-more"
+                                    @click="circleSongLimit += 48"
                                 >加载更多（已显示 {{ filteredCircleSongs.length }} / {{ matchedCircleSongs.length }}）</button>
                                 <div v-if="filteredCircleSongs.length === 0" class="ys-empty-hint">暂无匹配 CiRCLE 曲目</div>
                             </div>
@@ -803,6 +888,7 @@ import {
     buildStaticPlateCatalog,
     calcRa,
     calcRank,
+    CircleCatalogChart,
     CircleCatalogSong,
     CnSongSearchItem,
     createDemoDraft,
@@ -863,7 +949,9 @@ const highlightSearch = ref('')
 const plateSearch = ref('')
 const plateTierFilter = ref('all')
 const wishSongSearch = ref('')
-const circleSongLimit = ref(30)
+const wishSongView = ref<'grid' | 'list'>('grid')
+const pendingReMasterSongId = ref<number | null>(null)
+const circleSongLimit = ref(48)
 const wishAreaSearch = ref('')
 const customAreaName = ref('')
 const collectionTab = ref<'trophy' | 'frame' | 'icon'>('trophy')
@@ -1038,7 +1126,8 @@ watch([highlightSearch, songPickerSource], () => {
 })
 
 watch(wishSongSearch, () => {
-    circleSongLimit.value = 30
+    circleSongLimit.value = 48
+    pendingReMasterSongId.value = null
 })
 
 watch([collectionTab, collectionSearch, collectionScopeFilter, trophyColorFilter], () => {
@@ -1145,6 +1234,10 @@ function toggleAchievedPlate(key: string) {
     }
 }
 
+function clearAchievedPlates() {
+    draft.value.achievedPlates = []
+}
+
 function toggleTargetPlate(key: string) {
     const list = draft.value.wishlist.targetPlates
     const i = list.indexOf(key)
@@ -1155,21 +1248,62 @@ function toggleTargetPlate(key: string) {
     }
 }
 
-function addWishlistSong(song: CircleCatalogSong, levelIndex: number, level: string, constant: number) {
-    if (draft.value.wishlist.songs.length >= 3) {
+function getMasterChart(song: CircleCatalogSong): CircleCatalogChart | null {
+    return song.charts.find(c => c.levelIndex === 3)
+        ?? song.charts.filter(c => c.levelIndex < 4).slice(-1)[0]
+        ?? song.charts[0]
+        ?? null
+}
+
+function getReMasterChart(song: CircleCatalogSong): CircleCatalogChart | null {
+    return song.charts.find(c => c.levelIndex === 4) ?? null
+}
+
+function isWishlistSongSelected(songId: number): boolean {
+    return draft.value.wishlist.songs.some(s => s.songId === songId)
+}
+
+function isWishlistChartSelected(songId: number, levelIndex: number): boolean {
+    return draft.value.wishlist.songs.some(s => s.songId === songId && s.levelIndex === levelIndex)
+}
+
+function toggleWishlistSongChart(song: CircleCatalogSong, chart: CircleCatalogChart) {
+    const list = draft.value.wishlist.songs
+    const idx = list.findIndex(s => s.songId === song.id && s.levelIndex === chart.levelIndex)
+    if (idx >= 0) {
+        list.splice(idx, 1)
+        return
+    }
+    if (list.length >= 3) {
         bannerNotice.value = {tone: 'info', text: '想玩的乐曲最多选择 3 首，请先移除一首后再添加。'}
         return
     }
-    draft.value.wishlist.songs.push({
+    list.push({
         songId: song.id,
         title: song.title,
         type: song.type,
-        levelIndex,
-        level,
-        constant,
+        levelIndex: chart.levelIndex,
+        level: chart.level,
+        constant: chart.constant,
         coverUrl: song.cover,
         version: song.version,
     })
+}
+
+function onCircleSongTileClick(song: CircleCatalogSong) {
+    const remas = getReMasterChart(song)
+    if (remas) {
+        pendingReMasterSongId.value = pendingReMasterSongId.value === song.id ? null : song.id
+        return
+    }
+    pendingReMasterSongId.value = null
+    const mas = getMasterChart(song)
+    if (mas) toggleWishlistSongChart(song, mas)
+}
+
+function pickCircleSongDiff(song: CircleCatalogSong, chart: CircleCatalogChart) {
+    toggleWishlistSongChart(song, chart)
+    pendingReMasterSongId.value = null
 }
 
 function toggleWishlistArea(area: YearSummaryWishlistArea) {
@@ -1236,7 +1370,7 @@ async function saveDraft() {
     try {
         const res = await axios.post(`${host}/MaiMaiYearSummary/Save`, draft.value, {params: {token: token.value}})
         if (res.data?.draft) draft.value = res.data.draft
-        bannerNotice.value = {tone: 'ok', text: '草稿已保存到 Bot，回群发送「mai 2026」即可直接出图。'}
+        bannerNotice.value = {tone: 'ok', text: '草稿已保存到 Bot，回群发送「mai 版本总结」即可直接出图。'}
     } catch (e) {
         const msg = axios.isAxiosError(e) && e.response?.data?.message ? e.response.data.message : '保存失败，请稍后重试。'
         bannerNotice.value = {tone: 'err', text: msg}
@@ -1989,9 +2123,286 @@ body.ys-editor-body {
     cursor: pointer;
 }
 
-.ys-diff-pick:hover {
+.ys-diff-pick:hover,
+.ys-diff-pick.is-picked {
     background: var(--dc, #9644dc);
     color: #fff;
+}
+
+.ys-none-plate-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1.5px solid var(--rule);
+    border-radius: 9px;
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.ys-none-plate-btn:hover {
+    border-color: rgba(43, 107, 230, 0.5);
+}
+
+.ys-none-plate-btn.is-on {
+    border-color: var(--accent);
+    background: #edf3ff;
+}
+
+.ys-none-plate-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ys-none-plate-main strong {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+}
+
+.ys-none-plate-main span {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-2);
+}
+
+.ys-none-plate-badge {
+    flex-shrink: 0;
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #eef2f9;
+    color: var(--ink-2);
+}
+
+.ys-none-plate-btn.is-on .ys-none-plate-badge {
+    background: var(--accent);
+    color: #fff;
+}
+
+.ys-group-head-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ys-view-toggle {
+    display: inline-flex;
+    background: #eef2f9;
+    padding: 2px;
+    border-radius: 7px;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.ys-view-toggle button {
+    border: none;
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-2);
+    cursor: pointer;
+}
+
+.ys-view-toggle button.is-on {
+    background: #fff;
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(22, 27, 46, 0.12);
+}
+
+.ys-song-thumb-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ys-song-thumb-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 292px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+}
+
+.ys-song-tile {
+    position: relative;
+    border: 1.5px solid var(--rule);
+    border-radius: 9px;
+    background: #fff;
+    overflow: hidden;
+    min-width: 0;
+    transition: border-color 140ms ease-out;
+}
+
+.ys-song-tile:hover {
+    border-color: rgba(43, 107, 230, 0.55);
+}
+
+.ys-song-tile.is-on {
+    border-color: var(--accent);
+    background: #edf3ff;
+}
+
+.ys-song-tile-btn {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 5px 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.ys-song-tile-cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #eef2f9;
+}
+
+.ys-song-tile-cover :deep(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.ys-tile-check {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(22, 27, 46, 0.35);
+}
+
+.ys-tile-badge {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    background: rgba(118, 52, 188, 0.92);
+    line-height: 1.4;
+}
+
+.ys-tile-badge.has-remas {
+    background: linear-gradient(135deg, #8b3dd4 0%, #c68ff5 100%);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.ys-song-tile-title {
+    width: 100%;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ys-tile-diff-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background: rgba(16, 21, 38, 0.88);
+    backdrop-filter: blur(3px);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px;
+}
+
+.ys-overlay-diff {
+    border: 1.5px solid transparent;
+    border-radius: 6px;
+    padding: 5px 4px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+}
+
+.ys-overlay-diff.is-mas {
+    background: #9644dc;
+    color: #fff;
+}
+
+.ys-overlay-diff.is-remas {
+    background: #f5ecff;
+    color: #5f2798;
+    border-color: #c79bf4;
+}
+
+.ys-overlay-diff.is-picked {
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.ys-overlay-cancel {
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px;
+    cursor: pointer;
+}
+
+.ys-picker-wish-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    flex-shrink: 0;
+    padding: 7px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.ys-picker-wish-row.is-on {
+    border-color: var(--accent);
+    background: #edf3ff;
+}
+
+.ys-wish-diff-btns {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
 }
 
 .ys-selected-chips {
@@ -2470,6 +2881,10 @@ body.ys-editor-body {
 }
 
 @media (max-width: 1023px) {
+    .ys-studio button {
+        touch-action: manipulation;
+    }
+
     .ys-topbar {
         padding: 0 12px;
         gap: 8px;
@@ -2524,8 +2939,25 @@ body.ys-editor-body {
         border-left: none;
     }
 
+    .ys-tab {
+        font-size: 12px;
+        padding: 12px 2px;
+    }
+
+    .ys-panel-body {
+        padding: 14px 14px 36px;
+    }
+
+    .ys-select-narrow {
+        width: 96px;
+    }
+
     .ys-stage {
-        padding: 16px 12px 36px;
+        padding: 14px 10px 36px;
+    }
+
+    .ys-modal {
+        padding: 14px 16px;
     }
 
     .is-hidden-mobile {

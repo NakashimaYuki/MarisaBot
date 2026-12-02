@@ -1816,10 +1816,10 @@ public partial class MaiMaiDx
 
     #endregion
 
-    #region 年度总结 / 2026
+    #region 版本总结 / 2026
 
     [MarisaPluginDoc("舞萌 DX2026 版本总结（推荐绑定落雪）", "[编辑|重置]")]
-    [MarisaPluginCommand("年度总结", "版本总结", "2026总结", "2026")]
+    [MarisaPluginCommand("版本总结", "2026总结", "2026")]
     private async Task<MarisaPluginTaskState> YearSummary(Message message)
     {
         var qq = message.Sender.Id;
@@ -1830,7 +1830,7 @@ public partial class MaiMaiDx
         {
             var removed = YearSummaryStore.Default.DeleteDraft(qq);
             message.Reply(removed
-                ? "已清除 DX2026 版本总结草稿，发送「mai 2026」可重新获取编辑链接"
+                ? "已清除 DX2026 版本总结草稿，发送「mai 版本总结」可重新获取编辑链接"
                 : "当前没有已保存的 DX2026 版本总结草稿");
             return MarisaPluginTaskState.CompletedTask;
         }
@@ -1851,7 +1851,7 @@ public partial class MaiMaiDx
             var img = await WebApi.MaiMaiYearSummary(context.Id);
             message.Reply(
                 MessageDataImage.FromBase64(img),
-                new MessageDataText("\n发送「mai 2026 编辑」可重新打开网页微调"));
+                new MessageDataText("\n发送「mai 版本总结 编辑」可重新打开网页微调"));
             return MarisaPluginTaskState.CompletedTask;
         }
 
@@ -1882,7 +1882,7 @@ public partial class MaiMaiDx
             lines.Add("建议先发送「mai bind」绑定落雪查分器（推荐），可自动载入头像、姓名框、称号、段位与 Rating 走势；当前仍可在网页中手动完善。");
         }
 
-        lines.Add("编辑完成后可在网页直接导出高清 PNG，或点保存后回群发送「mai 2026」出图。");
+        lines.Add("编辑完成后可在网页直接导出高清 PNG，或点保存后回群发送「mai 版本总结」出图。");
         message.Reply(string.Join("\n", lines));
 
         return MarisaPluginTaskState.CompletedTask;

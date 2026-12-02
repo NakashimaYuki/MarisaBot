@@ -13,7 +13,7 @@ import {trophyFramePath} from '@/components/maimai/utils/year_summary_t'
 withDefaults(defineProps<{
     name: string
     color?: string
-    size?: 'sm' | 'md'
+    size?: 'sm' | 'md' | 'lg'
     block?: boolean
 }>(), {
     color: 'Normal',
@@ -80,6 +80,19 @@ withDefaults(defineProps<{
 .mai-trophy-plate.is-sm::before,
 .mai-trophy-plate.is-sm::after {
     width: 22px;
+}
+
+.mai-trophy-plate.is-lg {
+    height: 36px;
+    line-height: 31px;
+    padding: 0 24px;
+    font-size: 16px;
+    max-width: 400px;
+}
+
+.mai-trophy-plate.is-lg::before,
+.mai-trophy-plate.is-lg::after {
+    width: 26px;
 }
 
 .mai-trophy-plate.is-block {
