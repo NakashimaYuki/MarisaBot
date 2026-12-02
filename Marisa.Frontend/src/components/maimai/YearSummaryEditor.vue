@@ -472,21 +472,25 @@
                                 </select>
                             </div>
 
-                            <div class="ys-plate-picker-grid">
-                                <button
-                                    v-for="p in filteredAchievedPlateOptions"
-                                    :key="p.key"
-                                    type="button"
-                                    class="ys-plate-pick"
-                                    :class="{ 'is-on': draft.achievedPlates.includes(p.key), 'is-unlocked': p.unlocked }"
-                                    @click="toggleAchievedPlate(p.key)"
-                                >
-                                    <img :src="p.image" :alt="p.key" loading="lazy"/>
-                                    <div class="ys-plate-pick-meta">
-                                        <span>{{ p.key }}</span>
-                                        <small v-if="p.unlocked">已达成</small>
-                                    </div>
-                                </button>
+                            <div class="ys-grid-scroll is-plates">
+                                <div class="ys-plate-picker-grid">
+                                    <button
+                                        v-for="p in filteredAchievedPlateOptions"
+                                        :key="p.key"
+                                        type="button"
+                                        class="ys-plate-pick"
+                                        :class="{ 'is-on': draft.achievedPlates.includes(p.key), 'is-unlocked': p.unlocked }"
+                                        @click="toggleAchievedPlate(p.key)"
+                                    >
+                                        <div class="ys-plate-pick-img">
+                                            <img :src="p.image" :alt="p.key" loading="lazy"/>
+                                        </div>
+                                        <div class="ys-plate-pick-meta">
+                                            <span>{{ p.key }}</span>
+                                            <small v-if="p.unlocked">已达成</small>
+                                        </div>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -517,47 +521,49 @@
                             <input v-model="wishSongSearch" type="text" class="ys-input" placeholder="搜索 CiRCLE 新曲（或输入曲名）…"/>
 
                             <div v-if="wishSongView === 'grid'" class="ys-song-thumb-wrap">
-                                <div class="ys-song-thumb-grid">
-                                    <div
-                                        v-for="song in filteredCircleSongs"
-                                        :key="song.id"
-                                        class="ys-song-tile"
-                                        :class="{ 'is-on': isWishlistSongSelected(song.id) }"
-                                    >
-                                        <button
-                                            type="button"
-                                            class="ys-song-tile-btn"
-                                            @click="onCircleSongTileClick(song)"
+                                <div class="ys-grid-scroll is-songs">
+                                    <div class="ys-song-thumb-grid">
+                                        <div
+                                            v-for="song in filteredCircleSongs"
+                                            :key="song.id"
+                                            class="ys-song-tile"
+                                            :class="{ 'is-on': isWishlistSongSelected(song.id) }"
                                         >
-                                            <div class="ys-song-tile-cover">
-                                                <fallback-image :key="`cig-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" alt=""/>
-                                                <span v-if="isWishlistSongSelected(song.id)" class="ys-tile-check">✓</span>
-                                                <span class="ys-tile-badge" :class="{ 'has-remas': Boolean(getReMasterChart(song)) }">
-                                                    {{ getReMasterChart(song) ? '紫/白' : (getMasterChart(song)?.level ?? '') }}
-                                                </span>
-                                            </div>
-                                            <div class="ys-song-tile-title" :title="song.title">{{ song.title }}</div>
-                                        </button>
+                                            <button
+                                                type="button"
+                                                class="ys-song-tile-btn"
+                                                @click="onCircleSongTileClick(song)"
+                                            >
+                                                <div class="ys-song-tile-cover">
+                                                    <fallback-image :key="`cig-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                                    <span v-if="isWishlistSongSelected(song.id)" class="ys-tile-check">✓</span>
+                                                    <span class="ys-tile-badge" :class="{ 'has-remas': Boolean(getReMasterChart(song)) }">
+                                                        {{ getReMasterChart(song) ? '紫/白' : (getMasterChart(song)?.level ?? '') }}
+                                                    </span>
+                                                </div>
+                                                <div class="ys-song-tile-title" :title="song.title">{{ song.title }}</div>
+                                            </button>
 
-                                        <div v-if="pendingReMasterSongId === song.id && getReMasterChart(song)" class="ys-tile-diff-overlay">
-                                            <button
-                                                v-if="getMasterChart(song)"
-                                                type="button"
-                                                class="ys-overlay-diff is-mas"
-                                                :class="{ 'is-picked': isWishlistChartSelected(song.id, getMasterChart(song)!.levelIndex) }"
-                                                @click.stop="pickCircleSongDiff(song, getMasterChart(song)!)"
-                                            >紫谱 {{ getMasterChart(song)!.level }}</button>
-                                            <button
-                                                type="button"
-                                                class="ys-overlay-diff is-remas"
-                                                :class="{ 'is-picked': isWishlistChartSelected(song.id, getReMasterChart(song)!.levelIndex) }"
-                                                @click.stop="pickCircleSongDiff(song, getReMasterChart(song)!)"
-                                            >白谱 {{ getReMasterChart(song)!.level }}</button>
-                                            <button
-                                                type="button"
-                                                class="ys-overlay-cancel"
-                                                @click.stop="pendingReMasterSongId = null"
-                                            >取消</button>
+                                            <div v-if="pendingReMasterSongId === song.id && getReMasterChart(song)" class="ys-tile-diff-overlay">
+                                                <button
+                                                    v-if="getMasterChart(song)"
+                                                    type="button"
+                                                    class="ys-overlay-diff is-mas"
+                                                    :class="{ 'is-picked': isWishlistChartSelected(song.id, getMasterChart(song)!.levelIndex) }"
+                                                    @click.stop="pickCircleSongDiff(song, getMasterChart(song)!)"
+                                                >紫谱 {{ getMasterChart(song)!.level }}</button>
+                                                <button
+                                                    type="button"
+                                                    class="ys-overlay-diff is-remas"
+                                                    :class="{ 'is-picked': isWishlistChartSelected(song.id, getReMasterChart(song)!.levelIndex) }"
+                                                    @click.stop="pickCircleSongDiff(song, getReMasterChart(song)!)"
+                                                >白谱 {{ getReMasterChart(song)!.level }}</button>
+                                                <button
+                                                    type="button"
+                                                    class="ys-overlay-cancel"
+                                                    @click.stop="pendingReMasterSongId = null"
+                                                >取消</button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -629,21 +635,23 @@
 
                             <input v-model="wishAreaSearch" type="text" class="ys-input" placeholder="筛选 CiRCLE 区域（如 蔚蓝档案 / 高天原）…"/>
 
-                            <div class="ys-area-grid">
-                                <button
-                                    v-for="area in filteredCircleAreas"
-                                    :key="area.id"
-                                    type="button"
-                                    class="ys-area-pick"
-                                    :class="{ 'is-on': draft.wishlist.areas.some(a => a.id === area.id && a.name === area.name) }"
-                                    @click="toggleWishlistArea(area)"
-                                >
-                                    <img v-if="area.iconUrl" :src="area.iconUrl" alt="" class="ys-area-pick-icon"/>
-                                    <div class="ys-area-pick-text">
-                                        <span>{{ area.name }}</span>
-                                        <small v-if="area.id">#{{ area.id }}</small>
-                                    </div>
-                                </button>
+                            <div class="ys-grid-scroll is-compact">
+                                <div class="ys-area-grid">
+                                    <button
+                                        v-for="area in filteredCircleAreas"
+                                        :key="area.id"
+                                        type="button"
+                                        class="ys-area-pick"
+                                        :class="{ 'is-on': draft.wishlist.areas.some(a => a.id === area.id && a.name === area.name) }"
+                                        @click="toggleWishlistArea(area)"
+                                    >
+                                        <img v-if="area.iconUrl" :src="area.iconUrl" alt="" class="ys-area-pick-icon"/>
+                                        <div class="ys-area-pick-text">
+                                            <span>{{ area.name }}</span>
+                                            <small v-if="area.id">#{{ area.id }}</small>
+                                        </div>
+                                    </button>
+                                </div>
                             </div>
 
                             <div class="ys-inline-row">
@@ -762,20 +770,22 @@
                                     <button type="button" class="ys-link-danger" @click="draft.wishlist.icon = null">清除</button>
                                 </div>
                                 <div class="ys-picker-count">共 {{ matchedIcons.length }} 个头像</div>
-                                <div class="ys-icon-picker-grid">
-                                    <button
-                                        v-for="ic in filteredIcons"
-                                        :key="ic.id"
-                                        type="button"
-                                        class="ys-icon-pick"
-                                        :class="{ 'is-on': draft.wishlist.icon?.id === ic.id }"
-                                        @click="draft.wishlist.icon = { ...ic }"
-                                    >
-                                        <div class="ys-icon-thumb">
-                                            <fallback-image :key="`ic-${ic.id}`" :src="[ic.imageUrl, ...lxnsAssetSources('icon', ic.id)]" fallback="" alt=""/>
-                                        </div>
-                                        <span>{{ ic.name }}</span>
-                                    </button>
+                                <div class="ys-grid-scroll is-compact">
+                                    <div class="ys-icon-picker-grid">
+                                        <button
+                                            v-for="ic in filteredIcons"
+                                            :key="ic.id"
+                                            type="button"
+                                            class="ys-icon-pick"
+                                            :class="{ 'is-on': draft.wishlist.icon?.id === ic.id }"
+                                            @click="draft.wishlist.icon = { ...ic }"
+                                        >
+                                            <div class="ys-icon-thumb">
+                                                <fallback-image :key="`ic-${ic.id}`" :src="[ic.imageUrl, ...lxnsAssetSources('icon', ic.id)]" fallback="" alt=""/>
+                                            </div>
+                                            <span>{{ ic.name }}</span>
+                                        </button>
+                                    </div>
                                 </div>
                                 <button
                                     v-if="filteredIcons.length < matchedIcons.length"
@@ -835,21 +845,25 @@
                                     <option value="霸者">霸者</option>
                                 </select>
                             </div>
-                            <div class="ys-plate-picker-grid is-compact">
-                                <button
-                                    v-for="p in filteredTargetPlateOptions"
-                                    :key="p.key"
-                                    type="button"
-                                    class="ys-plate-pick"
-                                    :class="{ 'is-on': draft.wishlist.targetPlates.includes(p.key) }"
-                                    @click="toggleTargetPlate(p.key)"
-                                >
-                                    <img :src="p.image" :alt="p.key" loading="lazy"/>
-                                    <div class="ys-plate-pick-meta">
-                                        <span>{{ p.key }}</span>
-                                        <small v-if="p.isNextVersion">新版本</small>
-                                    </div>
-                                </button>
+                            <div class="ys-grid-scroll is-compact">
+                                <div class="ys-plate-picker-grid">
+                                    <button
+                                        v-for="p in filteredTargetPlateOptions"
+                                        :key="p.key"
+                                        type="button"
+                                        class="ys-plate-pick"
+                                        :class="{ 'is-on': draft.wishlist.targetPlates.includes(p.key) }"
+                                        @click="toggleTargetPlate(p.key)"
+                                    >
+                                        <div class="ys-plate-pick-img">
+                                            <img :src="p.image" :alt="p.key" loading="lazy"/>
+                                        </div>
+                                        <div class="ys-plate-pick-meta">
+                                            <span>{{ p.key }}</span>
+                                            <small v-if="p.isNextVersion">新版本</small>
+                                        </div>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1961,13 +1975,17 @@ body.ys-editor-body {
 }
 
 .ys-hero-thumb {
+    position: relative;
     width: 100%;
-    aspect-ratio: 2.3 / 1;
+    height: 0;
+    padding-bottom: 43.5%;
     overflow: hidden;
     background: #e4eaf5;
 }
 
 .ys-hero-thumb :deep(img) {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -2019,6 +2037,7 @@ body.ys-editor-body {
     max-height: 300px;
     overflow-y: auto;
     overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
     padding-right: 4px;
 }
 
@@ -2222,6 +2241,25 @@ body.ys-editor-body {
     box-shadow: 0 1px 2px rgba(22, 27, 46, 0.12);
 }
 
+.ys-grid-scroll {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
+}
+
+.ys-grid-scroll.is-songs {
+    max-height: 320px;
+}
+
+.ys-grid-scroll.is-plates {
+    max-height: 440px;
+}
+
+.ys-grid-scroll.is-compact {
+    max-height: 260px;
+}
+
 .ys-song-thumb-wrap {
     display: flex;
     flex-direction: column;
@@ -2231,11 +2269,9 @@ body.ys-editor-body {
 .ys-song-thumb-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: 8px;
-    max-height: 292px;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-right: 2px;
 }
 
 .ys-song-tile {
@@ -2258,13 +2294,12 @@ body.ys-editor-body {
 }
 
 .ys-song-tile-btn {
+    display: block;
     width: 100%;
+    box-sizing: border-box;
     border: none;
     background: transparent;
     padding: 5px 5px 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
     cursor: pointer;
     text-align: left;
 }
@@ -2272,13 +2307,16 @@ body.ys-editor-body {
 .ys-song-tile-cover {
     position: relative;
     width: 100%;
-    aspect-ratio: 1 / 1;
+    height: 0;
+    padding-bottom: 100%;
     border-radius: 6px;
     overflow: hidden;
     background: #eef2f9;
 }
 
 .ys-song-tile-cover :deep(img) {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -2287,6 +2325,7 @@ body.ys-editor-body {
 
 .ys-tile-check {
     position: absolute;
+    z-index: 2;
     left: 4px;
     top: 4px;
     width: 20px;
@@ -2304,6 +2343,7 @@ body.ys-editor-body {
 
 .ys-tile-badge {
     position: absolute;
+    z-index: 2;
     right: 4px;
     bottom: 4px;
     padding: 1px 6px;
@@ -2321,8 +2361,10 @@ body.ys-editor-body {
 }
 
 .ys-song-tile-title {
+    margin-top: 5px;
     width: 100%;
     font-size: 12px;
+    line-height: 1.3;
     font-weight: 700;
     color: var(--ink);
     white-space: nowrap;
@@ -2437,18 +2479,16 @@ body.ys-editor-body {
 
 .ys-plate-picker-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: 8px;
-    max-height: 440px;
-    overflow-y: auto;
-    overflow-x: hidden;
-}
-
-.ys-plate-picker-grid.is-compact {
-    max-height: 260px;
 }
 
 .ys-plate-pick {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
     border: 1.5px solid var(--rule);
     border-radius: 7px;
     padding: 5px;
@@ -2460,11 +2500,22 @@ body.ys-editor-body {
 .ys-plate-pick.is-unlocked { background: #f5f9ff; }
 .ys-plate-pick.is-on { border-color: var(--accent); background: #eaf1ff; }
 
-.ys-plate-pick img {
+.ys-plate-pick-img {
+    position: relative;
     width: 100%;
-    aspect-ratio: 720 / 116;
-    object-fit: cover;
+    height: 0;
+    padding-bottom: 16.111%;
     border-radius: 4px;
+    overflow: hidden;
+    background: #eef2f9;
+}
+
+.ys-plate-pick-img img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
     display: block;
 }
 
@@ -2518,11 +2569,10 @@ body.ys-editor-body {
 
 .ys-area-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: 7px;
-    max-height: 240px;
-    overflow-y: auto;
-    padding-right: 2px;
 }
 
 .ys-area-pick {
@@ -2728,7 +2778,7 @@ body.ys-editor-body {
 
 .ys-asset-frame-thumb {
     width: 96px;
-    aspect-ratio: 2.35 / 1;
+    height: 41px;
     border-radius: 4px;
     overflow: hidden;
     flex-shrink: 0;
@@ -2745,10 +2795,9 @@ body.ys-editor-body {
 .ys-icon-picker-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
     gap: 8px;
-    max-height: 230px;
-    overflow-y: auto;
-    overflow-x: hidden;
 }
 
 .ys-icon-pick {
