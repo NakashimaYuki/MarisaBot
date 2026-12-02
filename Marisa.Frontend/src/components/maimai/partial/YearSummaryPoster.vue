@@ -40,10 +40,12 @@
 
                     <div class="ys-identity-meta">
                         <div v-if="draft.player.trophyName || danBadge" class="ys-identity-top">
-                            <div v-if="draft.player.trophyName" class="ys-trophy">
-                                <img :src="trophyFramePath(draft.player.trophyColor)" alt="" class="ys-trophy-bg"/>
-                                <span class="ys-trophy-text">{{ draft.player.trophyName }}</span>
-                            </div>
+                            <mai-trophy-plate
+                                v-if="draft.player.trophyName"
+                                :name="draft.player.trophyName"
+                                :color="draft.player.trophyColor"
+                                size="sm"
+                            />
                             <img v-if="danBadge" :src="danBadge" alt="" class="ys-dan-badge"/>
                         </div>
 
@@ -399,10 +401,11 @@
                     <h3 class="ys-wish-subhead">想取得的收藏品</h3>
                     <div v-if="hasAnyCollection" class="ys-wish-collections">
                         <div v-if="draft.wishlist.trophy" class="ys-col-entry">
-                            <div class="ys-trophy is-wide">
-                                <img :src="trophyFramePath(draft.wishlist.trophy.color)" alt="" class="ys-trophy-bg"/>
-                                <span class="ys-trophy-text">{{ draft.wishlist.trophy.name }}</span>
-                            </div>
+                            <mai-trophy-plate
+                                :name="draft.wishlist.trophy.name"
+                                :color="draft.wishlist.trophy.color"
+                                block
+                            />
                             <div class="ys-col-caption">
                                 <span>{{ draft.wishlist.trophy.name }}</span>
                                 <small>称号</small>
@@ -491,6 +494,7 @@
 import {computed} from 'vue'
 import FallbackImage from '@/components/utils/FallbackImage.vue'
 import MaiDxRatingPlate from '@/components/maimai/partial/MaiDxRatingPlate.vue'
+import MaiTrophyPlate from '@/components/maimai/partial/MaiTrophyPlate.vue'
 import {maimai_alternativeCover} from '@/GlobalVars'
 import {dxScoreStar} from '@/components/maimai/utils/ordinal'
 import {
@@ -502,7 +506,6 @@ import {
     EditorSectionKey,
     lxnsAssetSources,
     resolvePlateImage,
-    trophyFramePath,
     YEAR_SUMMARY_MONTHS,
     YearSummaryDraft,
     YearSummaryHighlightSong,
@@ -624,7 +627,13 @@ const achievedPlateItems = computed(() =>
 
 const plateGridStyle = computed(() => {
     const count = achievedPlateItems.value.length
-    const cols = count <= 3 ? Math.max(count, 1) : count === 4 ? 4 : 5
+    if (count <= 3) {
+        return {
+            gridTemplateColumns: `repeat(${Math.max(count, 1)}, minmax(0, 250px))`,
+            justifyContent: 'center',
+        }
+    }
+    const cols = count === 4 ? 4 : 5
     return {gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`}
 })
 
@@ -877,46 +886,6 @@ function onSelectHighlight(index: number) {
     display: flex;
     align-items: center;
     gap: 10px;
-}
-
-.ys-trophy {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 28px;
-    min-width: 184px;
-    max-width: 290px;
-    padding: 0 22px;
-}
-
-.ys-trophy.is-wide {
-    width: 100%;
-    max-width: none;
-    height: 32px;
-}
-
-.ys-trophy-bg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: fill;
-    pointer-events: none;
-}
-
-.ys-trophy-text {
-    position: relative;
-    z-index: 1;
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
-    font-size: 13px;
-    font-weight: 700;
-    color: #181e32;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding-bottom: 1px;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 .ys-dan-badge {

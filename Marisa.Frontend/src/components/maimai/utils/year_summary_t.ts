@@ -97,6 +97,7 @@ export interface YearSummaryWishlistTrophy {
     id: number
     name: string
     color: 'Normal' | 'Bronze' | 'Silver' | 'Gold' | 'Rainbow'
+    description?: string
 }
 
 export interface YearSummaryWishlistAsset {
