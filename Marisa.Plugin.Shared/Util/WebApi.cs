@@ -132,6 +132,46 @@ public static class WebApi
         }
     }
 
+    public static async Task<byte[]> RenderUrlPng(string url, int viewportWidth = 1080, double deviceScaleFactor = 2)
+    {
+        if (DisableWebApi)
+        {
+            return [];
+        }
+
+        var privateUrl = CombineUrl(PrivateFrontend, url);
+
+        try
+        {
+            await using var page = await Browser.NewPageAsync();
+
+            await page.SetViewportAsync(new ViewPortOptions
+            {
+                Width = viewportWidth,
+                Height = 1,
+                DeviceScaleFactor = deviceScaleFactor
+            });
+
+            await page.GoToAsync(privateUrl, new NavigationOptions
+            {
+                WaitUntil = [WaitUntilNavigation.Networkidle0, WaitUntilNavigation.Networkidle2, WaitUntilNavigation.Load, WaitUntilNavigation.DOMContentLoaded],
+                Timeout = 30000
+            });
+
+            return await page.ScreenshotDataAsync(new ScreenshotOptions
+            {
+                FullPage = true,
+                Type = ScreenshotType.Png
+            });
+        }
+        catch (Exception e)
+        {
+            var publicUrl = CombineUrl(PublicFrontend, url);
+            Logger.Warn(e, "Failed to render PNG screenshot for {0}; public URL fallback is {1}", privateUrl, publicUrl);
+            throw new WebRenderFailedException(privateUrl, publicUrl, e);
+        }
+    }
+
     private static string CombineUrl(string baseUrl, string relativeUrl)
     {
         if (Uri.TryCreate(relativeUrl, UriKind.Absolute, out var absoluteUri))
@@ -188,6 +228,12 @@ public static class WebApi
     {
         return await RenderUrl("/maimai/summary?id=" + contextId);
     }
+
+    public static Task<string> MaiMaiYearSummary(Guid contextId) =>
+        RenderUrl("/maimai/year-summary-render?id=" + contextId);
+
+    public static Task<byte[]> MaiMaiYearSummaryPng(Guid contextId) =>
+        RenderUrlPng("/maimai/year-summary-render?id=" + contextId, 1080, 2);
 
     public static async Task<string> MaiMaiSong(Guid contextId)
     {

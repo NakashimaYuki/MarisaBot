@@ -1816,4 +1816,78 @@ public partial class MaiMaiDx
 
     #endregion
 
+    #region 年度总结 / 2026
+
+    [MarisaPluginDoc("舞萌 DX2026 版本总结（推荐绑定落雪）", "[编辑|重置]")]
+    [MarisaPluginCommand("年度总结", "版本总结", "2026总结", "2026")]
+    private async Task<MarisaPluginTaskState> YearSummary(Message message)
+    {
+        var qq = message.Sender.Id;
+        var arg = message.Command.Trim().ToString();
+
+        if (arg.Equals("重置", StringComparison.OrdinalIgnoreCase) ||
+            arg.Equals("reset", StringComparison.OrdinalIgnoreCase))
+        {
+            var removed = YearSummaryStore.Default.DeleteDraft(qq);
+            message.Reply(removed
+                ? "已清除 DX2026 版本总结草稿，发送「mai 2026」可重新获取编辑链接"
+                : "当前没有已保存的 DX2026 版本总结草稿");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var forceEdit = arg.Equals("编辑", StringComparison.OrdinalIgnoreCase) ||
+                        arg.Equals("edit", StringComparison.OrdinalIgnoreCase) ||
+                        arg.Equals("填表", StringComparison.OrdinalIgnoreCase) ||
+                        arg.Equals("设置", StringComparison.OrdinalIgnoreCase);
+
+        var snapshot = await BuildYearSummarySnapshotAsync(qq);
+        var hasSaved = YearSummaryStore.Default.TryLoadDraft(qq, out var savedDraft) && savedDraft != null;
+
+        if (!forceEdit && hasSaved)
+        {
+            var merged = YearSummary2026.MergeLiveProfileIntoSavedDraft(
+                savedDraft!, snapshot.Profile, snapshot.Timeline, snapshot.PlateTotals);
+            var context = new WebContext(new { summary2026 = YearSummary2026.Serialize(merged) });
+            var img = await WebApi.MaiMaiYearSummary(context.Id);
+            message.Reply(
+                MessageDataImage.FromBase64(img),
+                new MessageDataText("\n发送「mai 2026 编辑」可重新打开网页微调"));
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var initialDraft = hasSaved
+            ? YearSummary2026.MergeLiveProfileIntoSavedDraft(savedDraft!, snapshot.Profile, snapshot.Timeline, snapshot.PlateTotals)
+            : YearSummary2026.CreateInitialDraft(snapshot.Profile, snapshot.Timeline, snapshot.PlateTotals);
+
+        var session = YearSummaryStore.Default.CreateSession(
+            qq, initialDraft, snapshot.ScoreOptions, snapshot.AllPlates, hasSaved);
+
+        var baseUrl = string.IsNullOrWhiteSpace(ConfigurationManager.Configuration.Web?.Public)
+            ? ConfigurationManager.Configuration.Web?.PrivateBaseUrl?.TrimEnd('/') ?? "http://localhost"
+            : ShortUrlStore.GetPublicBaseUrl().TrimEnd('/');
+        var editUrl = $"{baseUrl}/maimai/year-summary?token={session.Token}";
+
+        var lines = new List<string>
+        {
+            "舞萌 DX2026 版本总结编辑链接（24 小时内有效）：",
+            editUrl
+        };
+
+        if (snapshot.Profile.Source == "lxns")
+        {
+            lines.Add("已通过落雪查分器（推荐）自动载入玩家资料与成绩。");
+        }
+        else
+        {
+            lines.Add("建议先发送「mai bind」绑定落雪查分器（推荐），可自动载入头像、姓名框、称号、段位与 Rating 走势；当前仍可在网页中手动完善。");
+        }
+
+        lines.Add("编辑完成后可在网页直接导出高清 PNG，或点保存后回群发送「mai 2026」出图。");
+        message.Reply(string.Join("\n", lines));
+
+        return MarisaPluginTaskState.CompletedTask;
+    }
+
+    #endregion
+
 }

@@ -765,6 +765,139 @@ public partial class MaiMaiDx
 
     #endregion
 
+    #region year summary 2026
+
+    private sealed record YearSummarySnapshot(
+        YearSummaryPlayerProfile Profile,
+        YearSummaryTimeline Timeline,
+        YearSummaryPlateTotals? PlateTotals,
+        List<YearSummaryScoreOption> ScoreOptions,
+        List<YearSummaryPlateCatalogItem> AllPlates);
+
+    private async Task<YearSummarySnapshot> BuildYearSummarySnapshotAsync(long qq)
+    {
+        var server = ServerOf(qq);
+        var profile = new YearSummaryPlayerProfile { Source = "manual" };
+        var timeline = new YearSummaryTimeline();
+        Dictionary<(long Id, int LevelIdx), SongScore>? scores = null;
+
+        if (server == "lxns")
+        {
+            var (lxnsProfile, lxnsTimeline) = await LxnsYearSummaryFetcher.TryFetchForQqAsync(qq);
+            if (lxnsProfile != null)
+            {
+                profile = lxnsProfile;
+                timeline = lxnsTimeline;
+            }
+
+            try
+            {
+                var fetcher = GetDataFetcher(DataFetcherType.Lxns);
+                var player = new ResolvedPlayer(qq, null, true, fetcher);
+                var (nick, fetchedScores) = await fetcher.GetScores(player);
+                scores = fetchedScores;
+                if (string.IsNullOrWhiteSpace(profile.Nickname) && !string.IsNullOrWhiteSpace(nick))
+                {
+                    profile.Nickname = nick;
+                    profile.Source = "lxns";
+                }
+            }
+            catch
+            {
+            }
+        }
+        else
+        {
+            try
+            {
+                var fetcher = GetDataFetcher(DataFetcherType.DivingFish);
+                var player = new ResolvedPlayer(qq, null, true, fetcher);
+                var (nick, fetchedScores) = await fetcher.GetScores(player);
+                scores = fetchedScores;
+                profile.Source = "divingfish";
+                profile.Nickname = nick ?? "";
+            }
+            catch
+            {
+            }
+        }
+
+        if (profile.CurrentRating <= 0 && scores is { Count: > 0 })
+        {
+            profile.CurrentRating = CalculateB50Rating(scores);
+            timeline.EndRating ??= profile.CurrentRating > 0 ? profile.CurrentRating : null;
+        }
+
+        var localCatalog = CircleCatalogService.Default.LoadLocalIfPresent();
+        var (allPlates, totals) = YearSummaryPlateCatalog.Evaluate(SongDb.SongList, scores, localCatalog?.Plates);
+        var scoreOptions = BuildScoreOptions(scores);
+
+        return new YearSummarySnapshot(
+            profile,
+            timeline,
+            scores is { Count: > 0 } ? totals : null,
+            scoreOptions,
+            allPlates);
+
+        int CalculateB50Rating(Dictionary<(long Id, int LevelIdx), SongScore> map)
+        {
+            var rated = map.Values
+                .Where(s => s.Id <= 100000 && SongDb.SongIndexer.TryGetValue(s.Id, out _))
+                .Select(s =>
+                {
+                    var song = SongDb.SongIndexer[s.Id];
+                    var constant = s.Constant > 0 ? s.Constant : (s.LevelIdx < song.Constants.Count ? song.Constants[s.LevelIdx] : 0);
+                    return (song.Info.IsNew, Rating: SongScore.Ra(s.Achievement, constant));
+                })
+                .ToList();
+            return rated.Where(x => !x.IsNew).Select(x => x.Rating).OrderDescending().Take(DivingFishDataFetcher.OldScoreLimit).Sum()
+                 + rated.Where(x => x.IsNew).Select(x => x.Rating).OrderDescending().Take(DivingFishDataFetcher.NewScoreLimit).Sum();
+        }
+
+        List<YearSummaryScoreOption> BuildScoreOptions(Dictionary<(long Id, int LevelIdx), SongScore>? map)
+        {
+            if (map == null || map.Count == 0) return [];
+            var result = new List<YearSummaryScoreOption>(map.Count);
+            foreach (var s in map.Values)
+            {
+                if (s.Id > 100000) continue;
+                SongDb.SongIndexer.TryGetValue(s.Id, out var song);
+                var constant = s.Constant > 0
+                    ? s.Constant
+                    : song != null && s.LevelIdx >= 0 && s.LevelIdx < song.Constants.Count
+                        ? song.Constants[s.LevelIdx]
+                        : 0;
+                var maxDx = song != null && s.LevelIdx >= 0 && s.LevelIdx < song.Charts.Count
+                    ? song.Charts[s.LevelIdx].Notes.Sum() * 3L
+                    : s.MaxDx;
+                var level = !string.IsNullOrWhiteSpace(s.Level)
+                    ? s.Level
+                    : song != null && s.LevelIdx >= 0 && s.LevelIdx < song.Levels.Count
+                        ? song.Levels[s.LevelIdx]
+                        : "";
+                result.Add(new YearSummaryScoreOption
+                {
+                    SongId = s.Id,
+                    Title = !string.IsNullOrWhiteSpace(s.Title) ? s.Title : song?.Title ?? "",
+                    Type = string.IsNullOrWhiteSpace(s.Type) ? song?.Type ?? "DX" : s.Type,
+                    LevelIndex = s.LevelIdx,
+                    Level = level,
+                    Constant = constant,
+                    Achievement = s.Achievement,
+                    Rank = SongScore.CalcRank(s.Achievement),
+                    Rating = SongScore.Ra(s.Achievement, constant),
+                    DxScore = s.DxScore,
+                    MaxDx = maxDx,
+                    Fc = s.Fc ?? "",
+                    Fs = s.Fs ?? ""
+                });
+            }
+            return result.OrderByDescending(x => x.Rating).ThenByDescending(x => x.Achievement).ToList();
+        }
+    }
+
+    #endregion
+
     #region label helpers
 
     // diving-fish fc/fs 字段 → 可读标记。fs 的 fsd/fsdp 是 FDX/FDX+ 的老命名。
