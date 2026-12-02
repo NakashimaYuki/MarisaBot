@@ -131,7 +131,9 @@
                                     :class="{ 'is-on': draft.heroFrameId === preset.frameId }"
                                     @click="draft.heroFrameId = preset.frameId"
                                 >
-                                    <fallback-image :src="lxnsAssetSources('frame', preset.frameId)" fallback="/assets/maimai/pic/mai_splash.png" alt=""/>
+                                    <div class="ys-hero-thumb">
+                                        <fallback-image :key="`hero-${preset.frameId}`" :src="lxnsAssetSources('frame', preset.frameId)" fallback="/assets/maimai/pic/mai_splash.png" alt=""/>
+                                    </div>
                                     <span>{{ preset.label }}</span>
                                 </button>
                             </div>
@@ -375,7 +377,9 @@
                                     class="ys-picker-song"
                                     @click="pickScoreForHighlight(item)"
                                 >
-                                    <fallback-image :src="maimai_alternativeCover(item.songId)" fallback="/assets/maimai/cover/0.png" class="ys-picker-thumb" alt=""/>
+                                    <div class="ys-picker-thumb">
+                                        <fallback-image :key="`sc-${item.songId}-${item.levelIndex}`" :src="maimai_alternativeCover(item.songId)" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                    </div>
                                     <div class="ys-picker-meta">
                                         <div class="ys-picker-title">{{ item.title }}</div>
                                         <div class="ys-picker-sub">
@@ -383,6 +387,12 @@
                                         </div>
                                     </div>
                                 </button>
+                                <button
+                                    v-if="filteredPlayerScores.length < matchedPlayerScores.length"
+                                    type="button"
+                                    class="ys-load-more"
+                                    @click="songPickerLimit += 40"
+                                >加载更多（已显示 {{ filteredPlayerScores.length }} / {{ matchedPlayerScores.length }}）</button>
                                 <div v-if="filteredPlayerScores.length === 0" class="ys-empty-hint">
                                     {{ playerScores.length === 0 ? '未载入个人成绩，可切换到「全部曲库」挑选。' : '未找到匹配成绩' }}
                                 </div>
@@ -391,7 +401,9 @@
                             <div v-else class="ys-picker-list">
                                 <div v-for="song in filteredCnSongs" :key="song.id" class="ys-picker-cn-song">
                                     <div class="ys-picker-cn-head">
-                                        <fallback-image :src="maimai_alternativeCover(song.id)" fallback="/assets/maimai/cover/0.png" class="ys-picker-thumb" alt=""/>
+                                        <div class="ys-picker-thumb">
+                                            <fallback-image :key="`cn-${song.id}`" :src="maimai_alternativeCover(song.id)" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                        </div>
                                         <div class="ys-picker-meta">
                                             <div class="ys-picker-title">{{ song.title }}</div>
                                             <div class="ys-picker-sub">#{{ song.id }} · {{ song.type }}</div>
@@ -408,6 +420,12 @@
                                         >{{ diffZh(lvIdx) }} {{ lv }}</button>
                                     </div>
                                 </div>
+                                <button
+                                    v-if="filteredCnSongs.length < matchedCnSongs.length"
+                                    type="button"
+                                    class="ys-load-more"
+                                    @click="songPickerLimit += 30"
+                                >加载更多（已显示 {{ filteredCnSongs.length }} / {{ matchedCnSongs.length }}）</button>
                                 <div v-if="filteredCnSongs.length === 0" class="ys-empty-hint">输入曲名或 ID 搜索曲库</div>
                             </div>
                         </div>
@@ -438,6 +456,7 @@
                                     <option value="神">神</option>
                                     <option value="将">将</option>
                                     <option value="极">极</option>
+                                    <option value="霸者">霸者</option>
                                 </select>
                             </div>
 
@@ -450,7 +469,7 @@
                                     :class="{ 'is-on': draft.achievedPlates.includes(p.key), 'is-unlocked': p.unlocked }"
                                     @click="toggleAchievedPlate(p.key)"
                                 >
-                                    <img :src="p.image" :alt="p.key"/>
+                                    <img :src="p.image" :alt="p.key" loading="lazy"/>
                                     <div class="ys-plate-pick-meta">
                                         <span>{{ p.key }}</span>
                                         <small v-if="p.unlocked">已达成</small>
@@ -480,7 +499,9 @@
                             <div class="ys-picker-list is-compact">
                                 <div v-for="song in filteredCircleSongs" :key="song.id" class="ys-picker-cn-song">
                                     <div class="ys-picker-cn-head">
-                                        <fallback-image :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" class="ys-picker-thumb" alt=""/>
+                                        <div class="ys-picker-thumb">
+                                            <fallback-image :key="`ci-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                        </div>
                                         <div class="ys-picker-meta">
                                             <div class="ys-picker-title">{{ song.title }}</div>
                                             <div class="ys-picker-sub">{{ song.version }} · {{ song.type }}</div>
@@ -497,6 +518,12 @@
                                         >{{ diffZh(ch.levelIndex) }} {{ ch.level }}</button>
                                     </div>
                                 </div>
+                                <button
+                                    v-if="filteredCircleSongs.length < matchedCircleSongs.length"
+                                    type="button"
+                                    class="ys-load-more"
+                                    @click="circleSongLimit += 30"
+                                >加载更多（已显示 {{ filteredCircleSongs.length }} / {{ matchedCircleSongs.length }}）</button>
                                 <div v-if="filteredCircleSongs.length === 0" class="ys-empty-hint">暂无匹配 CiRCLE 曲目</div>
                             </div>
                         </div>
@@ -549,24 +576,68 @@
                                 <button type="button" :class="{ 'is-on': collectionTab === 'icon' }" @click="collectionTab = 'icon'">头像</button>
                             </div>
 
-                            <input v-model="collectionSearch" type="text" class="ys-input" placeholder="搜索收藏品名称或 ID…"/>
+                            <div class="ys-inline-row">
+                                <input
+                                    v-model="collectionSearch"
+                                    type="text"
+                                    class="ys-input"
+                                    :placeholder="collectionTab === 'trophy' ? '搜索称号名、解锁条件或 ID…' : '搜索收藏品名称或 ID…'"
+                                />
+                                <select v-model="collectionScopeFilter" class="ys-input ys-select-narrow">
+                                    <option value="all">全部来源</option>
+                                    <option value="circle">CiRCLE</option>
+                                    <option value="existing">既有</option>
+                                </select>
+                            </div>
 
                             <div v-if="collectionTab === 'trophy'" class="ys-collection-box">
-                                <div v-if="draft.wishlist.trophy" class="ys-selected-row">
-                                    <span>已选称号：{{ draft.wishlist.trophy.name }}</span>
+                                <div class="ys-color-filter-row" role="group" aria-label="称号框色筛选">
+                                    <button
+                                        v-for="opt in trophyColorOptions"
+                                        :key="opt.value"
+                                        type="button"
+                                        class="ys-color-chip"
+                                        :class="{ 'is-on': trophyColorFilter === opt.value }"
+                                        @click="trophyColorFilter = opt.value"
+                                    >
+                                        <i v-if="opt.dot" class="ys-color-dot" :class="`is-${opt.dot}`"></i>
+                                        <span>{{ opt.label }}</span>
+                                    </button>
+                                </div>
+
+                                <div v-if="draft.wishlist.trophy" class="ys-selected-trophy">
+                                    <mai-trophy-plate
+                                        :name="draft.wishlist.trophy.name"
+                                        :color="draft.wishlist.trophy.color"
+                                        size="sm"
+                                        block
+                                    />
                                     <button type="button" class="ys-link-danger" @click="draft.wishlist.trophy = null">清除</button>
                                 </div>
-                                <div class="ys-picker-list is-compact">
+
+                                <div class="ys-picker-count">共 {{ matchedTrophies.length }} 个称号</div>
+                                <div class="ys-picker-list is-trophy-list">
                                     <button
                                         v-for="t in filteredTrophies"
                                         :key="t.id"
                                         type="button"
-                                        class="ys-picker-text-row"
+                                        class="ys-picker-trophy-row"
+                                        :class="{ 'is-on': draft.wishlist.trophy?.id === t.id && draft.wishlist.trophy?.name === t.name }"
                                         @click="draft.wishlist.trophy = { ...t }"
                                     >
-                                        <span>{{ t.name }}</span>
-                                        <small>{{ t.color }}</small>
+                                        <mai-trophy-plate :name="t.name" :color="t.color" block/>
+                                        <div v-if="t.description || t.id >= 600000" class="ys-trophy-row-meta">
+                                            <span class="ys-trophy-row-desc">{{ t.description || `#${t.id}` }}</span>
+                                            <em v-if="t.id >= 600000" class="ys-circle-tag">CiRCLE</em>
+                                        </div>
                                     </button>
+                                    <button
+                                        v-if="filteredTrophies.length < matchedTrophies.length"
+                                        type="button"
+                                        class="ys-load-more"
+                                        @click="collectionLimit += 40"
+                                    >加载更多（已显示 {{ filteredTrophies.length }} / {{ matchedTrophies.length }}）</button>
+                                    <div v-if="filteredTrophies.length === 0" class="ys-empty-hint">未找到匹配称号</div>
                                 </div>
                             </div>
 
@@ -575,17 +646,28 @@
                                     <span>已选背景：{{ draft.wishlist.frame.name }}</span>
                                     <button type="button" class="ys-link-danger" @click="draft.wishlist.frame = null">清除</button>
                                 </div>
+                                <div class="ys-picker-count">共 {{ matchedFrames.length }} 张背景</div>
                                 <div class="ys-picker-list is-compact">
                                     <button
                                         v-for="f in filteredFrames"
                                         :key="f.id"
                                         type="button"
                                         class="ys-picker-asset-row"
+                                        :class="{ 'is-on': draft.wishlist.frame?.id === f.id }"
                                         @click="draft.wishlist.frame = { ...f }"
                                     >
-                                        <fallback-image :src="[f.imageUrl, ...lxnsAssetSources('frame', f.id)]" fallback="" class="ys-asset-frame-thumb" alt=""/>
-                                        <span>{{ f.name }}</span>
+                                        <div class="ys-asset-frame-thumb">
+                                            <fallback-image :key="`fr-${f.id}`" :src="[f.imageUrl, ...lxnsAssetSources('frame', f.id)]" fallback="" alt=""/>
+                                        </div>
+                                        <span class="ys-picker-asset-name">{{ f.name }}</span>
                                     </button>
+                                    <button
+                                        v-if="filteredFrames.length < matchedFrames.length"
+                                        type="button"
+                                        class="ys-load-more"
+                                        @click="collectionLimit += 30"
+                                    >加载更多（已显示 {{ filteredFrames.length }} / {{ matchedFrames.length }}）</button>
+                                    <div v-if="filteredFrames.length === 0" class="ys-empty-hint">未找到匹配背景</div>
                                 </div>
                             </div>
 
@@ -594,18 +676,29 @@
                                     <span>已选头像：{{ draft.wishlist.icon.name }}</span>
                                     <button type="button" class="ys-link-danger" @click="draft.wishlist.icon = null">清除</button>
                                 </div>
+                                <div class="ys-picker-count">共 {{ matchedIcons.length }} 个头像</div>
                                 <div class="ys-icon-picker-grid">
                                     <button
                                         v-for="ic in filteredIcons"
                                         :key="ic.id"
                                         type="button"
                                         class="ys-icon-pick"
+                                        :class="{ 'is-on': draft.wishlist.icon?.id === ic.id }"
                                         @click="draft.wishlist.icon = { ...ic }"
                                     >
-                                        <fallback-image :src="[ic.imageUrl, ...lxnsAssetSources('icon', ic.id)]" fallback="" alt=""/>
+                                        <div class="ys-icon-thumb">
+                                            <fallback-image :key="`ic-${ic.id}`" :src="[ic.imageUrl, ...lxnsAssetSources('icon', ic.id)]" fallback="" alt=""/>
+                                        </div>
                                         <span>{{ ic.name }}</span>
                                     </button>
                                 </div>
+                                <button
+                                    v-if="filteredIcons.length < matchedIcons.length"
+                                    type="button"
+                                    class="ys-load-more"
+                                    @click="collectionLimit += 36"
+                                >加载更多（已显示 {{ filteredIcons.length }} / {{ matchedIcons.length }}）</button>
+                                <div v-if="filteredIcons.length === 0" class="ys-empty-hint">未找到匹配头像</div>
                             </div>
                         </div>
 
@@ -645,7 +738,18 @@
                                     <button type="button" class="is-remove" @click="toggleTargetPlate(key)">×</button>
                                 </div>
                             </div>
-                            <input v-model="targetPlateSearch" type="text" class="ys-input" placeholder="筛选想拿的牌子（如 彩舞舞 / 星舞舞）"/>
+                            <div class="ys-inline-row">
+                                <input v-model="targetPlateSearch" type="text" class="ys-input" placeholder="筛选想拿的牌子（如 彩舞舞 / 祝将 / 彩极）"/>
+                                <select v-model="targetPlateTierFilter" class="ys-input ys-select-narrow">
+                                    <option value="all">全部</option>
+                                    <option value="next">CiRCLE</option>
+                                    <option value="舞舞">舞舞</option>
+                                    <option value="神">神</option>
+                                    <option value="将">将</option>
+                                    <option value="极">极</option>
+                                    <option value="霸者">霸者</option>
+                                </select>
+                            </div>
                             <div class="ys-plate-picker-grid is-compact">
                                 <button
                                     v-for="p in filteredTargetPlateOptions"
@@ -655,8 +759,11 @@
                                     :class="{ 'is-on': draft.wishlist.targetPlates.includes(p.key) }"
                                     @click="toggleTargetPlate(p.key)"
                                 >
-                                    <img :src="p.image" :alt="p.key"/>
-                                    <div class="ys-plate-pick-meta"><span>{{ p.key }}</span></div>
+                                    <img :src="p.image" :alt="p.key" loading="lazy"/>
+                                    <div class="ys-plate-pick-meta">
+                                        <span>{{ p.key }}</span>
+                                        <small v-if="p.isNextVersion">新版本</small>
+                                    </div>
                                 </button>
                             </div>
                         </div>
@@ -690,6 +797,7 @@ import axios from 'axios'
 import {useRoute} from 'vue-router'
 import {host, maimai_alternativeCover} from '@/GlobalVars'
 import FallbackImage from '@/components/utils/FallbackImage.vue'
+import MaiTrophyPlate from '@/components/maimai/partial/MaiTrophyPlate.vue'
 import YearSummaryPoster from '@/components/maimai/partial/YearSummaryPoster.vue'
 import {
     buildStaticPlateCatalog,
@@ -750,15 +858,30 @@ const guestSource = ref<'lxns' | 'divingfish'>('lxns')
 const guestQuery = ref('')
 
 const songPickerSource = ref<'scores' | 'all'>('scores')
+const songPickerLimit = ref(40)
 const highlightSearch = ref('')
 const plateSearch = ref('')
 const plateTierFilter = ref('all')
 const wishSongSearch = ref('')
+const circleSongLimit = ref(30)
 const wishAreaSearch = ref('')
 const customAreaName = ref('')
 const collectionTab = ref<'trophy' | 'frame' | 'icon'>('trophy')
 const collectionSearch = ref('')
+const collectionScopeFilter = ref<'all' | 'circle' | 'existing'>('all')
+const trophyColorFilter = ref<'all' | 'Rainbow' | 'Gold' | 'Silver' | 'Bronze' | 'Normal'>('all')
+const collectionLimit = ref(40)
 const targetPlateSearch = ref('')
+const targetPlateTierFilter = ref('all')
+
+const trophyColorOptions: { value: 'all' | 'Rainbow' | 'Gold' | 'Silver' | 'Bronze' | 'Normal'; label: string; dot?: string }[] = [
+    {value: 'all', label: '全部'},
+    {value: 'Rainbow', label: '虹', dot: 'rainbow'},
+    {value: 'Gold', label: '金', dot: 'gold'},
+    {value: 'Silver', label: '银', dot: 'silver'},
+    {value: 'Bronze', label: '铜', dot: 'bronze'},
+    {value: 'Normal', label: '普通', dot: 'normal'},
+]
 
 const stageRef = ref<HTMLElement | null>(null)
 const posterBoxRef = ref<HTMLElement | null>(null)
@@ -803,22 +926,24 @@ const statusLine = computed(() => {
 
 const currentHighlightSong = computed(() => draft.value.highlightSongs[activeHighlightIdx.value] ?? null)
 
-const filteredPlayerScores = computed(() => {
+const matchedPlayerScores = computed(() => {
     const q = highlightSearch.value.trim().toLowerCase()
-    const list = q
+    return q
         ? playerScores.value.filter(s => s.title.toLowerCase().includes(q) || String(s.songId).includes(q))
         : playerScores.value
-    return list.slice(0, 40)
 })
 
-const filteredCnSongs = computed(() => {
+const filteredPlayerScores = computed(() => matchedPlayerScores.value.slice(0, songPickerLimit.value))
+
+const matchedCnSongs = computed(() => {
     const q = highlightSearch.value.trim().toLowerCase()
     const source = catalog.value.cnSongs
-    const list = q
+    return q
         ? source.filter(s => s.title.toLowerCase().includes(q) || String(s.id).includes(q))
         : source
-    return list.slice(0, 24)
 })
+
+const filteredCnSongs = computed(() => matchedCnSongs.value.slice(0, songPickerLimit.value))
 
 const filteredAchievedPlateOptions = computed(() => {
     const q = plateSearch.value.trim()
@@ -836,18 +961,24 @@ const filteredAchievedPlateOptions = computed(() => {
 
 const filteredTargetPlateOptions = computed(() => {
     const q = targetPlateSearch.value.trim()
+    const tier = targetPlateTierFilter.value
     return mergedPlates.value
+        .filter(p => {
+            if (tier === 'next') return Boolean(p.isNextVersion)
+            if (tier !== 'all') return p.tier === tier
+            return true
+        })
         .filter(p => !q || p.key.includes(q))
-        .slice(0, 48)
 })
 
-const filteredCircleSongs = computed(() => {
+const matchedCircleSongs = computed(() => {
     const q = wishSongSearch.value.trim().toLowerCase()
-    const list = q
+    return q
         ? catalog.value.circleSongs.filter(s => s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q) || String(s.id).includes(q))
         : catalog.value.circleSongs
-    return list.slice(0, 24)
 })
+
+const filteredCircleSongs = computed(() => matchedCircleSongs.value.slice(0, circleSongLimit.value))
 
 const filteredCircleAreas = computed(() => {
     const q = wishAreaSearch.value.trim().toLowerCase()
@@ -859,28 +990,59 @@ const filteredCircleAreas = computed(() => {
     )
 })
 
-const filteredTrophies = computed(() => {
+function matchesScope(id: number): boolean {
+    if (collectionScopeFilter.value === 'circle') return id >= 600000
+    if (collectionScopeFilter.value === 'existing') return id < 600000
+    return true
+}
+
+const matchedTrophies = computed(() => {
     const q = collectionSearch.value.trim().toLowerCase()
-    const list = q
-        ? catalog.value.trophies.filter(t => t.name.toLowerCase().includes(q) || String(t.id).includes(q))
-        : catalog.value.trophies
-    return list.slice(0, 36)
+    const color = trophyColorFilter.value
+    return catalog.value.trophies.filter(t => {
+        if (!matchesScope(t.id)) return false
+        if (color !== 'all' && t.color !== color) return false
+        if (!q) return true
+        return t.name.toLowerCase().includes(q)
+            || (t.description ?? '').toLowerCase().includes(q)
+            || String(t.id).includes(q)
+    })
 })
 
-const filteredFrames = computed(() => {
+const filteredTrophies = computed(() => matchedTrophies.value.slice(0, collectionLimit.value))
+
+const matchedFrames = computed(() => {
     const q = collectionSearch.value.trim().toLowerCase()
-    const list = q
-        ? catalog.value.frames.filter(f => f.name.toLowerCase().includes(q) || String(f.id).includes(q))
-        : catalog.value.frames
-    return list.slice(0, 24)
+    return catalog.value.frames.filter(f => {
+        if (!matchesScope(f.id)) return false
+        if (!q) return true
+        return f.name.toLowerCase().includes(q) || String(f.id).includes(q)
+    })
 })
 
-const filteredIcons = computed(() => {
+const filteredFrames = computed(() => matchedFrames.value.slice(0, collectionLimit.value))
+
+const matchedIcons = computed(() => {
     const q = collectionSearch.value.trim().toLowerCase()
-    const list = q
-        ? catalog.value.icons.filter(i => i.name.toLowerCase().includes(q) || String(i.id).includes(q))
-        : catalog.value.icons
-    return list.slice(0, 30)
+    return catalog.value.icons.filter(i => {
+        if (!matchesScope(i.id)) return false
+        if (!q) return true
+        return i.name.toLowerCase().includes(q) || String(i.id).includes(q)
+    })
+})
+
+const filteredIcons = computed(() => matchedIcons.value.slice(0, collectionLimit.value))
+
+watch([highlightSearch, songPickerSource], () => {
+    songPickerLimit.value = 40
+})
+
+watch(wishSongSearch, () => {
+    circleSongLimit.value = 30
+})
+
+watch([collectionTab, collectionSearch, collectionScopeFilter, trophyColorFilter], () => {
+    collectionLimit.value = 40
 })
 
 const stageWrapperStyle = computed(() => ({
@@ -1664,9 +1826,16 @@ body.ys-editor-body {
     border-color: var(--accent);
 }
 
-.ys-hero-option :deep(img) {
+.ys-hero-thumb {
     width: 100%;
     aspect-ratio: 2.3 / 1;
+    overflow: hidden;
+    background: #e4eaf5;
+}
+
+.ys-hero-thumb :deep(img) {
+    width: 100%;
+    height: 100%;
     object-fit: cover;
     display: block;
 }
@@ -1713,19 +1882,28 @@ body.ys-editor-body {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: 290px;
+    max-height: 300px;
     overflow-y: auto;
+    overflow-x: hidden;
     padding-right: 4px;
 }
 
 .ys-picker-list.is-compact {
-    max-height: 210px;
+    max-height: 230px;
+}
+
+.ys-picker-list.is-trophy-list {
+    max-height: 280px;
 }
 
 .ys-picker-song {
     display: flex;
     align-items: center;
     gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    flex-shrink: 0;
     padding: 7px 8px;
     border: 1px solid var(--rule);
     border-radius: 8px;
@@ -1737,6 +1915,10 @@ body.ys-editor-body {
 .ys-picker-song:hover { border-color: var(--accent); }
 
 .ys-picker-cn-song {
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    flex-shrink: 0;
     padding: 8px;
     border: 1px solid var(--rule);
     border-radius: 8px;
@@ -1750,6 +1932,7 @@ body.ys-editor-body {
     display: flex;
     align-items: center;
     gap: 10px;
+    min-width: 0;
 }
 
 .ys-picker-thumb {
@@ -1758,6 +1941,7 @@ body.ys-editor-body {
     border-radius: 6px;
     overflow: hidden;
     flex-shrink: 0;
+    background: #eef2f9;
 }
 
 .ys-picker-thumb :deep(img) {
@@ -1846,10 +2030,11 @@ body.ys-editor-body {
     gap: 8px;
     max-height: 440px;
     overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .ys-plate-picker-grid.is-compact {
-    max-height: 240px;
+    max-height: 260px;
 }
 
 .ys-plate-pick {
@@ -1983,31 +2168,131 @@ body.ys-editor-body {
     gap: 8px;
 }
 
-.ys-picker-text-row {
+.ys-color-filter-row {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border: 1px solid var(--rule);
-    border-radius: 7px;
-    background: #fff;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink);
-    text-align: left;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
-.ys-picker-text-row small {
-    color: var(--ink-3);
+.ys-color-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.ys-color-chip:hover {
+    border-color: rgba(43, 107, 230, 0.45);
+    color: var(--ink);
+}
+
+.ys-color-chip.is-on {
+    border-color: var(--accent);
+    background: #eaf1ff;
+    color: var(--accent);
+}
+
+.ys-color-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
     flex-shrink: 0;
+}
+
+.ys-color-dot.is-rainbow { background: conic-gradient(#ff6495, #ffb84d, #4cd97b, #4aa8ff, #a970ff, #ff6495); }
+.ys-color-dot.is-gold { background: linear-gradient(135deg, #ffe066, #d99b00); }
+.ys-color-dot.is-silver { background: linear-gradient(135deg, #e5edf8, #94a3b8); }
+.ys-color-dot.is-bronze { background: linear-gradient(135deg, #e0a370, #9a5b2c); }
+.ys-color-dot.is-normal { background: #cbd5e1; border: 1px solid #94a3b8; box-sizing: border-box; }
+
+.ys-selected-trophy {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: #f5f7fc;
+    border-radius: 8px;
+}
+
+.ys-picker-count {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-3);
+}
+
+.ys-picker-trophy-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    flex-shrink: 0;
+    padding: 8px 9px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+.ys-picker-trophy-row:hover {
+    border-color: rgba(43, 107, 230, 0.55);
+}
+
+.ys-picker-trophy-row.is-on {
+    border-color: var(--accent);
+    background: #edf3ff;
+}
+
+.ys-trophy-row-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 0 2px;
+}
+
+.ys-trophy-row-desc {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ys-circle-tag {
+    flex-shrink: 0;
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: rgba(43, 107, 230, 0.1);
+    padding: 1px 6px;
+    border-radius: 4px;
 }
 
 .ys-picker-asset-row {
     display: flex;
     align-items: center;
     gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    flex-shrink: 0;
     padding: 6px 8px;
     border: 1px solid var(--rule);
     border-radius: 7px;
@@ -2019,12 +2304,24 @@ body.ys-editor-body {
     text-align: left;
 }
 
+.ys-picker-asset-row:hover { border-color: rgba(43, 107, 230, 0.55); }
+.ys-picker-asset-row.is-on { border-color: var(--accent); background: #edf3ff; }
+
+.ys-picker-asset-name {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .ys-asset-frame-thumb {
     width: 96px;
     aspect-ratio: 2.35 / 1;
     border-radius: 4px;
     overflow: hidden;
     flex-shrink: 0;
+    background: #e8edf6;
 }
 
 .ys-asset-frame-thumb :deep(img) {
@@ -2036,10 +2333,11 @@ body.ys-editor-body {
 
 .ys-icon-picker-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
-    max-height: 220px;
+    max-height: 230px;
     overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .ys-icon-pick {
@@ -2052,13 +2350,26 @@ body.ys-editor-body {
     flex-direction: column;
     align-items: center;
     gap: 4px;
+    min-width: 0;
 }
 
-.ys-icon-pick :deep(img) {
+.ys-icon-pick:hover { border-color: rgba(43, 107, 230, 0.55); }
+.ys-icon-pick.is-on { border-color: var(--accent); background: #edf3ff; }
+
+.ys-icon-thumb {
     width: 56px;
     height: 56px;
     border-radius: 8px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #e8edf6;
+}
+
+.ys-icon-thumb :deep(img) {
+    width: 100%;
+    height: 100%;
     object-fit: cover;
+    display: block;
 }
 
 .ys-icon-pick span {
@@ -2069,6 +2380,25 @@ body.ys-editor-body {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.ys-load-more {
+    width: 100%;
+    flex-shrink: 0;
+    padding: 7px 10px;
+    border: 1px dashed rgba(22, 27, 46, 0.22);
+    border-radius: 7px;
+    background: #f8faff;
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+}
+
+.ys-load-more:hover {
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 .ys-empty-hint {

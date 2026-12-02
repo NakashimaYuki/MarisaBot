@@ -145,7 +145,8 @@ public static class YearSummary2026
             {
                 Id = draft.Wishlist.Trophy.Id,
                 Name = TrimMax(draft.Wishlist.Trophy.Name, 80),
-                Color = NormalizeTrophyColor(draft.Wishlist.Trophy.Color)
+                Color = NormalizeTrophyColor(draft.Wishlist.Trophy.Color),
+                Description = TrimMax(draft.Wishlist.Trophy.Description, 160)
             };
         }
 
@@ -398,6 +399,7 @@ public sealed class YearSummaryWishlistTrophy
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public string Color { get; set; } = "Normal";
+    public string Description { get; set; } = "";
 }
 
 public sealed class YearSummaryWishlistAsset
@@ -1071,7 +1073,7 @@ public sealed class CircleCatalogService
             : FallbackCircleAreas.ToList();
 
         var trophies = MergeById(
-            local?.Trophies.Select(t => new YearSummaryWishlistTrophy { Id = t.Id, Name = t.Name, Color = t.Color }),
+            local?.Trophies.Select(t => new YearSummaryWishlistTrophy { Id = t.Id, Name = t.Name, Color = t.Color, Description = t.Description }),
             _remoteTrophies,
             t => t.Id);
 
@@ -1274,9 +1276,10 @@ public sealed class CircleCatalogService
                 var id = item.TryGetProperty("id", out var iv) && iv.TryGetInt32(out var n) ? n : 0;
                 var name = item.TryGetProperty("name", out var nv) ? nv.GetString() ?? "" : "";
                 var color = item.TryGetProperty("color", out var cv) ? cv.GetString() ?? "Normal" : "Normal";
+                var description = item.TryGetProperty("description", out var dv) ? dv.GetString() ?? "" : "";
                 if (id > 0 && !string.IsNullOrWhiteSpace(name))
                 {
-                    list.Add(new YearSummaryWishlistTrophy { Id = id, Name = name, Color = color });
+                    list.Add(new YearSummaryWishlistTrophy { Id = id, Name = name, Color = color, Description = description });
                 }
             }
             _remoteTrophies = list;
