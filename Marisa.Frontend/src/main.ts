@@ -40,6 +40,8 @@ import MaiDifficultyCurve from "@/components/maimai/MaiDifficultyCurve.vue";
 import MaiCurveRank from "@/components/maimai/MaiCurveRank.vue";
 import MaiDanCourse from "@/components/maimai/MaiDanCourse.vue";
 import MaiValueAnalysis from "@/components/maimai/MaiValueAnalysis.vue";
+import MaiYearSummaryEditor from "@/components/maimai/YearSummaryEditor.vue";
+import MaiYearSummaryRender from "@/components/maimai/YearSummaryRender.vue";
 import Friberg from "@/components/game/Friberg.vue";
 
 
@@ -61,6 +63,8 @@ const routes = [
     {path: '/maimai/curve-rank', component: MaiCurveRank},
     {path: '/maimai/dan-course', component: MaiDanCourse},
     {path: '/maimai/value-analysis', component: MaiValueAnalysis},
+    {path: '/maimai/year-summary', component: MaiYearSummaryEditor},
+    {path: '/maimai/year-summary-render', component: MaiYearSummaryRender},
     {path: '/chunithm/versus', component: ChuVersus},
     {path: '/chunithm/versus-batch', component: ChuVersusBatch},
     {path: '/chunithm/versus-multi', component: ChuVersusMulti},
