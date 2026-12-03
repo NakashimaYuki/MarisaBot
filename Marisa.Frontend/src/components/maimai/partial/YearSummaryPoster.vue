@@ -734,14 +734,14 @@ function onSelectHighlight(index: number) {
     min-width: 1080px;
     background: var(--ground);
     color: var(--ink);
-    font-family: 'Torus', 'Microsoft YaHei', 'Hiragino Kaku Gothic ProN', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-weight: 400;
     overflow: hidden;
     isolation: isolate;
 }
 
 .ys-num {
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-variant-numeric: tabular-nums;
 }
 
@@ -875,7 +875,7 @@ function onSelectHighlight(index: number) {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 36px;
     font-weight: 700;
     color: #5b6990;
@@ -910,7 +910,7 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-nickname {
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 40px;
     font-weight: 700;
     line-height: 1.1;
@@ -960,7 +960,7 @@ function onSelectHighlight(index: number) {
 .ys-title {
     position: relative;
     margin: 0;
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 38px;
     font-weight: 700;
     line-height: 1.14;
@@ -1001,7 +1001,7 @@ function onSelectHighlight(index: number) {
 
 .ys-sec-title {
     margin: 0;
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 29px;
     font-weight: 700;
     letter-spacing: -0.01em;
@@ -1383,7 +1383,7 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-track-title.is-zh {
-    font-family: 'Microsoft YaHei', sans-serif;
+    font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-weight: 700;
 }
 
@@ -1674,7 +1674,7 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-wish-song-title {
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 19px;
     font-weight: 700;
     color: var(--ink);
@@ -1746,7 +1746,7 @@ function onSelectHighlight(index: number) {
 }
 
 .ys-area-glyph {
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 22px;
     font-weight: 700;
     color: #3c548a;
@@ -1925,7 +1925,7 @@ function onSelectHighlight(index: number) {
 .ys-note-text {
     margin: 8px 0 0;
     max-width: 22em;
-    font-family: 'LXGW WenKai', 'Microsoft YaHei', serif;
+    font-family: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', 'PingFang SC', 'Microsoft YaHei', serif;
     font-size: 25px;
     line-height: 1.78;
     color: #1c2236;
@@ -1935,10 +1935,15 @@ function onSelectHighlight(index: number) {
 
 .ys-note-placeholder {
     margin: 8px 0 0;
-    font-family: 'LXGW WenKai', 'Microsoft YaHei', serif;
+    font-family: 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', 'PingFang SC', 'Microsoft YaHei', serif;
     font-size: 22px;
     line-height: 1.78;
     color: var(--ink-3);
+}
+
+.ys-poster.is-interactive .ys-note-text,
+.ys-poster.is-interactive .ys-note-placeholder {
+    font-family: 'Kaiti SC', 'STKaiti', 'KaiTi', 'PingFang SC', 'Microsoft YaHei', serif;
 }
 
 .ys-target-panel {
@@ -1981,7 +1986,7 @@ function onSelectHighlight(index: number) {
     font-size: 16px;
     font-weight: 400;
     color: var(--ink-2);
-    font-family: 'Microsoft YaHei', sans-serif;
+    font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 }
 
 .ys-target-metric b {

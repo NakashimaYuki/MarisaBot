@@ -58,6 +58,7 @@
                 <div class="ys-stage-viewport" :style="stageWrapperStyle">
                     <div class="ys-stage-scaler" :style="stageScalerStyle" ref="posterBoxRef">
                         <year-summary-poster
+                            v-if="showPosterPreview"
                             :draft="draft"
                             :all-plates="mergedPlates"
                             :interactive="true"
@@ -750,7 +751,7 @@
                                         @click="draft.wishlist.frame = { ...f }"
                                     >
                                         <div class="ys-asset-frame-thumb">
-                                            <fallback-image :key="`fr-${f.id}`" :src="[f.imageUrl, ...lxnsAssetSources('frame', f.id)]" fallback="" alt=""/>
+                                            <fallback-image :key="`fr-${f.id}`" :src="[...(f.imageUrl ? [f.imageUrl] : []), ...lxnsAssetSources('frame', f.id)]" fallback="" alt=""/>
                                         </div>
                                         <span class="ys-picker-asset-name">{{ f.name }}</span>
                                     </button>
@@ -781,7 +782,7 @@
                                             @click="draft.wishlist.icon = { ...ic }"
                                         >
                                             <div class="ys-icon-thumb">
-                                                <fallback-image :key="`ic-${ic.id}`" :src="[ic.imageUrl, ...lxnsAssetSources('icon', ic.id)]" fallback="" alt=""/>
+                                                <fallback-image :key="`ic-${ic.id}`" :src="[...(ic.imageUrl ? [ic.imageUrl] : []), ...lxnsAssetSources('icon', ic.id)]" fallback="" alt=""/>
                                             </div>
                                             <span>{{ ic.name }}</span>
                                         </button>
@@ -948,6 +949,8 @@ const catalog = ref<YearSummaryCatalogPayload>({
 const activeSection = ref<EditorSectionKey>('profile')
 const activeHighlightIdx = ref(0)
 const mobileView = ref<'edit' | 'preview'>('edit')
+const isMobileViewport = ref(typeof window !== 'undefined' ? window.innerWidth < 1024 : false)
+const showPosterPreview = computed(() => !isMobileViewport.value || mobileView.value === 'preview')
 const saving = ref(false)
 const exporting = ref(false)
 const lookingUp = ref(false)
@@ -1502,6 +1505,12 @@ async function loadInitialData() {
 
 let resizeObserver: ResizeObserver | null = null
 let addedViewportMeta: HTMLMetaElement | null = null
+let previousHtmlLang = ''
+
+function onWindowResize() {
+    isMobileViewport.value = window.innerWidth < 1024
+    nextTick(measureStage)
+}
 
 function measureStage() {
     if (stageRef.value) {
@@ -1517,11 +1526,13 @@ watch(draft, () => {
     nextTick(measureStage)
 }, {deep: true})
 
-watch(mobileView, () => {
+watch([mobileView, showPosterPreview], () => {
     nextTick(measureStage)
 })
 
 onMounted(() => {
+    previousHtmlLang = document.documentElement.lang
+    document.documentElement.lang = 'zh-CN'
     document.documentElement.classList.add('ys-editor-html')
     document.body.classList.add('ys-editor-body')
     if (!document.querySelector('meta[name="viewport"]')) {
@@ -1532,6 +1543,7 @@ onMounted(() => {
     }
     document.title = '舞萌DX 2026 版本总结 · MarisaBot'
 
+    window.addEventListener('resize', onWindowResize)
     resizeObserver = new ResizeObserver(measureStage)
     if (stageRef.value) resizeObserver.observe(stageRef.value)
     if (posterBoxRef.value) resizeObserver.observe(posterBoxRef.value)
@@ -1540,8 +1552,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+    document.documentElement.lang = previousHtmlLang
     document.documentElement.classList.remove('ys-editor-html')
     document.body.classList.remove('ys-editor-body')
+    window.removeEventListener('resize', onWindowResize)
     if (addedViewportMeta) {
         addedViewportMeta.remove()
         addedViewportMeta = null
@@ -1577,7 +1591,7 @@ body.ys-editor-body {
     flex-direction: column;
     background: #eef2f9;
     color: var(--ink);
-    font-family: 'Torus', 'Microsoft YaHei', 'Hiragino Kaku Gothic ProN', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
 }
 
 .ys-topbar {
@@ -1623,7 +1637,7 @@ body.ys-editor-body {
 }
 
 .ys-brand-title {
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 19px;
     font-weight: 700;
     color: var(--ink);
@@ -1943,7 +1957,7 @@ body.ys-editor-body {
     padding: 10px 12px;
     background: #f5f7fc;
     border-radius: 7px;
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 14px;
     font-weight: 700;
     color: var(--ink);
@@ -2011,7 +2025,7 @@ body.ys-editor-body {
 }
 
 .ys-selected-song-name {
-    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-family: 'Torus', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-size: 16px;
     font-weight: 700;
     color: var(--ink);
