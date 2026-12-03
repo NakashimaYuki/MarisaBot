@@ -330,8 +330,8 @@ export function calcRa(ach: number, constant: number): number {
 export function lxnsAssetSources(kind: 'icon' | 'plate' | 'frame' | 'jacket', id?: number | null): string[] {
     if (!id || id <= 0) return []
     return [
-        `/Api/MaiMaiYearSummary/Asset?kind=${kind}&id=${id}`,
         `https://assets2.lxns.net/maimai/${kind}/${id}.png`,
+        `/Api/MaiMaiYearSummary/Asset?kind=${kind}&id=${id}`,
     ]
 }
 

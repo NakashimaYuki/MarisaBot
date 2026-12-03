@@ -1,4 +1,5 @@
 ﻿
+using System.IO.Compression;
 using System.Text;
 using System.Diagnostics;
 using Marisa.Backend.OneBot;
@@ -8,6 +9,7 @@ using Marisa.Plugin.Shared.Util;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
@@ -25,6 +27,16 @@ public static class Program
 
         // asp dotnet
         var builder = WebApplication.CreateBuilder(args);
+        builder.Services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+            options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+                ["application/javascript", "text/javascript", "application/json", "image/svg+xml"]);
+        });
+        builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+        builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
         builder.Services.AddControllers();
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen();
@@ -81,6 +93,7 @@ public static class Program
             }));
         }
 
+        app.UseResponseCompression();
         app.UseSwagger();
         app.UseSwaggerUI();
         app.MapControllers();
@@ -93,7 +106,29 @@ public static class Program
             app.UseStaticFiles(new StaticFileOptions
             {
                 FileProvider = new PhysicalFileProvider(webRootPath),
-                RequestPath  = ""
+                RequestPath  = "",
+                OnPrepareResponse = ctx =>
+                {
+                    var path = ctx.Context.Request.Path.Value ?? "";
+                    if (path.StartsWith("/assets/maimai/", StringComparison.OrdinalIgnoreCase) ||
+                        path.StartsWith("/assets/chunithm/", StringComparison.OrdinalIgnoreCase) ||
+                        path.StartsWith("/assets/osu/", StringComparison.OrdinalIgnoreCase) ||
+                        path.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase) ||
+                        path.EndsWith(".otf", StringComparison.OrdinalIgnoreCase) ||
+                        path.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ctx.Context.Response.Headers.CacheControl = "public, max-age=604800";
+                    }
+                    else if (path.Equals("/index.html", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ctx.Context.Response.Headers.CacheControl = "no-cache";
+                    }
+                    else if (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase) ||
+                             path.StartsWith("/js/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ctx.Context.Response.Headers.CacheControl = "public, max-age=300";
+                    }
+                }
             });
         }
 

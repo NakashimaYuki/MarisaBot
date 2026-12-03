@@ -36,7 +36,7 @@ withDefaults(defineProps<{
     text-align: center;
     background-size: 100% 100%;
     background-repeat: no-repeat;
-    font-family: 'Microsoft YaHei', sans-serif;
+    font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
     font-weight: 700;
     font-size: 14px;
     color: #3b3b3b;

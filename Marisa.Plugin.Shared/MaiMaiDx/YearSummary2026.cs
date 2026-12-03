@@ -1311,7 +1311,7 @@ public sealed class CircleCatalogService
                     {
                         Id = id,
                         Name = name,
-                        ImageUrl = $"/Api/MaiMaiYearSummary/Asset?kind=frame&id={id}"
+                        ImageUrl = ""
                     });
                 }
             }
@@ -1344,7 +1344,7 @@ public sealed class CircleCatalogService
                     {
                         Id = id,
                         Name = name,
-                        ImageUrl = $"/Api/MaiMaiYearSummary/Asset?kind=icon&id={id}"
+                        ImageUrl = ""
                     });
                 }
             }

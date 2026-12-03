@@ -25,7 +25,7 @@ public partial class MaiMaiYearSummaryController(IEnumerable<MarisaPluginBase> p
     {
         if (!YearSummaryStore.Default.TryGetSession(token, out var session) || session == null)
         {
-            return NotFound(new { message = "编辑链接已过期或不存在，请在 QQ 重新发送「mai 2026 编辑」获取新链接" });
+            return NotFound(new { message = "编辑链接已过期或不存在，请在 QQ 重新发送「mai 版本总结 编辑」获取新链接" });
         }
 
         return Ok(new YearSummarySessionPayload
@@ -44,7 +44,7 @@ public partial class MaiMaiYearSummaryController(IEnumerable<MarisaPluginBase> p
         var saved = YearSummaryStore.Default.SaveSessionDraft(token, draft);
         if (saved == null)
         {
-            return NotFound(new { message = "编辑会话已过期，请在 QQ 重新发送「mai 2026 编辑」获取新链接" });
+            return NotFound(new { message = "编辑会话已过期，请在 QQ 重新发送「mai 版本总结 编辑」获取新链接" });
         }
 
         return Ok(new { ok = true, draft = saved });
@@ -90,6 +90,7 @@ public partial class MaiMaiYearSummaryController(IEnumerable<MarisaPluginBase> p
     {
         var songs = GetSongList();
         var catalog = await CircleCatalogService.Default.GetCatalogAsync(songs);
+        Response.Headers.CacheControl = "public, max-age=600";
         return Ok(catalog);
     }
 
