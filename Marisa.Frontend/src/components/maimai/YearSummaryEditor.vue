@@ -379,7 +379,7 @@
                                     @click="pickScoreForHighlight(item)"
                                 >
                                     <div class="ys-picker-thumb">
-                                        <fallback-image :key="`sc-${item.songId}-${item.levelIndex}`" :src="maimai_alternativeCover(item.songId)" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                        <fallback-image :key="`sc-${item.songId}-${item.levelIndex}`" :src="maimai_alternativeCover(item.songId)" fallback="/assets/maimai/cover/0.png" loading="lazy" decoding="async" alt=""/>
                                     </div>
                                     <div class="ys-picker-meta">
                                         <div class="ys-picker-title">{{ item.title }}</div>
@@ -403,7 +403,7 @@
                                 <div v-for="song in filteredCnSongs" :key="song.id" class="ys-picker-cn-song">
                                     <div class="ys-picker-cn-head">
                                         <div class="ys-picker-thumb">
-                                            <fallback-image :key="`cn-${song.id}`" :src="maimai_alternativeCover(song.id)" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                            <fallback-image :key="`cn-${song.id}`" :src="maimai_alternativeCover(song.id)" fallback="/assets/maimai/cover/0.png" loading="lazy" decoding="async" alt=""/>
                                         </div>
                                         <div class="ys-picker-meta">
                                             <div class="ys-picker-title">{{ song.title }}</div>
@@ -536,7 +536,7 @@
                                                 @click="onCircleSongTileClick(song)"
                                             >
                                                 <div class="ys-song-tile-cover">
-                                                    <fallback-image :key="`cig-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                                    <fallback-image :key="`cig-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" loading="lazy" decoding="async" alt=""/>
                                                     <span v-if="isWishlistSongSelected(song.id)" class="ys-tile-check">✓</span>
                                                     <span class="ys-tile-badge" :class="{ 'has-remas': Boolean(getReMasterChart(song)) }">
                                                         {{ getReMasterChart(song) ? '紫/白' : (getMasterChart(song)?.level ?? '') }}
@@ -572,7 +572,7 @@
                                     v-if="filteredCircleSongs.length < matchedCircleSongs.length"
                                     type="button"
                                     class="ys-load-more"
-                                    @click="circleSongLimit += 48"
+                                    @click="circleSongLimit += 24"
                                 >加载更多（已显示 {{ filteredCircleSongs.length }} / {{ matchedCircleSongs.length }}）</button>
                                 <div v-if="filteredCircleSongs.length === 0" class="ys-empty-hint">暂无匹配 CiRCLE 曲目</div>
                             </div>
@@ -585,7 +585,7 @@
                                     :class="{ 'is-on': isWishlistSongSelected(song.id) }"
                                 >
                                     <div class="ys-picker-thumb">
-                                        <fallback-image :key="`ci-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" alt=""/>
+                                        <fallback-image :key="`ci-${song.id}`" :src="[song.cover, '/assets/maimai/cover/0.png']" fallback="/assets/maimai/cover/0.png" loading="lazy" decoding="async" alt=""/>
                                     </div>
                                     <div class="ys-picker-meta">
                                         <div class="ys-picker-title">{{ song.title }}</div>
@@ -614,7 +614,7 @@
                                     v-if="filteredCircleSongs.length < matchedCircleSongs.length"
                                     type="button"
                                     class="ys-load-more"
-                                    @click="circleSongLimit += 48"
+                                    @click="circleSongLimit += 24"
                                 >加载更多（已显示 {{ filteredCircleSongs.length }} / {{ matchedCircleSongs.length }}）</button>
                                 <div v-if="filteredCircleSongs.length === 0" class="ys-empty-hint">暂无匹配 CiRCLE 曲目</div>
                             </div>
@@ -646,7 +646,7 @@
                                         :class="{ 'is-on': draft.wishlist.areas.some(a => a.id === area.id && a.name === area.name) }"
                                         @click="toggleWishlistArea(area)"
                                     >
-                                        <img v-if="area.iconUrl" :src="area.iconUrl" alt="" class="ys-area-pick-icon"/>
+                                        <img v-if="area.iconUrl" :src="area.iconUrl" alt="" loading="lazy" decoding="async" class="ys-area-pick-icon"/>
                                         <div class="ys-area-pick-text">
                                             <span>{{ area.name }}</span>
                                             <small v-if="area.id">#{{ area.id }}</small>
@@ -751,7 +751,7 @@
                                         @click="draft.wishlist.frame = { ...f }"
                                     >
                                         <div class="ys-asset-frame-thumb">
-                                            <fallback-image :key="`fr-${f.id}`" :src="[...(f.imageUrl ? [f.imageUrl] : []), ...lxnsAssetSources('frame', f.id)]" fallback="" alt=""/>
+                                            <fallback-image :key="`fr-${f.id}`" :src="[...(f.imageUrl ? [f.imageUrl] : []), ...lxnsAssetSources('frame', f.id)]" fallback="" loading="lazy" decoding="async" alt=""/>
                                         </div>
                                         <span class="ys-picker-asset-name">{{ f.name }}</span>
                                     </button>
@@ -782,7 +782,7 @@
                                             @click="draft.wishlist.icon = { ...ic }"
                                         >
                                             <div class="ys-icon-thumb">
-                                                <fallback-image :key="`ic-${ic.id}`" :src="[...(ic.imageUrl ? [ic.imageUrl] : []), ...lxnsAssetSources('icon', ic.id)]" fallback="" alt=""/>
+                                                <fallback-image :key="`ic-${ic.id}`" :src="[...(ic.imageUrl ? [ic.imageUrl] : []), ...lxnsAssetSources('icon', ic.id)]" fallback="" loading="lazy" decoding="async" alt=""/>
                                             </div>
                                             <span>{{ ic.name }}</span>
                                         </button>
@@ -968,7 +968,7 @@ const plateTierFilter = ref('all')
 const wishSongSearch = ref('')
 const wishSongView = ref<'grid' | 'list'>('grid')
 const pendingReMasterSongId = ref<number | null>(null)
-const circleSongLimit = ref(48)
+const circleSongLimit = ref(18)
 const wishAreaSearch = ref('')
 const customAreaName = ref('')
 const collectionTab = ref<'trophy' | 'frame' | 'icon'>('trophy')
@@ -1143,7 +1143,7 @@ watch([highlightSearch, songPickerSource], () => {
 })
 
 watch(wishSongSearch, () => {
-    circleSongLimit.value = 48
+    circleSongLimit.value = 18
     pendingReMasterSongId.value = null
 })
 
