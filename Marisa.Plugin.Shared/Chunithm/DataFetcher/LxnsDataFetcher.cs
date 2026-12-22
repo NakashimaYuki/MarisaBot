@@ -6,20 +6,159 @@ using Marisa.Configuration;
 using Marisa.Plugin.Shared.Interface;
 using Marisa.Plugin.Shared.Lxns;
 using Marisa.Plugin.Shared.Util.SongDb;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+using NLog;
 
 namespace Marisa.Plugin.Shared.Chunithm.DataFetcher;
 
 public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb), ICanReset
 {
+    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private const string BaseUrl = "https://maimai.lxns.net/api/v0/chunithm";
+    private const string NotBoundHint = "[Lxns] 请先使用 bind → 选择 lxns 完成 OAuth 授权后再试";
+    private const string SharedSongListUrl = "https://maimai.lxns.net/api/v0/chunithm/song/list?notes=true";
+    private const string SnapshotFileName = "lxns_chunithm_song_list_snapshot.json";
+    private static readonly SemaphoreSlim SongListGate = new(1, 1);
     private static List<ChunithmSong>? _songList;
 
     public static List<ChunithmSong> GetSharedSongList()
     {
-        if (_songList != null) return _songList;
+        if (Volatile.Read(ref _songList) is { } cached) return cached;
+        return GetSharedSongListAsync().GetAwaiter().GetResult();
+    }
 
-        var response = "https://maimai.lxns.net/api/v0/chunithm/song/list?notes=true"
-            .GetJsonAsync().Result;
+    public static async Task<List<ChunithmSong>> GetSharedSongListAsync(CancellationToken cancellationToken = default)
+    {
+        if (Volatile.Read(ref _songList) is { } cached) return cached;
+
+        await SongListGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (Volatile.Read(ref _songList) is { } doubleChecked) return doubleChecked;
+
+            try
+            {
+                var rawJson = await SharedSongListUrl
+                    .WithTimeout(TimeSpan.FromSeconds(15))
+                    .GetStringAsync(cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+
+                var songs = ParseSharedSongListJson(rawJson);
+                if (songs.Count > 0)
+                {
+                    TrySaveSongListSnapshot(rawJson);
+                    Volatile.Write(ref _songList, songs);
+                    return songs;
+                }
+
+                Logger.Warn("Lxns Chunithm song list returned 0 songs; attempting local snapshot fallback.");
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Logger.Warn(ex, "Failed to fetch Chunithm shared song list from Lxns; attempting local disk snapshot fallback.");
+            }
+
+            if (TryLoadSongListSnapshot(out var snapshotSongs))
+            {
+                Volatile.Write(ref _songList, snapshotSongs);
+                return snapshotSongs;
+            }
+
+            if (TryLoadLocalSongInfoFallback(out var localSongs))
+            {
+                Logger.Warn("Loaded {0} Chunithm songs from local SongInfo.json fallback because Lxns and snapshot were unavailable.", localSongs.Count);
+                Volatile.Write(ref _songList, localSongs);
+                return localSongs;
+            }
+
+            throw new HttpRequestException("[Lxns] 无法获取中二节奏曲库（在线接口、本地快照与离线曲库均不可用）");
+        }
+        finally
+        {
+            SongListGate.Release();
+        }
+    }
+
+    public static string? GetSnapshotFilePath()
+    {
+        var tempPath = ConfigurationManager.TryGetConfiguration()?.Chunithm.TempPath;
+        return string.IsNullOrWhiteSpace(tempPath) ? null : Path.Join(tempPath, SnapshotFileName);
+    }
+
+    private static void TrySaveSongListSnapshot(string rawJson)
+    {
+        try
+        {
+            var path = GetSnapshotFilePath();
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            var tmp = $"{path}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(tmp, rawJson);
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Failed to save Chunithm shared song list disk snapshot.");
+        }
+    }
+
+    private static bool TryLoadSongListSnapshot(out List<ChunithmSong> songs)
+    {
+        songs = [];
+        try
+        {
+            var path = GetSnapshotFilePath();
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
+
+            var rawJson = File.ReadAllText(path);
+            var parsed = ParseSharedSongListJson(rawJson);
+            if (parsed.Count == 0) return false;
+
+            Logger.Info("Loaded {0} Chunithm songs from local Lxns disk snapshot: {1}", parsed.Count, path);
+            songs = parsed;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Failed to read Chunithm shared song list disk snapshot.");
+            return false;
+        }
+    }
+
+    private static bool TryLoadLocalSongInfoFallback(out List<ChunithmSong> songs)
+    {
+        songs = [];
+        try
+        {
+            var resPath = ConfigurationManager.TryGetConfiguration()?.Chunithm.ResourcePath;
+            if (string.IsNullOrWhiteSpace(resPath)) return false;
+
+            var songInfoPath = Path.Join(resPath, "SongInfo.json");
+            if (!File.Exists(songInfoPath)) return false;
+
+            var data = JsonConvert.DeserializeObject<ExpandoObject[]>(File.ReadAllText(songInfoPath)) as dynamic[];
+            if (data is null || data.Length == 0) return false;
+
+            songs = data.Select(d => new ChunithmSong(d))
+                .Where(s => !DeletedSongs.Contains(s.Id))
+                .ToList();
+            return songs.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Failed to read local Chunithm SongInfo.json fallback.");
+            return false;
+        }
+    }
+
+    internal static List<ChunithmSong> ParseSharedSongListJson(string rawJson)
+    {
+        dynamic? response = JsonConvert.DeserializeObject<ExpandoObject>(rawJson, new ExpandoObjectConverter());
+        if (response is null) return [];
 
         var versionMap = new Dictionary<int, string>();
         foreach (var v in response.versions)
@@ -42,11 +181,6 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
             }
             else
             {
-                if (UnreleasedUltimaSongs.Contains((long)song.id) && song.difficulties.Count > 4)
-                {
-                    song.difficulties.RemoveAt(4);
-                }
-
                 normalData.Add(song);
             }
         }
@@ -75,13 +209,22 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
             }
 
             var weChart = weSong.difficulties[0];
+            long totalNotes = 0;
+            if (weChart is IDictionary<string, object?> chartDict &&
+                chartDict.TryGetValue("notes", out var notesObj) &&
+                notesObj is IDictionary<string, object?> notesDict &&
+                notesDict.TryGetValue("total", out var totalObj) &&
+                totalObj is not null)
+            {
+                totalNotes = Convert.ToInt64(totalObj);
+            }
 
             parent.AddDifficulty(
                 level: (string)weChart.kanji,
                 constant: (double)weChart.level_value,
                 charter: (string)weChart.note_designer,
                 diffName: ChunithmSong.LevelLabel[5],
-                maxCombo: weChart.notes?.total ?? 0,
+                maxCombo: totalNotes,
                 chartName: weSong.id.ToString(),
                 bpm: weSong.bpm.ToString()
             );
@@ -95,13 +238,16 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
             }
         }
 
-        return _songList = songs;
+        return songs;
     }
 
     public override List<ChunithmSong> GetSongList()
     {
         return GetSharedSongList();
     }
+
+    protected virtual Task<List<ChunithmSong>> GetSongListAsync() =>
+        GetType() == typeof(LxnsDataFetcher) ? GetSharedSongListAsync() : Task.FromResult(GetSongList());
 
     /// <summary>
     ///     B30/N20：本人用本人 OAuth 票据，他人用 bot 的 dev token 查公开数据（落雪没有按账号名的接口）。
@@ -110,10 +256,10 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
     {
         if (player.IsSelf)
         {
-            var token    = await GetRequiredOAuthToken(player.Qq);
-            var scores   = await GetScoresViaOAuth(token, player.Qq);
-            var nickname = await GetNicknameViaOAuth(token, player.Qq);
-            return BuildRating(scores, nickname, await FetchLatestVersions());
+            var scores   = await GetScoresViaOAuth(player.Qq);
+            var nickname = await GetNicknameViaOAuth(player.Qq);
+            var songs    = await GetSongListAsync();
+            return BuildRating(scores, nickname, await FetchLatestVersions(), songs);
         }
 
         return await FetchScores(player.Qq);
@@ -122,46 +268,34 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
     /// <summary>完整成绩：用该 QQ 自己的落雪 OAuth 票据读，dev token 的公共查询读不到全量。</summary>
     public override async Task<Dictionary<(long Id, int LevelIdx), ChunithmScore>> GetScores(ResolvedPlayer player)
     {
-        var oauthToken = await GetRequiredOAuthToken(player.Qq);
-        return await GetScoresViaOAuth(oauthToken, player.Qq);
+        return await GetScoresViaOAuth(player.Qq);
     }
 
     public override async Task<ChunithmBattleData> GetBattleData(ResolvedPlayer player, IReadOnlyCollection<long>? songIds = null)
     {
-        var token = await GetRequiredOAuthToken(player.Qq);
-        var scores = await GetScoreRecordsViaOAuth(token, player.Qq, forBattle: true);
-        var nickname = await GetNicknameViaOAuth(token, player.Qq);
+        var scores = await GetScoreRecordsViaOAuth(player.Qq, forBattle: true);
+        var nickname = await GetNicknameViaOAuth(player.Qq);
         return new ChunithmBattleData(nickname,
-            ChunithmVersusCatalog.NormalizeScores(scores, GetSongList()));
+            ChunithmVersusCatalog.NormalizeScores(scores, await GetSongListAsync()));
     }
 
-    private async Task<Dictionary<(long Id, int LevelIdx), ChunithmScore>> GetScoresViaOAuth(LxnsToken oauthToken, long qq)
+    private async Task<Dictionary<(long Id, int LevelIdx), ChunithmScore>> GetScoresViaOAuth(long qq)
     {
-        var records = await GetScoreRecordsViaOAuth(oauthToken, qq);
+        var records = await GetScoreRecordsViaOAuth(qq);
         var result = new Dictionary<(long Id, int LevelIdx), ChunithmScore>();
         foreach (var score in records) result[(score.Id, (int)score.LevelIndex)] = score;
         return result;
     }
 
-    private async Task<IReadOnlyList<ChunithmScore>> GetScoreRecordsViaOAuth(LxnsToken oauthToken, long qq, bool forBattle = false)
+    private async Task<IReadOnlyList<ChunithmScore>> GetScoreRecordsViaOAuth(long qq, bool forBattle = false)
     {
-        var response = await "https://maimai.lxns.net/api/v0/user/chunithm/player/scores"
-            .WithOAuthBearerToken(oauthToken.AccessToken)
-            .AllowHttpStatus("400,401,403,404")
-            .GetAsync();
+        using var response = await SendOAuthGetWithOneRetryAsync(qq, oauthToken =>
+            "https://maimai.lxns.net/api/v0/user/chunithm/player/scores"
+                .WithOAuthBearerToken(oauthToken.AccessToken)
+                .AllowAnyHttpStatus()
+                .GetAsync());
 
-        if (response.StatusCode is 400 or 401 or 403 or 404)
-        {
-            if (response.StatusCode is 401 or 403)
-                LxnsTokenStore.RemoveToken(qq);
-
-            var errorJson = await response.GetStringAsync();
-            using var errorDoc = JsonDocument.Parse(errorJson);
-            var errorMessage = errorDoc.RootElement.TryGetProperty("message", out var msg)
-                ? msg.GetString() ?? "Unknown error"
-                : "Unknown error";
-            throw new HttpRequestException($"[Lxns OAuth] {response.StatusCode}: {errorMessage}");
-        }
+        await EnsureOAuthSuccessAsync(response);
 
         var jsonString = await response.GetStringAsync();
         using var doc = JsonDocument.Parse(jsonString);
@@ -171,7 +305,7 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("scores", out var scArr))
             root = scArr;
 
-        var lxnsSongs = forBattle ? new List<ChunithmSong>() : GetSongList();
+        var lxnsSongs = forBattle ? new List<ChunithmSong>() : await GetSongListAsync();
         var lxnsSongById = lxnsSongs.ToDictionary(s => s.Id, s => s);
         var lxnsSongByTitle = lxnsSongs.DistinctBy(s => s.Title).ToDictionary(s => s.Title, s => s);
 
@@ -214,43 +348,150 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
         return result;
     }
 
-    private async Task<LxnsToken> GetRequiredOAuthToken(long qq)
+    private static async Task<LxnsToken> GetRequiredOAuthToken(long qq)
     {
+        LxnsToken? token;
         try
         {
-            return await LxnsTokenStore.GetValidToken(qq)
-                   ?? throw new HttpRequestException("[Lxns] 请先使用 bind → 选择 lxns 完成 OAuth 授权后再试");
+            token = await LxnsTokenStore.GetValidToken(qq);
         }
-        catch (HttpRequestException e) when (e.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
+        catch (LxnsOAuthException e) when (e.IsPermanentTokenRejection)
         {
-            throw new HttpRequestException("[Lxns] OAuth 授权已失效，请重新使用 bind → 选择 lxns 完成授权");
+            throw new HttpRequestException(
+                "[Lxns] OAuth 授权已失效，请重新使用 bind → 选择 lxns 完成授权",
+                e,
+                e.StatusCode);
         }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new HttpRequestException(
+                "[Lxns] OAuth 授权已失效，请重新使用 bind → 选择 lxns 完成授权",
+                e,
+                e.StatusCode);
+        }
+        catch (HttpRequestException e)
+        {
+            throw new HttpRequestException(
+                "[Lxns] 落雪服务暂不可用，请稍后再试",
+                e,
+                e.StatusCode);
+        }
+        catch (FlurlHttpException e)
+        {
+            throw new HttpRequestException(
+                "[Lxns] 落雪服务暂不可用，请稍后再试",
+                e,
+                e.StatusCode is int code ? (HttpStatusCode)code : null);
+        }
+
+        return token ?? throw new HttpRequestException(NotBoundHint);
+    }
+
+    private static async Task<IFlurlResponse> SendOAuthGetWithOneRetryAsync(
+        long qq,
+        Func<LxnsToken, Task<IFlurlResponse>> send)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var token = await GetRequiredOAuthToken(qq);
+            var response = await send(token);
+            if (response.StatusCode != (int)HttpStatusCode.Unauthorized) return response;
+
+            LxnsTokenStore.RemoveToken(qq);
+            if (attempt == 0)
+            {
+                Logger.Info(
+                    "Lxns Chunithm OAuth request returned 401 for qq={0}; cleared cached access token and retrying once.",
+                    LxnsTokenStore.MaskQq(qq));
+                response.Dispose();
+                continue;
+            }
+
+            return response;
+        }
+
+        throw new InvalidOperationException("Lxns OAuth retry loop exited unexpectedly");
+    }
+
+    private static async Task EnsureOAuthSuccessAsync(IFlurlResponse response)
+    {
+        if (response.StatusCode is >= 200 and < 300) return;
+
+        var statusCode = (HttpStatusCode)response.StatusCode;
+        if (response.StatusCode is 429 or >= 500)
+        {
+            throw new HttpRequestException(
+                $"[Lxns OAuth] 落雪服务暂不可用（HTTP {response.StatusCode}）",
+                null,
+                statusCode);
+        }
+
+        var errorBody = await response.GetStringAsync();
+        throw new HttpRequestException(
+            $"[Lxns OAuth] {response.StatusCode}: {ReadErrorMessage(errorBody)}",
+            null,
+            statusCode);
     }
 
     /// <summary>
     ///     bind 时实测令牌是否可读：本地存有票据不代表服务端仍接受它（可能已被撤销），
-    ///     只有玩家接口返回 401/403 之外的状态才算授权有效；401/403 时丢票重拉一次。
+    ///     只有玩家接口返回 2xx/404 才算授权有效；401 时丢票重拉一次，403 不清票直接返回 false。
     /// </summary>
     public override async Task<bool> TestOAuthToken(long qq)
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var token = await LxnsTokenStore.GetValidToken(qq);
+            LxnsToken? token;
+            try
+            {
+                token = await LxnsTokenStore.GetValidToken(qq);
+            }
+            catch (LxnsOAuthException e) when (e.IsPermanentTokenRejection)
+            {
+                return false;
+            }
+            catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return false;
+            }
+            catch (HttpRequestException e)
+            {
+                throw new HttpRequestException("落雪服务器繁忙，请稍后再试", e, e.StatusCode);
+            }
+            catch (FlurlHttpException e)
+            {
+                throw new HttpRequestException(
+                    "落雪服务器繁忙，请稍后再试",
+                    e,
+                    e.StatusCode is int code ? (HttpStatusCode)code : null);
+            }
+
             if (token == null) return false;
 
-            var response = await "https://maimai.lxns.net/api/v0/user/chunithm/player"
+            using var response = await "https://maimai.lxns.net/api/v0/user/chunithm/player"
                 .WithOAuthBearerToken(token.AccessToken)
-                .AllowHttpStatus("400,401,403,404,429,503")
+                .AllowAnyHttpStatus()
                 .GetAsync();
 
-            if (response.StatusCode is 401 or 403)
+            if (response.StatusCode == (int)HttpStatusCode.Unauthorized)
             {
                 LxnsTokenStore.RemoveToken(qq);
+                if (attempt == 0)
+                {
+                    Logger.Info(
+                        "Lxns Chunithm TestOAuthToken returned 401 for qq={0}; cleared cached access token and retrying once.",
+                        LxnsTokenStore.MaskQq(qq));
+                }
                 continue;
             }
 
-            if (response.StatusCode is 429 or 503) throw new HttpRequestException("落雪服务器繁忙，请稍后再试");
-            if (response.StatusCode is 400) throw new HttpRequestException("落雪授权验证失败（HTTP 400）");
+            if (response.StatusCode == (int)HttpStatusCode.Forbidden) return false;
+            if (response.StatusCode is 429 or >= 500)
+                throw new HttpRequestException("落雪服务器繁忙，请稍后再试", null, (HttpStatusCode)response.StatusCode);
+            if (response.StatusCode is 400)
+                throw new HttpRequestException("落雪授权验证失败（HTTP 400）", null, HttpStatusCode.BadRequest);
+            if (response.StatusCode is >= 400 and not 404)
+                throw new HttpRequestException($"落雪授权验证失败（HTTP {response.StatusCode}）", null, (HttpStatusCode)response.StatusCode);
 
             // 2xx；404 表示授权有效，只是尚未在落雪绑定该游戏账号
             return true;
@@ -259,21 +500,15 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
         return false;
     }
 
-    private async Task<string> GetNicknameViaOAuth(LxnsToken token, long qq)
+    private async Task<string> GetNicknameViaOAuth(long qq)
     {
-        var response = await "https://maimai.lxns.net/api/v0/user/chunithm/player"
-            .WithOAuthBearerToken(token.AccessToken)
-            .AllowHttpStatus("400,401,403,404")
-            .GetAsync();
+        using var response = await SendOAuthGetWithOneRetryAsync(qq, token =>
+            "https://maimai.lxns.net/api/v0/user/chunithm/player"
+                .WithOAuthBearerToken(token.AccessToken)
+                .AllowAnyHttpStatus()
+                .GetAsync());
 
-        if (response.StatusCode is 400 or 401 or 403 or 404)
-        {
-            if (response.StatusCode is 401 or 403)
-                LxnsTokenStore.RemoveToken(qq);
-
-            var body = await response.GetStringAsync();
-            throw new HttpRequestException($"[Lxns OAuth] {response.StatusCode}: {ReadErrorMessage(body)}");
-        }
+        await EnsureOAuthSuccessAsync(response);
 
         using var doc = JsonDocument.Parse(await response.GetStringAsync());
         var root = doc.RootElement.TryGetProperty("data", out var data) ? data : doc.RootElement;
@@ -284,9 +519,16 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
                 : "";
     }
 
-    private ChunithmRating BuildRating(Dictionary<(long Id, int LevelIdx), ChunithmScore> scores, string nickname, HashSet<string> newest)
+    private ChunithmRating BuildRating(Dictionary<(long Id, int LevelIdx), ChunithmScore> scores, string nickname, HashSet<string> newest) =>
+        BuildRating(scores, nickname, newest, GetSongList());
+
+    private static ChunithmRating BuildRating(
+        Dictionary<(long Id, int LevelIdx), ChunithmScore> scores,
+        string nickname,
+        HashSet<string> newest,
+        IReadOnlyList<ChunithmSong> songList)
     {
-        var versionMap = GetSongList().ToDictionary(x => x.Id, x => x.Version);
+        var versionMap = songList.ToDictionary(x => x.Id, x => x.Version);
         var groups = scores.Values
             .Where(x => versionMap.ContainsKey(x.Id))
             .GroupBy(x => newest.Contains(NormalizeVersion(versionMap[x.Id])));
@@ -307,10 +549,14 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
 
     private static string ReadErrorMessage(string body)
     {
+        if (string.IsNullOrWhiteSpace(body)) return "Unknown error";
+
         try
         {
             using var doc = JsonDocument.Parse(body);
-            return doc.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                   && doc.RootElement.TryGetProperty("message", out var message)
+                   && message.ValueKind == JsonValueKind.String
                 ? message.GetString() ?? "Unknown error"
                 : "Unknown error";
         }
@@ -358,7 +604,7 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
         var responseData = root.TryGetProperty("data", out var dataElement) ? dataElement : root;
 
         // 获取 Lxns 的歌曲列表用于匹配
-        var lxnsSongs = GetSongList();
+        var lxnsSongs = await GetSongListAsync();
         var lxnsSongById = lxnsSongs.ToDictionary(s => s.Id, s => s);
         var lxnsSongByTitle = lxnsSongs.DistinctBy(s => s.Title).ToDictionary(s => s.Title, s => s);
 
@@ -448,7 +694,7 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
 
     public void Reset()
     {
-        _songList = null;
+        Volatile.Write(ref _songList, null);
         ResetLatestVersionsCache();
     }
 }

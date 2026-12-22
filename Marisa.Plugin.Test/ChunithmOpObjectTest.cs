@@ -68,11 +68,11 @@ public class ChunithmOpObjectTest
     {
         Assert.Multiple(() =>
         {
-            // 1,010,000 即使查分器没给 fc 也按 AJC 算
+            // 1,010,000 即使查分器没给 fc 也按 AJC 算（AJC ⊂ AJ ⊂ FC）
             var byScore = Score(1_010_000, null);
             Assert.That(byScore.IsAllJusticeCritical, Is.True);
             Assert.That(byScore.IsAllJustice, Is.True, "AJC 属于 AJ");
-            Assert.That(byScore.IsFullCombo, Is.False, "没有 fc 字段就不算 FC");
+            Assert.That(byScore.IsFullCombo, Is.True, "AJC 也属于 FC");
 
             var aj = Score(1_005_000, "alljustice");
             Assert.That(aj.IsAllJustice, Is.True);

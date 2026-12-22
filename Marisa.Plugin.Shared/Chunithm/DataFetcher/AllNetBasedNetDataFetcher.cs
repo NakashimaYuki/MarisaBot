@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using Flurl.Http;
+using Marisa.Plugin.Shared.Util;
 using Marisa.Plugin.Shared.Util.SongDb;
 
 namespace Marisa.Plugin.Shared.Chunithm.DataFetcher;
@@ -24,16 +25,10 @@ public class AllNetBasedNetDataFetcher(SongDb<ChunithmSong> songDb, string short
 
         var songList = GetSongList();
         var versionMap = songList.ToDictionary(s => s.Id, s => s.Version);
-
-        var newest = songList
-            .Select(s => s.Version)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderDescending(StringComparer.OrdinalIgnoreCase)
-            .Take(1)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var newest = await ResolveNewestVersionsAsync(songList);
 
         var div = scores.Values
-            .GroupBy(x => newest.Contains(versionMap.GetValueOrDefault(x.Id, "")))
+            .GroupBy(x => newest.Contains(NormalizeVersion(versionMap.GetValueOrDefault(x.Id, ""))))
             .ToList();
 
         var userData = await (await $"{ServerUri}ChuniServlet/GetUserDataApi".PostJsonAsync(new
@@ -87,7 +82,7 @@ public class AllNetBasedNetDataFetcher(SongDb<ChunithmSong> songDb, string short
                     int.Parse(data.scoreMax),
                     bool.Parse(data.isFullCombo),
                     bool.Parse(data.isAllJustice),
-                    int.Parse(data.fullChain) != 0)
+                    int.Parse(data.fullChain))
                 );
             }
         }
@@ -101,23 +96,76 @@ public class AllNetBasedNetDataFetcher(SongDb<ChunithmSong> songDb, string short
             if (!exist || song == null) continue;
             if (data.Index < 0 || data.Index >= song.Levels.Count) continue;
 
-            ret[(data.Id, data.Index)] = new ChunithmScore
-            {
-                Id          = data.Id,
-                Achievement = data.Score,
-                Fc          = data.Aj ? "alljustice" : data.FullChain ? "fullchain" : data.Fc ? "fullcombo" : "",
-                Level       = song.Levels[data.Index],
-                LevelIndex  = data.Index,
-                LevelLabel  = song.DiffNames[data.Index],
-                Title       = song.Title,
-                Constant    = (decimal)song.Constants[data.Index]
-            };
+            ret[(data.Id, data.Index)] = BuildScore(song, data.Index, data.Score, data.Fc, data.Aj, data.FullChain);
         }
 
         return ret;
     }
 
-    private record MusicData(int Id, int Index, int Score, bool Fc, bool Aj, bool FullChain);
+    public static ChunithmScore BuildScore(
+        ChunithmSong song,
+        int levelIndex,
+        int score,
+        bool isFullCombo,
+        bool isAllJustice,
+        int fullChain)
+    {
+        var fc = score >= ChunithmScore.AchievementMax
+            ? "alljusticecritical"
+            : isAllJustice
+                ? "alljustice"
+                : isFullCombo
+                    ? "fullcombo"
+                    : "";
+
+        var chain = fullChain switch
+        {
+            >= 2 => "fullchain2",
+            1    => "fullchain",
+            _    => ""
+        };
+
+        return new ChunithmScore
+        {
+            Id          = song.Id,
+            Achievement = score,
+            Fc          = fc,
+            FullChain   = chain,
+            Level       = song.Levels[levelIndex],
+            LevelIndex  = levelIndex,
+            LevelLabel  = song.DiffNames[levelIndex],
+            Title       = song.Title,
+            Constant    = (decimal)song.Constants[levelIndex]
+        };
+    }
+
+    public static async Task<HashSet<string>> ResolveNewestVersionsAsync(IReadOnlyList<ChunithmSong> songList)
+    {
+        try
+        {
+            var official = await FetchLatestVersions();
+            if (official.Count > 0) return official;
+        }
+        catch
+        {
+            // Fall back to song-ID chronological ordering when DivingFish latest_version is unreachable
+        }
+
+        return ResolveNewestVersionsFallback(songList);
+    }
+
+    public static HashSet<string> ResolveNewestVersionsFallback(IEnumerable<ChunithmSong> songList)
+    {
+        var ordered = VersionOrderHelper.BuildVersionList(songList, s => s.Version, s => s.Id);
+        if (ordered.Length == 0) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        return new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            NormalizeVersion(ordered[^1])
+        };
+    }
+
+    private record MusicData(int Id, int Index, int Score, bool Fc, bool Aj, int FullChain);
 
     private record RecentData(int Id, int Index, int Score);
 

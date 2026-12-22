@@ -16,13 +16,46 @@ public class DivingFishDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(so
 
     protected virtual bool OAuthEnabled => DivingFishOAuth.IsConfigured;
 
-    private Dictionary<string, ChunithmSong> SongTitleIndexer => _songTitleIndexer ??= GetSongList()
-        .GroupBy(song => song.Title, StringComparer.Ordinal)
-        .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+    private Dictionary<string, ChunithmSong> SongTitleIndexer => _songTitleIndexer ??= BuildTitleIndexer(GetSongList());
+
+    private static Dictionary<string, ChunithmSong> BuildTitleIndexer(IReadOnlyList<ChunithmSong> songs) =>
+        songs.GroupBy(song => song.Title, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
     public override List<ChunithmSong> GetSongList()
     {
-        return LxnsDataFetcher.GetSharedSongList();
+        try
+        {
+            return LxnsDataFetcher.GetSharedSongList();
+        }
+        catch when (SongDb.SongList.Count > 0)
+        {
+            return SongDb.SongList;
+        }
+    }
+
+    protected virtual Task<List<ChunithmSong>> GetSongListAsync() =>
+        GetType() == typeof(DivingFishDataFetcher)
+            ? GetSharedSongListWithFallbackAsync()
+            : Task.FromResult(GetSongList());
+
+    private async Task<List<ChunithmSong>> GetSharedSongListWithFallbackAsync()
+    {
+        try
+        {
+            return await LxnsDataFetcher.GetSharedSongListAsync().ConfigureAwait(false);
+        }
+        catch when (SongDb.SongList.Count > 0)
+        {
+            return SongDb.SongList;
+        }
+    }
+
+    private async Task EnsureSongTitleIndexerAsync()
+    {
+        if (_songTitleIndexer is not null) return;
+        var songs = await GetSongListAsync().ConfigureAwait(false);
+        _songTitleIndexer ??= BuildTitleIndexer(songs);
     }
 
     public override async Task<ChunithmRating> GetRating(ResolvedPlayer player)
@@ -37,6 +70,7 @@ public class DivingFishDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(so
                     : await FetchScoresByQq(player.Qq);
 
                 raw.DataSource = "DivingFish";
+                await EnsureSongTitleIndexerAsync();
                 raw.Records.Best = KnownSongs(raw.Records.Best).ToArray();
                 var newBest = raw.Records.N20.Length > 0 ? raw.Records.N20 : raw.Records.Recent;
                 raw.Records.Recent = KnownSongs(newBest).ToArray();
@@ -58,6 +92,7 @@ public class DivingFishDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(so
     private async Task<ChunithmRating> LoadRecords(ResolvedPlayer player)
     {
         var json = await FetchScores(player);
+        await EnsureSongTitleIndexerAsync();
 
         json.DataSource = "DivingFish";
         json.Records.Best = KnownSongs(json.Records.Best).ToArray();
@@ -70,7 +105,7 @@ public class DivingFishDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(so
     {
         var allScores = raw.Records.Best.Concat(raw.Records.Recent);
 
-        var songList = GetSongList();
+        var songList = await GetSongListAsync();
         var versionMap = songList.ToDictionary(s => s.Id, s => s.Version);
         var newest = await FetchLatestVersions();
 
@@ -95,6 +130,7 @@ public class DivingFishDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(so
     public override async Task<Dictionary<(long Id, int LevelIdx), ChunithmScore>> GetScores(ResolvedPlayer player)
     {
         var scores = await FetchScores(player);
+        await EnsureSongTitleIndexerAsync();
 
         return KnownSongs(scores.Records.Best)
             .ToDictionary(x => (x.Id, (int)x.LevelIndex), x => x);
@@ -107,7 +143,7 @@ public class DivingFishDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(so
         if (response.Records.Best.Any(score => score is null || !score.HasScore))
             throw new InvalidDataException("水鱼完整成绩响应缺少整数 score，无法进行对战");
         // 水鱼 WE 曲目从 8000 起，单谱 WE 的 cids 可能返回 Basic/index 0；只保留国服曲库中的 WE。
-        var songs = GetSongList();
+        var songs = await GetSongListAsync();
         var worldsEnd = ChunithmVersusCatalog.WorldsEndCharts(songs);
         var scores = ChunithmVersusCatalog.NormalizeScores(response.Records.Best
             .Where(score => score.Id < 8000 || worldsEnd.ContainsKey(score.Id)).Select(ChunithmBattleCompletion.FromDivingFish), songs);

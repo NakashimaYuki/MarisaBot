@@ -1,7 +1,3 @@
-import ChuVersusMultiBatch from "@/components/chunithm/ChuVersusMultiBatch.vue";
-import ChuVersusMulti from "@/components/chunithm/ChuVersusMulti.vue";
-import ChuVersusBatch from "@/components/chunithm/ChuVersusBatch.vue";
-import ChuVersus from "@/components/chunithm/ChuVersus.vue";
 import {createApp} from 'vue'
 import {createRouter, createWebHistory} from 'vue-router'
 
@@ -9,81 +5,50 @@ import '@/assets/css/tailwind.css'
 import '@/ExtensionMethods'
 
 import App from '@/App.vue'
-import ChuBestScores from "@/components/chunithm/BestScores.vue";
-import MaiBestScores from "@/components/maimai/BestScores.vue";
-import OngekiSong from "@/components/ongeki/OngekiSong.vue";
-import OsuScore from "@/components/osu/OsuScore.vue";
-import NotFound from "@/components/NotFound.vue";
-import Help from "@/components/help/Help.vue";
-import OsuRecommend from "@/components/osu/OsuRecommend.vue";
-import OsuPreview from "@/components/osu/OsuPreview.vue";
-import Recommend from "@/components/maimai/Recommend.vue";
-import MaiMaiSummary from "@/components/maimai/Summary.vue";
-import MaiKadai from "@/components/maimai/MaiKadai.vue";
-import {default as ChunithmSummary} from "@/components/chunithm/Summary.vue";
-import OverPowerAll from "@/components/chunithm/OverPowerAll.vue";
-import OpBase from "@/components/chunithm/op/OpBase.vue";
-import OpGenre from "@/components/chunithm/op/OpGenre.vue";
-import OpLevel from "@/components/chunithm/op/OpLevel.vue";
-import OpVersion from "@/components/chunithm/op/OpVersion.vue";
-import {default as ChunithmPreview} from "@/components/chunithm/Preview.vue";
-import ChunithmSong from "@/components/chunithm/ChunithmSong.vue";
-import ChuSongScore from "@/components/chunithm/ChuSongScore.vue";
-import MaiSong from "@/components/maimai/MaiSong.vue";
-import MaiSongScore from "@/components/maimai/MaiSongScore.vue";
-import MaiVersus from "@/components/maimai/MaiVersus.vue";
-import MaiVersusBatch from "@/components/maimai/MaiVersusBatch.vue";
-import MaiVersusMulti from "@/components/maimai/MaiVersusMulti.vue";
-import MaiVersusMultiBatch from "@/components/maimai/MaiVersusMultiBatch.vue";
-import MaiSongTitles from "@/components/maimai/MaiSongTitles.vue";
-import MaiDifficultyCurve from "@/components/maimai/MaiDifficultyCurve.vue";
-import MaiCurveRank from "@/components/maimai/MaiCurveRank.vue";
-import MaiDanCourse from "@/components/maimai/MaiDanCourse.vue";
-import MaiValueAnalysis from "@/components/maimai/MaiValueAnalysis.vue";
-import MaiYearSummaryEditor from "@/components/maimai/YearSummaryEditor.vue";
-import MaiYearSummaryRender from "@/components/maimai/YearSummaryRender.vue";
-import Friberg from "@/components/game/Friberg.vue";
-
+import NotFound from '@/components/NotFound.vue'
 
 const routes = [
     {path: '/', component: NotFound},
-    {path: '/help', component: Help},
-    {path: '/maimai/best', component: MaiBestScores},
-    {path: '/maimai/recommend', component: Recommend},
-    {path: '/maimai/summary', component: MaiMaiSummary},
-    {path: '/maimai/kadai', component: MaiKadai},
-    {path: '/maimai/song', component: MaiSong},
-    {path: '/maimai/song-score', component: MaiSongScore},
-    {path: '/maimai/versus', component: MaiVersus},
-    {path: '/maimai/versus-batch', component: MaiVersusBatch},
-    {path: '/maimai/versus-multi', component: MaiVersusMulti},
-    {path: '/maimai/versus-multi-batch', component: MaiVersusMultiBatch},
-    {path: '/maimai/song-titles', component: MaiSongTitles},
-    {path: '/maimai/difficulty-curve', component: MaiDifficultyCurve},
-    {path: '/maimai/curve-rank', component: MaiCurveRank},
-    {path: '/maimai/dan-course', component: MaiDanCourse},
-    {path: '/maimai/value-analysis', component: MaiValueAnalysis},
-    {path: '/maimai/year-summary', component: MaiYearSummaryEditor},
-    {path: '/maimai/year-summary-render', component: MaiYearSummaryRender},
-    {path: '/chunithm/versus', component: ChuVersus},
-    {path: '/chunithm/versus-batch', component: ChuVersusBatch},
-    {path: '/chunithm/versus-multi', component: ChuVersusMulti},
-    {path: '/chunithm/versus-multi-batch', component: ChuVersusMultiBatch},
-    {path: '/chunithm/best', component: ChuBestScores},
-    {path: '/chunithm/summary', component: ChunithmSummary},
-    {path: '/chunithm/overpower', component: OverPowerAll},
-    {path: '/chunithm/op-base', component: OpBase},
-    {path: '/chunithm/op-genre', component: OpGenre},
-    {path: '/chunithm/op-level', component: OpLevel},
-    {path: '/chunithm/op-version', component: OpVersion},
-    {path: '/chunithm/preview', component: ChunithmPreview},
-    {path: '/chunithm/song', component: ChunithmSong},
-    {path: '/chunithm/song-score', component: ChuSongScore},
-    {path: '/game/friberg', component: Friberg},
-    {path: '/ongeki/song/:id', component: OngekiSong},
-    {path: '/osu/score', component: OsuScore},
-    {path: '/osu/recommend', component: OsuRecommend},
-    {path: '/osu/preview', component: OsuPreview},
+    {path: '/help', component: () => import('@/components/help/Help.vue')},
+    {path: '/maimai/best', component: () => import('@/components/maimai/BestScores.vue')},
+    {path: '/maimai/b50-themes', component: () => import('@/components/maimai/B50ThemeGallery.vue')},
+    {path: '/maimai/session-report', component: () => import('@/components/maimai/SessionReport.vue')},
+    {path: '/maimai/recommend', component: () => import('@/components/maimai/Recommend.vue')},
+    {path: '/maimai/summary', component: () => import('@/components/maimai/Summary.vue')},
+    {path: '/maimai/kadai', component: () => import('@/components/maimai/MaiKadai.vue')},
+    {path: '/maimai/song', component: () => import('@/components/maimai/MaiSong.vue')},
+    {path: '/maimai/song-score', component: () => import('@/components/maimai/MaiSongScore.vue')},
+    {path: '/maimai/versus', component: () => import('@/components/maimai/MaiVersus.vue')},
+    {path: '/maimai/versus-batch', component: () => import('@/components/maimai/MaiVersusBatch.vue')},
+    {path: '/maimai/versus-multi', component: () => import('@/components/maimai/MaiVersusMulti.vue')},
+    {path: '/maimai/versus-multi-batch', component: () => import('@/components/maimai/MaiVersusMultiBatch.vue')},
+    {path: '/maimai/song-titles', component: () => import('@/components/maimai/MaiSongTitles.vue')},
+    {path: '/maimai/difficulty-curve', component: () => import('@/components/maimai/MaiDifficultyCurve.vue')},
+    {path: '/maimai/curve-rank', component: () => import('@/components/maimai/MaiCurveRank.vue')},
+    {path: '/maimai/dan-course', component: () => import('@/components/maimai/MaiDanCourse.vue')},
+    {path: '/maimai/value-analysis', component: () => import('@/components/maimai/MaiValueAnalysis.vue')},
+    {path: '/maimai/year-summary', component: () => import('@/components/maimai/YearSummaryEditor.vue')},
+    {path: '/maimai/year-summary-render', component: () => import('@/components/maimai/YearSummaryRender.vue')},
+    {path: '/chunithm/versus', component: () => import('@/components/chunithm/ChuVersus.vue')},
+    {path: '/chunithm/versus-batch', component: () => import('@/components/chunithm/ChuVersusBatch.vue')},
+    {path: '/chunithm/versus-multi', component: () => import('@/components/chunithm/ChuVersusMulti.vue')},
+    {path: '/chunithm/versus-multi-batch', component: () => import('@/components/chunithm/ChuVersusMultiBatch.vue')},
+    {path: '/chunithm/best', component: () => import('@/components/chunithm/BestScores.vue')},
+    {path: '/chunithm/summary', component: () => import('@/components/chunithm/Summary.vue')},
+    {path: '/chunithm/overpower', component: () => import('@/components/chunithm/OverPowerAll.vue')},
+    {path: '/chunithm/op-base', component: () => import('@/components/chunithm/op/OpBase.vue')},
+    {path: '/chunithm/op-genre', component: () => import('@/components/chunithm/op/OpGenre.vue')},
+    {path: '/chunithm/op-level', component: () => import('@/components/chunithm/op/OpLevel.vue')},
+    {path: '/chunithm/op-version', component: () => import('@/components/chunithm/op/OpVersion.vue')},
+    {path: '/chunithm/op-howto', component: () => import('@/components/chunithm/op/OpHowTo.vue')},
+    {path: '/chunithm/preview', component: () => import('@/components/chunithm/Preview.vue')},
+    {path: '/chunithm/song', component: () => import('@/components/chunithm/ChunithmSong.vue')},
+    {path: '/chunithm/song-score', component: () => import('@/components/chunithm/ChuSongScore.vue')},
+    {path: '/game/friberg', component: () => import('@/components/game/Friberg.vue')},
+    {path: '/ongeki/song/:id', component: () => import('@/components/ongeki/OngekiSong.vue')},
+    {path: '/osu/score', component: () => import('@/components/osu/OsuScore.vue')},
+    {path: '/osu/recommend', component: () => import('@/components/osu/OsuRecommend.vue')},
+    {path: '/osu/preview', component: () => import('@/components/osu/OsuPreview.vue')},
     {path: '/:catchAll(.*)', redirect: '/'}
 ]
 
@@ -96,5 +61,3 @@ const app = createApp(App)
 
 app.config.globalProperties.$host = window.location.origin
 app.use(router).mount('#app')
-
-

@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.RegularExpressions;
+using Marisa.BotDriver.DI.Message;
 using Marisa.Database;
 using Marisa.Database.Entity.Plugin.Chunithm;
 using Marisa.Plugin.Shared.Chunithm;
@@ -19,25 +20,59 @@ public partial class Chunithm
 {
     #region 绑定
 
-    [MarisaPluginDoc("绑定某个查分器")]
-    [MarisaPluginCommand("bind", "绑定")]
-    [MarisaPluginTrigger(nameof(MarisaPluginTrigger.PlainTextTrigger))]
-    private Task<MarisaPluginTaskState> Bind(Message message, TimeProvider timeProvider)
+    private static readonly string[] BindFetchers =
+    [
+        "DivingFish",
+        "Louis",
+        "lxns",
+        "RinNET",
+        "Aqua",
+        "其它基于AllNet/Aqua/Chusan的服务"
+    ];
+
+    private static bool IsLxnsOAuthConfigured()
     {
-        var fetchers = new[]
+        try
         {
-            "DivingFish",
-            "Louis",
-            "lxns",
-            "RinNET",
-            "Aqua",
-            "其它基于AllNet/Aqua/Chusan的服务"
+            return !string.IsNullOrWhiteSpace(ConfigurationManager.Configuration.Lxns.Oauth.ClientId);
+        }
+        catch (MissingConfigurationException)
+        {
+            return false;
+        }
+    }
+
+    public static bool TryParseBindServerIndex(string input, out int index)
+    {
+        var trimmed = input.Trim();
+        if (int.TryParse(trimmed, out var parsed) && parsed >= 0 && parsed < BindFetchers.Length)
+        {
+            index = parsed;
+            return true;
+        }
+
+        index = trimmed.ToLowerInvariant() switch
+        {
+            "水鱼" or "divingfish" or "diving-fish" or "df" => 0,
+            "louis" or "路易"                               => 1,
+            "落雪" or "lxns" or "lx"                        => 2,
+            "rinnet" or "rin"                               => 3,
+            "aqua"                                          => 4,
+            "allnet" or "chusan" or "其它" or "其他"         => 5,
+            _                                               => -1
         };
 
-        message.Reply("请选择查分器（序号）：\n\n" + string.Join('\n', fetchers
-            .Select((x, i) => (x, i))
-            .Select(x => $"{x.i}. {x.x}"))
-        );
+        return index >= 0;
+    }
+
+    [MarisaPluginDoc("绑定某个查分器", "可直接跟 `水鱼` / `落雪` 等一步直达")]
+    [MarisaPluginCommand("bind", "绑定")]
+    [MarisaPluginTrigger(nameof(MarisaPluginTrigger.PlainTextTrigger))]
+    private async Task<MarisaPluginTaskState> Bind(Message message, TimeProvider timeProvider, IServiceProvider services)
+    {
+        var fetchers = BindFetchers;
+        var botDriver = services.GetService(typeof(BotDriver.BotDriver)) as BotDriver.BotDriver;
+        var senderProvider = services.GetService(typeof(MessageSenderProvider)) as MessageSenderProvider;
 
         var stat   = 0;
         var server = "";
@@ -63,8 +98,208 @@ public partial class Chunithm
             return MarisaPluginTaskState.CompletedTask;
         }
 
+        async Task<(bool Delivered, bool ViaPrivateChat, Message TargetContext)> TryDeliverOAuthLinkAsync(
+            Message triggerMsg,
+            string sensitiveText,
+            string providerLabel,
+            string directCommand)
+        {
+            if (triggerMsg.Type != MessageType.GroupMessage)
+            {
+                triggerMsg.Reply(MessageChain.FromSensitiveText(sensitiveText));
+                return (true, false, triggerMsg);
+            }
+
+            // P0-3 fail-closed: 群聊严禁裸发 OAuth 外链；仅对已加好友私聊发送，非好友引导群临时会话
+            if (botDriver is not null && senderProvider is not null && await botDriver.IsFriendAsync(triggerMsg.Sender.Id))
+            {
+                await senderProvider.Send(
+                    MessageChain.FromSensitiveText(sensitiveText),
+                    MessageType.FriendMessage,
+                    triggerMsg.Sender.Id,
+                    null);
+                triggerMsg.Reply($"为保护隐私，{providerLabel}授权链接已通过私聊发送给你，请前往私聊查看并完成绑定。");
+
+                var privateMsg = new Message(new MessageChain(new MessageDataNudge(0, 0)), senderProvider)
+                {
+                    Type = MessageType.FriendMessage,
+                    Sender = triggerMsg.Sender,
+                    GroupInfo = null
+                };
+                return (true, true, privateMsg);
+            }
+
+            triggerMsg.Reply(
+                $"为防止在群聊中暴露个人授权链接，请点击我的头像发起「群临时会话」（或添加好友后私聊），发送「{directCommand}」完成{providerLabel}绑定。");
+            return (false, false, triggerMsg);
+        }
+
+        async Task<MarisaPluginTaskState> StartSelectedServerAsync(Message triggerMsg, int idx, bool alreadyInDialog)
+        {
+            if (idx == 2)
+            {
+                if (!IsLxnsOAuthConfigured())
+                {
+                    triggerMsg.Reply("落雪 OAuth 尚未配置，暂时无法绑定落雪查分器，请联系机器人管理员处理。");
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                // 已有有效 Token → 跳过 OAuth
+                try
+                {
+                    if (await GetDataFetcher("lxns", null).TestOAuthToken(triggerMsg.Sender.Id))
+                    {
+                        triggerMsg.Reply("Lxns OAuth 绑定成功！(已授权，跳过认证)");
+                        return DoBind(triggerMsg, fetchers[idx]);
+                    }
+                }
+                catch (Exception e)
+                {
+                    triggerMsg.Reply($"落雪 OAuth 暂不可用：{UserFriendlyErrorFormatter.Format(e, "chu")}");
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                // lxns OAuth 流程
+                var (verifier, challenge) = LxnsOAuth.GeneratePkcePair();
+                var state = Guid.NewGuid().ToString("N")[..8];
+                var url = LxnsOAuth.GetAuthorizationUrl(challenge, state);
+                var shortUrl = ShortUrlStore.CreateDisplayUrl(url);
+                var linkText = $"请打开以下链接授权：\n{shortUrl}\n\n授权成功后复制并发送显示的验证码（形如XXXX-XXXX-XXXX）";
+
+                var (delivered, viaPrivate, targetCtx) = await TryDeliverOAuthLinkAsync(
+                    triggerMsg, linkText, "落雪", "chu bind 落雪");
+                if (!delivered)
+                {
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                oauthVerifier = verifier;
+                stat = 10;
+
+                var oauthKey = (targetCtx.GroupInfo?.Id, targetCtx.Sender.Id);
+                if (viaPrivate || !alreadyInDialog)
+                {
+                    DialogManager.RemoveDialog(oauthKey);
+                    DialogManager.TryAddDialog(oauthKey, HandleBindingMessage, this);
+                }
+
+                // 10 分钟超时自动清理（校验 handler 引用，避免误杀新会话）
+                _ = Task.Delay(TimeSpan.FromMinutes(10), timeProvider).ContinueWith(_ =>
+                    DialogManager.RemoveDialog(oauthKey, HandleBindingMessage));
+
+                return viaPrivate || !alreadyInDialog
+                    ? MarisaPluginTaskState.CompletedTask
+                    : MarisaPluginTaskState.ToBeContinued;
+            }
+
+            if (idx == 0 && DivingFishOAuth.IsConfigured)
+            {
+                try
+                {
+                    if (await GetDataFetcher("DivingFish", null).TestOAuthToken(triggerMsg.Sender.Id))
+                    {
+                        triggerMsg.Reply("DivingFish OAuth 绑定成功！（已有有效授权）");
+                        return DoBind(triggerMsg, fetchers[idx]);
+                    }
+                }
+                catch (Exception e)
+                {
+                    triggerMsg.Reply($"水鱼 OAuth 暂不可用：{UserFriendlyErrorFormatter.Format(e, "chu")}");
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                if (!DivingFishOAuth.CanUseDeviceCode)
+                {
+                    triggerMsg.Reply("水鱼 OAuth 设备码授权未就绪，请联系机器人管理员检查配置。");
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                // P0-3 fail-closed: 群聊非好友在发起设备码请求前直接引导群临时会话，避免无谓消耗设备码
+                if (triggerMsg.Type == MessageType.GroupMessage &&
+                    (botDriver is null || senderProvider is null || !await botDriver.IsFriendAsync(triggerMsg.Sender.Id)))
+                {
+                    triggerMsg.Reply(
+                        "为防止在群聊中暴露个人授权链接，请点击我的头像发起「群临时会话」（或添加好友后私聊），发送「chu bind 水鱼」完成水鱼绑定。");
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                var device = await DivingFishOAuth.StartDeviceAuthorization(
+                    "chunithm",
+                    DeviceBindingLabel(triggerMsg.Sender.Id));
+                var linkText =
+                    $"请打开水鱼授权链接完成绑定（{device.ExpiresIn / 60} 分钟内有效）：\n{device.VerificationUriComplete}\n\n用户码：{device.UserCode}";
+
+                var (delivered, viaPrivate, targetCtx) = await TryDeliverOAuthLinkAsync(
+                    triggerMsg, linkText, "水鱼", "chu bind 水鱼");
+                if (!delivered)
+                {
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                stat = 30;
+                var sessionKey = (targetCtx.GroupInfo?.Id, targetCtx.Sender.Id);
+                if (viaPrivate || !alreadyInDialog)
+                {
+                    DialogManager.RemoveDialog(sessionKey);
+                    DialogManager.TryAddDialog(sessionKey, HandleBindingMessage, this);
+                }
+
+                deviceBinding = new DivingFishDeviceBindingSession(targetCtx, "chunithm", HandleBindingMessage, timeProvider,
+                    qq => GetDataFetcher("DivingFish", null).TestOAuthToken(qq));
+                _ = deviceBinding.RunAsync(device);
+
+                return viaPrivate || !alreadyInDialog
+                    ? MarisaPluginTaskState.CompletedTask
+                    : MarisaPluginTaskState.ToBeContinued;
+            }
+
+            if (idx is 0 or 1)
+            {
+                triggerMsg.Reply("好了");
+                return DoBind(triggerMsg, fetchers[idx]);
+            }
+
+            if (idx == fetchers.Length - 1)
+            {
+                triggerMsg.Reply("给出服务器的地址，即你填写在segatools.ini的[dns]中default的值");
+                stat = 1;
+            }
+            else
+            {
+                server = fetchers[idx];
+                triggerMsg.Reply("给出你Aime卡的Access Code，即Aime卡背面的值或你填写在aime.txt中的值");
+                stat = 2;
+            }
+
+            if (!alreadyInDialog)
+            {
+                DialogManager.TryAddDialog((triggerMsg.GroupInfo?.Id, triggerMsg.Sender.Id), HandleBindingMessage, this);
+                return MarisaPluginTaskState.CompletedTask;
+            }
+
+            return MarisaPluginTaskState.ToBeContinued;
+        }
+
+        // 支持一步直达：`chu bind 水鱼` / `chu bind 落雪` 等
+        var directArg = message.Command.Trim().ToString();
+        if (!string.IsNullOrEmpty(directArg))
+        {
+            if (TryParseBindServerIndex(directArg, out var directIdx))
+            {
+                return await StartSelectedServerAsync(message, directIdx, alreadyInDialog: false);
+            }
+
+            message.Reply("未识别的查分器名称，可选：水鱼 / 落雪 / Louis / RinNET / Aqua，或直接发送「chu bind」查看序号列表。");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        message.Reply("请选择查分器（序号或名称，如 水鱼 / 落雪）：\n\n" + string.Join('\n', fetchers
+            .Select((x, i) => (x, i))
+            .Select(x => $"{x.i}. {x.x}"))
+        );
+
         DialogManager.TryAddDialog((message.GroupInfo?.Id, message.Sender.Id), HandleBindingMessage, this);
-        return Task.FromResult(MarisaPluginTaskState.CompletedTask);
+        return MarisaPluginTaskState.CompletedTask;
 
         async Task<MarisaPluginTaskState> HandleBindingMessage(Message next)
         {
@@ -72,101 +307,13 @@ public partial class Chunithm
             {
                 case 0:
                 {
-                    if (!int.TryParse(next.Command.Span, out var idx) || idx < 0 || idx >= fetchers.Length)
+                    if (!TryParseBindServerIndex(next.Command.ToString(), out var idx))
                     {
                         next.Reply("错误的序号，会话已关闭");
                         return MarisaPluginTaskState.CompletedTask;
                     }
 
-                    if (idx == 2 && !string.IsNullOrWhiteSpace(ConfigurationManager.Configuration.Lxns.Oauth.ClientId))
-                    {
-                        // 已有有效 Token → 跳过 OAuth
-                        try
-                        {
-                            if (await GetDataFetcher("lxns", null).TestOAuthToken(next.Sender.Id))
-                            {
-                                message.Reply("Lxns OAuth 绑定成功！(已授权，跳过认证)");
-                                return DoBind(next, fetchers[idx]);
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            message.Reply($"Lxns OAuth 暂不可用：{e.Message}");
-                            return MarisaPluginTaskState.CompletedTask;
-                        }
-
-                        // lxns OAuth 流程：只做 token 获取，绑定写入通过状态机 fall through
-                        var (verifier, challenge) = LxnsOAuth.GeneratePkcePair();
-                        var state = Guid.NewGuid().ToString("N")[..8];
-                        var url = LxnsOAuth.GetAuthorizationUrl(challenge, state);
-                        var shortCode = ShortUrlStore.CreateShortUrl(url);
-                        var shortUrl = ShortUrlStore.GetShortUrl(shortCode);
-
-                        message.Reply(MessageChain.FromSensitiveText(
-                            $"请打开以下链接授权：\n{shortUrl}\n\n授权成功后复制并发送显示的验证码（形如XXXX-XXXX-XXXX）"));
-
-                        oauthVerifier = verifier;
-                        stat = 10;
-
-                        // 10 分钟超时自动清理 dialog
-                        var oauthKey = (message.GroupInfo?.Id, message.Sender.Id);
-                        _ = Task.Delay(TimeSpan.FromMinutes(10)).ContinueWith(_ =>
-                            DialogManager.RemoveDialog(oauthKey));
-
-                        return MarisaPluginTaskState.ToBeContinued;
-                    }
-
-                    if (idx == 0 && DivingFishOAuth.IsConfigured)
-                    {
-                        try
-                        {
-                            if (await GetDataFetcher("DivingFish", null).TestOAuthToken(next.Sender.Id))
-                            {
-                                next.Reply("DivingFish OAuth 绑定成功！（已有有效授权）");
-                                return DoBind(next, fetchers[idx]);
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            next.Reply($"水鱼 OAuth 暂不可用：{e.Message}");
-                            return MarisaPluginTaskState.CompletedTask;
-                        }
-
-                        if (DivingFishOAuth.CanUseDeviceCode)
-                        {
-                            var device = await DivingFishOAuth.StartDeviceAuthorization(
-                                "chunithm",
-                                DeviceBindingLabel(next.Sender.Id));
-                            next.Reply(MessageChain.FromSensitiveText(
-                                    $"请打开水鱼授权链接完成绑定（{device.ExpiresIn / 60} 分钟内有效）：\n{device.VerificationUriComplete}\n\n用户码：{device.UserCode}"));
-
-                            stat = 30;
-                            deviceBinding = new DivingFishDeviceBindingSession(message, "chunithm", HandleBindingMessage, timeProvider,
-                                qq => GetDataFetcher("DivingFish", null).TestOAuthToken(qq));
-                            _ = deviceBinding.RunAsync(device);
-                            return MarisaPluginTaskState.ToBeContinued;
-                        }
-                    }
-
-                    if (idx is 0 or 1)
-                    {
-                        message.Reply("好了");
-                        return DoBind(next, fetchers[idx]);
-                    }
-
-                    if (idx == fetchers.Length - 1)
-                    {
-                        message.Reply("给出服务器的地址，即你填写在segatools.ini的[dns]中default的值");
-                        stat = 1;
-                    }
-                    else
-                    {
-                        server = fetchers[idx];
-                        message.Reply("给出你Aime卡的Access Code，即Aime卡背面的值或你填写在aime.txt中的值");
-                        stat = 2;
-                    }
-
-                    return MarisaPluginTaskState.ToBeContinued;
+                    return await StartSelectedServerAsync(next, idx, alreadyInDialog: true);
                 }
                 case 1:
                 {
@@ -177,7 +324,7 @@ public partial class Chunithm
                         if (Dns.GetHostAddresses(hostStr).Length != 0)
                         {
                             server = hostStr;
-                            message.Reply("给出你Aime卡的Access Code，即Aime卡背面的值或你填写在aime.txt中的值");
+                            next.Reply("给出你Aime卡的Access Code，即Aime卡背面的值或你填写在aime.txt中的值");
                             stat = 2;
                             return MarisaPluginTaskState.ToBeContinued;
                         }
@@ -204,7 +351,7 @@ public partial class Chunithm
 
                     var fetcher = GetDataFetcher(server, accessCode);
 
-                    if (!(fetcher as AllNetBasedNetDataFetcher)!.Test(accessCode))
+                    if (fetcher is not AllNetBasedNetDataFetcher allNetFetcher || !allNetFetcher.Test(accessCode))
                     {
                         next.Reply($"该Access Code尚未在{server}中绑定");
                         return MarisaPluginTaskState.CompletedTask;
@@ -217,7 +364,7 @@ public partial class Chunithm
                         realm.InsertOrUpdateByUid(bind);
                     });
 
-                    message.Reply("好了");
+                    next.Reply("好了");
 
                     return MarisaPluginTaskState.CompletedTask;
                 }
@@ -231,7 +378,7 @@ public partial class Chunithm
                     }
                     try
                     {
-                        var token = await LxnsOAuth.ExchangeCode(next.Command.Trim().ToString(), oauthVerifier!);
+                        var token = await LxnsOAuth.ExchangeCode(codeInput, oauthVerifier!);
                         LxnsTokenStore.SaveToken(next.Sender.Id, token.AccessToken, token.RefreshToken,
                             (int)(token.ExpiresAt - DateTime.UtcNow).TotalSeconds);
 
@@ -242,12 +389,12 @@ public partial class Chunithm
                             return MarisaPluginTaskState.CompletedTask;
                         }
 
-                        message.Reply("Lxns OAuth 绑定成功！");
+                        next.Reply("Lxns OAuth 绑定成功！");
                         return DoBind(next, "lxns");
                     }
                     catch (Exception e)
                     {
-                        next.Reply($"绑定失败: {e.Message}");
+                        next.Reply($"绑定失败：{UserFriendlyErrorFormatter.Format(e, "chu")}");
                         return MarisaPluginTaskState.CompletedTask;
                     }
                 }
@@ -285,8 +432,14 @@ public partial class Chunithm
             ).ToList())
         }");
 
+        var previewStartedAt = DateTime.UtcNow;
         await DialogManager.AddDialogAsync((message.GroupInfo?.Id, message.Sender.Id), next =>
         {
+            if (DateTime.UtcNow - previewStartedAt > TimeSpan.FromMinutes(2))
+            {
+                return Task.FromResult(MarisaPluginTaskState.Canceled);
+            }
+
             var command = next.Command.Trim();
 
             if (!int.TryParse(command.Span, out var levelIdx) || levelIdx < 0 || levelIdx >= song.Levels.Count)
@@ -327,22 +480,70 @@ public partial class Chunithm
 
     #region 汇总 / summary
 
-    [MarisaPluginDoc("获取成绩汇总，可以 @某人 查他的汇总",
-        "子命令通用 ` --op` ` --aj` ` --fc` ` --ajc` ` --ss` ` --ss+` ` --sss` ` --sss+`，`!` 取反")]
+    [MarisaPluginDoc("获取成绩汇总，支持一行多条件（如 `chu sum 14+ --!sss+`、`chu sum ver verse 术力口 --!aj`）或子命令 base/genre/version/level/op",
+        "通用筛选后缀：` --op` ` --aj` ` --fc` ` --ajc` ` --ss` ` --ss+` ` --sss` ` --sss+`，`!` 取反")]
     [MarisaPluginCommand("summary", "sum")]
-    private static async Task<MarisaPluginTaskState> Summary(Message message)
+    private async Task<MarisaPluginTaskState> Summary(Message message)
     {
-        message.Reply("错误的命令格式");
+        var raw = message.Command.Trim().ToString();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            message.Reply("用法：chu sum 14+ --!sss+ / chu sum ver verse 术力口 --!aj，或子命令 base / genre / version / level / op");
+            return MarisaPluginTaskState.CompletedTask;
+        }
 
-        return await Task.FromResult(MarisaPluginTaskState.CompletedTask);
+        return await ExecuteOneLineSummaryAsync(message, raw);
+    }
+
+    private async Task<MarisaPluginTaskState> ExecuteOneLineSummaryAsync(Message message, string rawCommand)
+    {
+        var player = ResolvePlayer(message);
+        var fetcher = player.Fetcher;
+        var songList = fetcher.GetSongList();
+
+        if (!TryParseOneLineSummary(rawCommand, songList, out var query, out var error) || query is null)
+        {
+            message.Reply(error ?? "错误的命令格式");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var scores = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores, store: SnapshotStore, timeProvider: Stage3TimeProvider);
+
+        var groupedSong = SelectOneLineSummaryCharts(query, songList, scores);
+        if (groupedSong.Count == 0)
+        {
+            message.Reply("没有符合条件的谱面");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var im = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, query.Sort, query.DisplayTitle);
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(im));
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildSummaryCardSnapshot(
+                    query.DisplayTitle,
+                    groupedSong,
+                    scores,
+                    player.Qq,
+                    ResolvePlayerDisplayName(message, player),
+                    Stage3TimeProvider.GetUtcNow()));
+        }
+
+        return MarisaPluginTaskState.CompletedTask;
     }
 
     [MarisaPluginDoc("获取某定数的成绩汇总", "`定数1`-`定数2` 或 `定数`，可加筛选后缀")]
     [MarisaPluginSubCommand(nameof(Summary))]
     [MarisaPluginCommand("base", "b")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(SummaryBaseTrigger))]
     private async Task<MarisaPluginTaskState> SummaryBase(Message message)
     {
-        var cmd            = message.Command.Trim().ToString();
+        var rawCmd         = message.Command.Trim().ToString();
+        var cmd            = rawCmd;
         var (sort, filter) = ParseSummaryFlags(ref cmd);
 
         var constants = cmd.Split('-').Select(x =>
@@ -353,6 +554,12 @@ public partial class Chunithm
 
         if (constants.Count is > 2 or < 1 || constants.Any(c => c < 1) || constants.Any(c => c > 16))
         {
+            if (!string.IsNullOrWhiteSpace(rawCmd) &&
+                TryParseOneLineSummary(rawCmd, SongDb.SongList, out _, out _))
+            {
+                return await ExecuteOneLineSummaryAsync(message, rawCmd);
+            }
+
             message.Reply("错误的命令格式");
             return MarisaPluginTaskState.CompletedTask;
         }
@@ -373,6 +580,7 @@ public partial class Chunithm
         var fetcher = player.Fetcher;
 
         var scores = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores, store: SnapshotStore, timeProvider: Stage3TimeProvider);
 
         var groupedSong = fetcher.GetSongList()
             .Select(song => song.Constants
@@ -381,45 +589,63 @@ public partial class Chunithm
             .Where(x => x.constant >= constants[0] && x.constant <= constants[1])
             .FilterCharts(filter, scores)
             .OrderByDescending(x => x.constant)
-            .GroupBy(x => x.constant.ToString("F1"));
+            .GroupBy(x => x.constant.ToString("F1"))
+            .ToList();
 
-        if (filter != ChunithmChartFilter.None && !groupedSong.Any())
+        if (filter != ChunithmChartFilter.None && groupedSong.Count == 0)
         {
             message.Reply("没有符合条件的谱面");
             return MarisaPluginTaskState.CompletedTask;
         }
 
         var range = constants[0] == constants[1] ? $"{constants[0]:F1}" : $"{constants[0]:F1}-{constants[1]:F1}";
-        var im    = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, sort, SummaryTitle("base", range, filter));
+        var title = SummaryTitle("base", range, filter);
+        var im    = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, sort, title);
 
-        message.Reply(MessageDataImage.FromBase64(im));
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(im));
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildSummaryCardSnapshot(title, groupedSong, scores, player.Qq, ResolvePlayerDisplayName(message, player), Stage3TimeProvider.GetUtcNow()));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
 
     [MarisaPluginDoc("获取类别的成绩汇总", "`类别`，可加筛选后缀")]
     [MarisaPluginSubCommand(nameof(Summary))]
-    [MarisaPluginCommand("genre", "type")]
+    [MarisaPluginCommand("genre", "type", "g")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(SummaryGenreTrigger))]
     private async Task<MarisaPluginTaskState> SummaryGenre(Message message)
     {
-        var cmd            = message.Command.Trim().ToString();
+        var rawCmd         = message.Command.Trim().ToString();
+        var cmd            = rawCmd;
         var (sort, filter) = ParseSummaryFlags(ref cmd);
 
         var player  = ResolvePlayer(message);
         var fetcher = player.Fetcher;
-        var genres = fetcher.GetSongList().Select(song => song.Genre).Distinct().ToArray();
+        var songList = fetcher.GetSongList();
+        var genres = songList.Select(song => song.Genre).Distinct().ToArray();
         var genre = genres.FirstOrDefault(p =>
             cmd.Equals(p, StringComparison.OrdinalIgnoreCase));
 
         if (genre == null)
         {
+            if (!string.IsNullOrWhiteSpace(cmd) && TryParseOneLineSummary(rawCmd, songList, out _, out _))
+            {
+                return await ExecuteOneLineSummaryAsync(message, rawCmd);
+            }
+
             message.Reply("可用的类别有：\n" + string.Join('\n', genres));
             return MarisaPluginTaskState.CompletedTask;
         }
 
         var scores = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores, store: SnapshotStore, timeProvider: Stage3TimeProvider);
 
-        var groupedSong = fetcher.GetSongList()
+        var groupedSong = songList
             .Where(song => song.Genre == genre)
             .Select(song => song.Constants
                 .Select((constant, i) => (constant, i, song)))
@@ -427,28 +653,44 @@ public partial class Chunithm
             .Where(data => data.i >= 3 && data.song.Constants[data.i] > 0)
             .FilterCharts(filter, scores)
             .OrderByDescending(x => x.constant)
-            .GroupBy(x => x.song.Levels[x.i]);
+            .GroupBy(x => x.song.Levels[x.i])
+            .ToList();
 
-        if (filter != ChunithmChartFilter.None && !groupedSong.Any())
+        if (filter != ChunithmChartFilter.None && groupedSong.Count == 0)
         {
             message.Reply("没有符合条件的谱面");
             return MarisaPluginTaskState.CompletedTask;
         }
 
-        var im = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, sort, SummaryTitle("genre", genre, filter));
+        var title = SummaryTitle("genre", genre, filter);
+        var im = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, sort, title);
 
-        message.Reply(MessageDataImage.FromBase64(im));
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(im));
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildSummaryCardSnapshot(title, groupedSong, scores, player.Qq, ResolvePlayerDisplayName(message, player), Stage3TimeProvider.GetUtcNow()));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
 
-    [MarisaPluginDoc("获取版本的成绩汇总", "使用对话选择版本，可加筛选后缀")]
+    [MarisaPluginDoc("获取版本的成绩汇总", "留空交互选择版本，或直接跟版本/类别/筛选条件一行直达（如 `chu sum ver verse 术力口 --!aj`）")]
     [MarisaPluginSubCommand(nameof(Summary))]
-    [MarisaPluginCommand("version", "ver")]
+    [MarisaPluginCommand("version", "ver", "v")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(SummaryVersionTrigger))]
     private async Task<MarisaPluginTaskState> SummaryVersion(Message message)
     {
-        var cmd            = message.Command.Trim().ToString();
+        var rawCmd         = message.Command.Trim().ToString();
+        var cmd            = rawCmd;
         var (sort, filter) = ParseSummaryFlags(ref cmd);
+
+        if (!string.IsNullOrWhiteSpace(cmd))
+        {
+            return await ExecuteOneLineSummaryAsync(message, rawCmd);
+        }
 
         var player  = ResolvePlayer(message);
         var fetcher = player.Fetcher;
@@ -466,8 +708,14 @@ public partial class Chunithm
             .Select((version, index) => $"{index}. {version}"))
         );
 
+        var verStartedAt = DateTime.UtcNow;
         await DialogManager.AddDialogAsync((message.GroupInfo?.Id, message.Sender.Id), async next =>
         {
+            if (DateTime.UtcNow - verStartedAt > TimeSpan.FromMinutes(2))
+            {
+                return MarisaPluginTaskState.Canceled;
+            }
+
             var command = next.Command.Trim();
 
             if (!int.TryParse(command.Span, out var index) || index < 0 || index >= versions.Length)
@@ -486,6 +734,7 @@ public partial class Chunithm
         async Task ReplyVersionSummary(Message replyMessage, string version)
         {
             var scores = await fetcher.GetScores(player);
+            _ = TrySaveChunithmPlayerSnapshotAsync(player, scores, store: SnapshotStore, timeProvider: Stage3TimeProvider);
 
             var groupedSong = songList
                 .Where(song => song.Version.Equals(version, StringComparison.OrdinalIgnoreCase))
@@ -495,54 +744,64 @@ public partial class Chunithm
                 .Where(data => data.i >= 3 && data.song.Constants[data.i] > 0)
                 .FilterCharts(filter, scores)
                 .OrderByDescending(x => x.constant)
-                .GroupBy(x => x.song.Levels[x.i]);
+                .GroupBy(x => x.song.Levels[x.i])
+                .ToList();
 
-            if (filter != ChunithmChartFilter.None && !groupedSong.Any())
+            if (filter != ChunithmChartFilter.None && groupedSong.Count == 0)
             {
                 replyMessage.Reply("没有符合条件的谱面");
                 return;
             }
 
-            var im = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, sort, SummaryTitle("version", version, filter));
+            var title = SummaryTitle("version", version, filter);
+            var im = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, sort, title);
 
-            replyMessage.Reply(MessageDataImage.FromBase64(im));
+            var sentId = await replyMessage.ReplyWithIdAsync(MessageChain.FromImageB64(im));
+            if (sentId is { } id)
+            {
+                CardSnapshotStore.Record(
+                    replyMessage.Location,
+                    id,
+                    BuildSummaryCardSnapshot(title, groupedSong, scores, player.Qq, ResolvePlayerDisplayName(message, player), Stage3TimeProvider.GetUtcNow()));
+            }
         }
     }
 
     [MarisaPluginDoc("获取某个难度的成绩汇总", "`难度`，可加筛选后缀")]
     [MarisaPluginSubCommand(nameof(Summary))]
     [MarisaPluginCommand("level", "lv")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(SummaryLevelTrigger))]
     private async Task<MarisaPluginTaskState> SummaryLevel(Message message)
     {
-        var cmd            = message.Command.Trim().ToString();
+        var rawCmd         = message.Command.Trim().ToString();
+        var cmd            = rawCmd;
         var (sort, filter) = ParseSummaryFlags(ref cmd);
         var lv             = cmd;
 
-        if (LevelRegex().IsMatch(lv))
+        if (!LevelRegex().IsMatch(lv))
         {
-            const int maxLv = 15;
-            var       lvNr  = lv.EndsWith('+') ? lv[..^1] : lv;
+            if (!string.IsNullOrWhiteSpace(rawCmd) &&
+                TryParseOneLineSummary(rawCmd, SongDb.SongList, out _, out _))
+            {
+                return await ExecuteOneLineSummaryAsync(message, rawCmd);
+            }
 
-            if (int.TryParse(lvNr, out var i))
-            {
-                if (i is < 1 or > maxLv)
-                {
-                    goto _error;
-                }
-            }
-            else
-            {
-                goto _error;
-            }
+            message.Reply("错误的命令格式");
+            return MarisaPluginTaskState.CompletedTask;
         }
-        else
+
+        const int maxLv = 15;
+        var       lvNr  = lv.EndsWith('+') ? lv[..^1] : lv;
+        if (!int.TryParse(lvNr, out var i) || i is < 1 or > maxLv)
         {
-            goto _error;
+            message.Reply("错误的命令格式");
+            return MarisaPluginTaskState.CompletedTask;
         }
 
         var player  = ResolvePlayer(message);
         var fetcher = player.Fetcher;
         var scores  = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores, store: SnapshotStore, timeProvider: Stage3TimeProvider);
 
         var groupedSong = fetcher.GetSongList()
             .Select(song => song.Constants
@@ -551,23 +810,26 @@ public partial class Chunithm
             .Where(data => data.song.Levels[data.i] == lv)
             .FilterCharts(filter, scores)
             .OrderByDescending(x => x.constant)
-            .GroupBy(x => x.constant.ToString("F1"));
+            .GroupBy(x => x.constant.ToString("F1"))
+            .ToList();
 
-        if (filter != ChunithmChartFilter.None && !groupedSong.Any())
+        if (filter != ChunithmChartFilter.None && groupedSong.Count == 0)
         {
             message.Reply("没有符合条件的谱面");
             return MarisaPluginTaskState.CompletedTask;
         }
 
-        var im = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, sort, SummaryTitle("level", lv, filter));
+        var title = SummaryTitle("level", lv, filter);
+        var im = await ChunithmDraw.DrawGroupedSong(groupedSong, scores, sort, title);
 
-        message.Reply(MessageDataImage.FromBase64(im));
-
-        return MarisaPluginTaskState.CompletedTask;
-
-        // 集中处理错误
-        _error:
-        message.Reply("错误的命令格式");
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(im));
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildSummaryCardSnapshot(title, groupedSong, scores, player.Qq, ResolvePlayerDisplayName(message, player), Stage3TimeProvider.GetUtcNow()));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -575,24 +837,34 @@ public partial class Chunithm
     [MarisaPluginDoc("获取OverPower的统计")]
     [MarisaPluginSubCommand(nameof(Summary))]
     [MarisaPluginCommand("overpower", "op")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(SummaryOverPowerTrigger))]
     private async Task<MarisaPluginTaskState> SummaryOverPower(Message message)
     {
         var player  = ResolvePlayer(message);
         var fetcher = player.Fetcher;
         var scores  = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores, store: SnapshotStore, timeProvider: Stage3TimeProvider);
 
         var songs = fetcher.GetSongList()
             .Select(song => song.Constants
                 .Select((constant, i) => (constant, i, song)))
             .SelectMany(s => s)
-            .Where(x => x.song.DiffNames[x.i] != ChunithmSong.LevelLabel[5]);
+            .Where(x => x.song.DiffNames[x.i] != ChunithmSong.LevelLabel[5])
+            .ToList();
 
         var ctx = new WebContext();
         ctx.Put("OverPowerScores", scores);
         ctx.Put("OverPowerSongs", songs);
 
         var img = await WebApi.ChunithmOverPowerAll(ctx.Id);
-        message.Reply(MessageDataImage.FromBase64(img));
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildOpCardSnapshot("全曲总览", songs, scores, player.Qq, ResolvePlayerDisplayName(message, player), Stage3TimeProvider.GetUtcNow()));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -607,17 +879,60 @@ public partial class Chunithm
         return double.Parse(level);
     }
 
-    [MarisaPluginDoc("获取OverPower统计，子命令: base / genre / level / version")]
+    [MarisaPluginDoc("获取OverPower统计，子命令: howto / base / genre / level / version / border")]
     [MarisaPluginCommand("op")]
     private static async Task<MarisaPluginTaskState> ChuOp(Message message)
     {
-        message.Reply("子命令: base / genre / level / version / border");
+        message.Reply("子命令: howto / base / genre / level / version / border");
         return await Task.FromResult(MarisaPluginTaskState.CompletedTask);
+    }
+
+    [MarisaPluginDoc("分析当前 OverPower 距离下一底板（银/金/白金/彩/彩·极）的推进计划", "`查分器的账号名` 或 `@某人` 或 `留空`")]
+    [MarisaPluginSubCommand(nameof(ChuOp))]
+    [MarisaPluginCommand("howto", "推进", "底板")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(ChuOpHowToTrigger))]
+    private async Task<MarisaPluginTaskState> ChuOpHowTo(Message message)
+    {
+        var player = ResolvePlayer(message, allowUsername: true);
+        var fetcher = player.Fetcher;
+
+        var rating = await fetcher.GetRating(player);
+        rating.IsB50 = true;
+        var scores = await fetcher.GetScores(player);
+        var currentRating = rating.Rating;
+
+        if (player.Username is null && player.Qq > 0 && scores.Count > 0)
+        {
+            _ = TrySaveChunithmPlayerSnapshotAsync(player, scores, currentRating, SnapshotStore, Stage3TimeProvider);
+        }
+
+        var songs = fetcher.GetSongList();
+        var report = ChunithmOpHowTo.Analyze(songs, scores, currentRating);
+        var displayName = !string.IsNullOrWhiteSpace(rating.Username)
+            ? rating.Username.Trim()
+            : ResolvePlayerDisplayName(message, player);
+        var effectiveQq = player.Username is null && player.Qq > 0 ? player.Qq : (long?)null;
+        var dataSource = !string.IsNullOrWhiteSpace(rating.DataSource)
+            ? rating.DataSource
+            : InferSourceName(fetcher);
+
+        var img = await ChunithmDraw.DrawOpHowTo(displayName, report, effectiveQq, dataSource);
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildOpHowToCardSnapshot(report, effectiveQq, displayName, player.Username, Stage3TimeProvider.GetUtcNow()));
+        }
+
+        return MarisaPluginTaskState.CompletedTask;
     }
 
     [MarisaPluginDoc("获取全曲 OverPower 分数线", "彩虹/白金/金线")]
     [MarisaPluginSubCommand(nameof(ChuOp))]
     [MarisaPluginCommand("border", "分数线")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(ChuOpBorderTrigger))]
     private static MarisaPluginTaskState ChuOpBorder(Message message)
     {
         var songs = LxnsDataFetcher.GetSharedSongList();
@@ -663,6 +978,7 @@ public partial class Chunithm
     [MarisaPluginDoc("获取OverPower统计 (按定数范围)", "`定数1`-`定数2` 如 12.5-13.2，可加 ` --op` 只看 op 对象谱面")]
     [MarisaPluginSubCommand(nameof(ChuOp))]
     [MarisaPluginCommand("base", "b")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(ChuOpBaseTrigger))]
     private async Task<MarisaPluginTaskState> ChuOpBase(Message message)
     {
         var cmd    = message.Command.Trim().ToString();
@@ -699,15 +1015,17 @@ public partial class Chunithm
         var player  = ResolvePlayer(message);
         var fetcher = player.Fetcher;
         var scores  = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores);
 
         var songs = fetcher.GetSongList()
             .Select(song => song.Constants
                 .Select((constant, i) => (constant, i, song)))
             .SelectMany(s => s)
             .Where(x => x.constant >= a && x.constant <= b)
-            .FilterCharts(filter, scores);
+            .FilterCharts(filter, scores)
+            .ToList();
 
-        if (filter != ChunithmChartFilter.None && !songs.Any())
+        if (filter != ChunithmChartFilter.None && songs.Count == 0)
         {
             message.Reply("没有符合条件的谱面");
             return MarisaPluginTaskState.CompletedTask;
@@ -718,7 +1036,16 @@ public partial class Chunithm
         ctx.Put("OverPowerSongs", songs);
 
         var img = await WebApi.ChunithmOpBase(ctx.Id);
-        message.Reply(MessageDataImage.FromBase64(img));
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        if (sentId is { } id)
+        {
+            var rangeLabel = Math.Abs(a - b) < 1e-6 ? $"定数 {a:F1}" : $"定数 {a:F1}-{b:F1}";
+            if (filter != ChunithmChartFilter.None) rangeLabel += " OP对象";
+            BotCardSnapshotStore.Default.Record(
+                message.Location,
+                id,
+                BuildOpCardSnapshot(rangeLabel, songs, scores, player.Qq, ResolvePlayerDisplayName(message, player), DateTimeOffset.UtcNow));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -726,24 +1053,34 @@ public partial class Chunithm
     [MarisaPluginDoc("获取OverPower统计 (按类别分组)")]
     [MarisaPluginSubCommand(nameof(ChuOp))]
     [MarisaPluginCommand("genre", "type", "g")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(ChuOpGenreTrigger))]
     private async Task<MarisaPluginTaskState> ChuOpGenre(Message message)
     {
         var player  = ResolvePlayer(message);
         var fetcher = player.Fetcher;
         var scores  = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores);
 
         var songs = fetcher.GetSongList()
             .Select(song => song.Constants
                 .Select((constant, i) => (constant, i, song)))
             .SelectMany(s => s)
-            .Where(x => x.song.DiffNames[x.i] != ChunithmSong.LevelLabel[5]);
+            .Where(x => x.song.DiffNames[x.i] != ChunithmSong.LevelLabel[5])
+            .ToList();
 
         var ctx = new WebContext();
         ctx.Put("OverPowerScores", scores);
         ctx.Put("OverPowerSongs", songs);
 
         var img = await WebApi.ChunithmOpGenre(ctx.Id);
-        message.Reply(MessageDataImage.FromBase64(img));
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        if (sentId is { } id)
+        {
+            BotCardSnapshotStore.Default.Record(
+                message.Location,
+                id,
+                BuildOpCardSnapshot("按类别", songs, scores, player.Qq, ResolvePlayerDisplayName(message, player), DateTimeOffset.UtcNow));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -751,6 +1088,7 @@ public partial class Chunithm
     [MarisaPluginDoc("获取OverPower统计 (按难度范围)", "`难度1`-`难度2` 如 13-14+，可加 ` --op` 只看 op 对象谱面")]
     [MarisaPluginSubCommand(nameof(ChuOp))]
     [MarisaPluginCommand("level", "lv")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(ChuOpLevelTrigger))]
     private async Task<MarisaPluginTaskState> ChuOpLevel(Message message)
     {
         var cmd    = message.Command.Trim().ToString();
@@ -777,6 +1115,7 @@ public partial class Chunithm
         var player  = ResolvePlayer(message);
         var fetcher = player.Fetcher;
         var scores  = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores);
 
         var songs = fetcher.GetSongList()
             .Select(song => song.Constants
@@ -788,9 +1127,10 @@ public partial class Chunithm
                 var lv = LevelToNumber(x.song.Levels[x.i]);
                 return lv >= a && lv <= b;
             })
-            .FilterCharts(filter, scores);
+            .FilterCharts(filter, scores)
+            .ToList();
 
-        if (filter != ChunithmChartFilter.None && !songs.Any())
+        if (filter != ChunithmChartFilter.None && songs.Count == 0)
         {
             message.Reply("没有符合条件的谱面");
             return MarisaPluginTaskState.CompletedTask;
@@ -801,32 +1141,51 @@ public partial class Chunithm
         ctx.Put("OverPowerSongs", songs);
 
         var img = await WebApi.ChunithmOpLevel(ctx.Id);
-        message.Reply(MessageDataImage.FromBase64(img));
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        if (sentId is { } id)
+        {
+            var lvLabel = $"难度 {cmd}";
+            if (filter != ChunithmChartFilter.None) lvLabel += " OP对象";
+            BotCardSnapshotStore.Default.Record(
+                message.Location,
+                id,
+                BuildOpCardSnapshot(lvLabel, songs, scores, player.Qq, ResolvePlayerDisplayName(message, player), DateTimeOffset.UtcNow));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
 
     [MarisaPluginDoc("获取OverPower统计 (按版本分组)")]
     [MarisaPluginSubCommand(nameof(ChuOp))]
-    [MarisaPluginCommand("version", "ver")]
+    [MarisaPluginCommand("version", "ver", "v")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(ChuOpVersionTrigger))]
     private async Task<MarisaPluginTaskState> ChuOpVersion(Message message)
     {
         var player  = ResolvePlayer(message);
         var fetcher = player.Fetcher;
         var scores  = await fetcher.GetScores(player);
+        _ = TrySaveChunithmPlayerSnapshotAsync(player, scores);
 
         var songs = fetcher.GetSongList()
             .Select(song => song.Constants
                 .Select((constant, i) => (constant, i, song)))
             .SelectMany(s => s)
-            .Where(x => x.song.DiffNames[x.i] != ChunithmSong.LevelLabel[5]);
+            .Where(x => x.song.DiffNames[x.i] != ChunithmSong.LevelLabel[5])
+            .ToList();
 
         var ctx = new WebContext();
         ctx.Put("OverPowerScores", scores);
         ctx.Put("OverPowerSongs", songs);
 
         var img = await WebApi.ChunithmOpVersion(ctx.Id);
-        message.Reply(MessageDataImage.FromBase64(img));
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        if (sentId is { } id)
+        {
+            BotCardSnapshotStore.Default.Record(
+                message.Location,
+                id,
+                BuildOpCardSnapshot("按版本", songs, scores, player.Qq, ResolvePlayerDisplayName(message, player), DateTimeOffset.UtcNow));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -842,9 +1201,16 @@ public partial class Chunithm
     [MarisaPluginCommand("b30", "查分")]
     private async Task<MarisaPluginTaskState> B30(Message message)
     {
-        var ret = await GetRatingImg(message);
+        var (ret, player, rating) = await GetRatingImgWithMetaAsync(message);
 
-        message.Reply(ret);
+        var sentId = await message.ReplyWithIdAsync(ret);
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildB50CardSnapshot(rating, player.Qq, player.Username, Stage3TimeProvider.GetUtcNow()));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -870,9 +1236,16 @@ public partial class Chunithm
     [MarisaPluginCommand("b50")]
     private async Task<MarisaPluginTaskState> B50(Message message)
     {
-        var ret = await GetRatingImg(message, true);
+        var (ret, player, rating) = await GetRatingImgWithMetaAsync(message, true);
 
-        message.Reply(ret);
+        var sentId = await message.ReplyWithIdAsync(ret);
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildB50CardSnapshot(rating, player.Qq, player.Username, Stage3TimeProvider.GetUtcNow()));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -913,10 +1286,55 @@ public partial class Chunithm
     private Task<MarisaPluginTaskState> Ajc30(Message message) =>
         FilteredBest(message, "AJC b30", score => score.IsAllJusticeCritical, false);
 
+    [MarisaPluginDoc("按评级/灯/难度/定数/版本/类别自由筛选 b50 或 b30", "如 `sss+ b50`、`ult 14+ b50`、`aj b50`、`verse b50`")]
+    [MarisaPluginTrigger(typeof(Chunithm), nameof(FreeFilteredBestTrigger))]
+    private async Task<MarisaPluginTaskState> FreeFilteredBest(Message message)
+    {
+        if (!TryParseFreeFilteredBest(message.Command, SongDb.SongList, out var query) || query is null)
+        {
+            return MarisaPluginTaskState.NoResponse;
+        }
+
+        var playerMsg = query.TargetUsername is not null
+            ? message with { Command = query.TargetUsername.AsMemory() }
+            : message with { Command = ReadOnlyMemory<char>.Empty };
+        var player = ResolvePlayer(playerMsg, allowUsername: query.TargetUsername is not null);
+        var catalog = player.Fetcher.GetSongList();
+
+        // 若 fetcher 歌单包含更多在线曲目，重新解析范围以确保新版本/曲目完全覆盖
+        if (TryParseFreeFilteredBest(message.Command, catalog, out var catalogQuery) && catalogQuery is not null)
+        {
+            query = catalogQuery;
+        }
+
+        var predicate = BuildFreeFilteredBestPredicate(query, catalog);
+
+        Func<IReadOnlyList<ChunithmSong>, HashSet<string>, bool>? shouldMergeSingleSide = null;
+        if (query.IsB50 && query.Scope is not null)
+        {
+            var effectiveScope = query.HasExplicitDifficulty
+                ? query.Scope
+                : query.Scope with { LevelIndexes = [0, 1, 2, 3, 4] };
+            shouldMergeSingleSide = (songs, newest) =>
+            {
+                var scopedSongs = ChunithmVersusScope.SelectCharts(effectiveScope, songs)
+                    .Select(c => c.Song)
+                    .DistinctBy(s => s.Id)
+                    .ToList();
+                if (scopedSongs.Count == 0) return false;
+                var hasNew = scopedSongs.Any(s => newest.Contains(DataFetcher.NormalizeVersion(s.Version)));
+                var hasOld = scopedSongs.Any(s => !newest.Contains(DataFetcher.NormalizeVersion(s.Version)));
+                return hasNew ^ hasOld;
+            };
+        }
+
+        return await FilteredBestInternalAsync(message, player, query.DisplayLabel, predicate, query.IsB50, shouldMergeSingleSide);
+    }
+
     /// <summary>
     ///     b30/b50 的筛选版：筛出满足条件的谱面再取前 N，走同一套成绩图。
     /// </summary>
-    private async Task<MarisaPluginTaskState> FilteredBest(
+    private Task<MarisaPluginTaskState> FilteredBest(
         Message message,
         string label,
         Func<ChunithmScore, bool> predicate,
@@ -924,8 +1342,18 @@ public partial class Chunithm
     )
     {
         var player = ResolvePlayer(message, allowUsername: true);
+        return FilteredBestInternalAsync(message, player, label, predicate, b50, shouldMergeSingleSide: null);
+    }
 
-        var rating = await GetFilteredBest(player, predicate, b50);
+    private async Task<MarisaPluginTaskState> FilteredBestInternalAsync(
+        Message message,
+        ResolvedPlayer player,
+        string label,
+        Func<ChunithmScore, bool> predicate,
+        bool b50,
+        Func<IReadOnlyList<ChunithmSong>, HashSet<string>, bool>? shouldMergeSingleSide)
+    {
+        var (rating, opSummary, merged) = await GetFilteredBestWithMetaAsync(player, predicate, b50, shouldMergeSingleSide);
 
         var count = rating.Records.Best.Length + rating.Records.Recent.Length;
         if (count == 0)
@@ -935,11 +1363,24 @@ public partial class Chunithm
         }
 
         rating.Title = $"{label} · {count} 首";
+        var effectiveQq = player.Username is null && player.Qq > 0 ? player.Qq : (long?)null;
 
-        var ctx = new WebContext();
-        ctx.Put("rating", rating);
+        var img = await ChunithmDraw.DrawBestScores(
+            rating,
+            b50,
+            qq: effectiveQq,
+            opSummary: opSummary,
+            filteredTitle: rating.Title,
+            merged: merged);
 
-        message.Reply(MessageChain.FromImageB64(await WebApi.ChunithmBest(ctx.Id, b50)));
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        if (sentId is { } id)
+        {
+            CardSnapshotStore.Record(
+                message.Location,
+                id,
+                BuildB50CardSnapshot(rating, player.Qq, player.Username, Stage3TimeProvider.GetUtcNow()));
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -948,8 +1389,8 @@ public partial class Chunithm
     [MarisaPluginCommand("info", "信息")]
     private async Task<MarisaPluginTaskState> SongInfo(Message message)
     {
-        var at = message.MessageChain!.Messages.FirstOrDefault(m => m.Type == MessageDataType.At) as MessageDataAt;
-        var (player, error) = ResolveScorePlayer(message, at?.Target ?? message.Sender.Id, "chu info");
+        var atTarget = GetFirstEffectiveAtTarget(message);
+        var (player, error) = ResolveScorePlayer(message, atTarget ?? message.Sender.Id, "chu info");
         if (player is null)
         {
             message.Reply(error!);
@@ -959,7 +1400,7 @@ public partial class Chunithm
         var song = await SongDb.MultiPageSelectResult(SongDb.SearchSong(message.Command.Trim()), message, false, true);
         if (song is null) return MarisaPluginTaskState.CompletedTask;
 
-        var cnSong = LxnsDataFetcher.GetSharedSongList().FirstOrDefault(x => x.Id == song.Id);
+        var cnSong = (await LxnsDataFetcher.GetSharedSongListAsync()).FirstOrDefault(x => x.Id == song.Id);
         if (cnSong is null)
         {
             message.Reply($"国服暂未收录「{song.Title}」");
@@ -976,38 +1417,19 @@ public partial class Chunithm
     #region 分数线 / 容错率
 
     /// <summary>
-    ///     分数线，达到某个达成率rating会上升的线
+    ///     分数线：输出指定定数的 Rating 与 OverPower 关键节点表（纯文本，无 Markdown）
     /// </summary>
-    [MarisaPluginDoc("给出定数对应的一些 rating", "`歌曲定数`")]
+    [MarisaPluginDoc("给出定数对应的 Rating 与 OverPower 关键分数线", "`歌曲定数`（如 14.5）")]
     [MarisaPluginCommand("line", "分数线")]
     private static MarisaPluginTaskState RatingLine(Message message)
     {
-        if (decimal.TryParse(message.Command.Span, out var constant))
+        if (ChunithmLineCalculator.TryCalculate(message.Command.ToString(), out var table) && table is not null)
         {
-            if (constant is <= 16 and >= 1)
-            {
-                var a      = 97_4999;
-                var lastRa = 0m;
-
-                var ret = "达成率 -> Rating（每0.1分输出一次）";
-
-                while (a < 100_9000)
-                {
-                    a = ChunithmSong.NextRa(a, constant);
-                    var ra = ChunithmSong.Ra(a, constant);
-
-                    if (ra - lastRa < 0.1m && a != 100_9000) continue;
-
-                    lastRa = ra;
-                    ret    = $"{ret}\n{a:0000000} -> {ra:00.00}";
-                }
-
-                message.Reply(ret);
-                return MarisaPluginTaskState.CompletedTask;
-            }
+            message.Reply(table.FormatReplyText());
+            return MarisaPluginTaskState.CompletedTask;
         }
 
-        message.Reply("参数应为“定数”");
+        message.Reply($"参数应为 {ChunithmLineCalculator.MinConstant:F1}～{ChunithmLineCalculator.MaxConstant:F1} 之间的定数（例如：chu line 14.5）");
         return MarisaPluginTaskState.CompletedTask;
     }
 
@@ -1026,12 +1448,18 @@ public partial class Chunithm
 
         message.Reply($"序号和预期达成率？\n\n{string.Join('\n', song.Levels
             .Select((l, i) =>
-                $"{i}. [{song.DiffNames[i]}] {l}{(string.IsNullOrEmpty(song.ChartName[i]) ? " 无数据" : "")}"
+                $"{i}. [{song.DiffNames[i]}] {l}{(song.MaxCombo[i] == 0 ? " 无数据" : "")}"
             ).ToList())
         }");
 
+        var tolStartedAt = DateTime.UtcNow;
         await DialogManager.AddDialogAsync((message.GroupInfo?.Id, message.Sender.Id), next =>
         {
+            if (DateTime.UtcNow - tolStartedAt > TimeSpan.FromMinutes(2))
+            {
+                return Task.FromResult(MarisaPluginTaskState.Canceled);
+            }
+
             var command = next.Command.Trim();
 
             // 第一位是idx，后面是预期达成率
@@ -1054,7 +1482,7 @@ public partial class Chunithm
             }
             if (achievement is > 101_0000 or < 0)
             {
-                next.Reply("你查**呢");
+                next.Reply("达成率应在 0 到 1010000 之间哦，会话已关闭");
                 return Task.FromResult(MarisaPluginTaskState.CompletedTask);
             }
 

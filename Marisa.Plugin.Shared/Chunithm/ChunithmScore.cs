@@ -55,7 +55,7 @@ public class ChunithmScore
     public bool IsAllJustice => IsAllJusticeCritical || FullCombo is "alljustice" or "alljusticecritical";
 
     /// <summary>FC 及以上（含 AJ、AJC）。</summary>
-    public bool IsFullCombo => FullCombo is "fullcombo" or "alljustice" or "alljusticecritical";
+    public bool IsFullCombo => IsAllJusticeCritical || FullCombo is "fullcombo" or "alljustice" or "alljusticecritical";
 
     [JsonProperty("clear")]
     public string? Clear { get; set; }
