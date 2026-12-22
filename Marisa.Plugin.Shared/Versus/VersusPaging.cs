@@ -4,10 +4,16 @@ namespace Marisa.Plugin.Shared.Versus;
 
 public static class VersusPaging
 {
-    public static async Task ReplyPages(MarisaPluginBase source, Message message, int pageCount, Func<int, Task<string>> render)
+    public static async Task ReplyPages(
+        MarisaPluginBase source,
+        Message message,
+        int pageCount,
+        Func<int, Task<string>> render,
+        Action<long>? onSent = null)
     {
         var firstPage = await render(1);
-        message.Reply(MessageDataImage.FromBase64(firstPage));
+        var firstSentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(firstPage));
+        if (firstSentId is { } id) onSent?.Invoke(id);
         if (pageCount == 1) return;
 
         var key = (message.GroupInfo?.Id, message.Sender.Id);
@@ -25,7 +31,8 @@ public static class VersusPaging
             }
 
             var image = page == 1 ? firstPage : await render(page);
-            next.Reply(MessageDataImage.FromBase64(image));
+            var pageSentId = await next.ReplyWithIdAsync(MessageChain.FromImageB64(image));
+            if (pageSentId is { } pid) onSent?.Invoke(pid);
             return MarisaPluginTaskState.ToBeContinued;
         }
     }

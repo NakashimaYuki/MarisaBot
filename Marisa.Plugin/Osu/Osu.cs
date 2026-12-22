@@ -8,7 +8,7 @@ namespace Marisa.Plugin.Osu;
 
 [MarisaPlugin(PluginPriority.Osu)]
 [MarisaPluginDoc("音游 **osu!** 的相关功能", "使用 `[name][#rank][:mode]` 指定查询目标")]
-[MarisaPluginCommand("osu!", "osu！", "osu", "o", "!", "！")]
+[MarisaPluginCommand("osu!", "osu！", "osu")]
 public partial class Osu : MarisaPluginBase, IMarisaPluginWithHelp, IHandleCommonException
 {
     private static readonly HashSet<string> Debounce = [];
@@ -104,9 +104,9 @@ public partial class Osu : MarisaPluginBase, IMarisaPluginWithHelp, IHandleCommo
             }
 
             // 设置GameMode
-            var mode = command.Mode ?? OsuApi.ModeList.IndexOf(bind.GameMode);
+            var mode = command.Mode ?? OsuApi.GetModeIndex(bind.GameMode);
 
-            return new OsuCommandParser.OsuCommand(bind.OsuUserName, command.Rank, mode);
+            return new OsuCommandParser.OsuCommand(bind.OsuUserName, command.Rank, mode >= 0 ? mode : 3);
         }
 
         // 有设置名字，那么要检查GameMode
@@ -124,10 +124,12 @@ public partial class Osu : MarisaPluginBase, IMarisaPluginWithHelp, IHandleCommo
         if (gameMode == null)
         {
             var u = await OsuApi.GetUserInfoByName(command.Name);
-            return new OsuCommandParser.OsuCommand(command.Name, command.Rank, OsuApi.ModeList.IndexOf(u.Playmode.ToLower()));
+            var resolved = OsuApi.GetModeIndex(u.Playmode);
+            return new OsuCommandParser.OsuCommand(command.Name, command.Rank, resolved >= 0 ? resolved : 3);
         }
 
-        return new OsuCommandParser.OsuCommand(command.Name, command.Rank, OsuApi.ModeList.IndexOf(gameMode));
+        var boundMode = OsuApi.GetModeIndex(gameMode);
+        return new OsuCommandParser.OsuCommand(command.Name, command.Rank, boundMode >= 0 ? boundMode : 3);
     }
 
     /// <summary>

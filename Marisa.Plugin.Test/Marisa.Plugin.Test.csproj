@@ -18,6 +18,7 @@
         <ProjectReference Include="..\Marisa.Configuration\Marisa.Configuration.csproj" />
         <ProjectReference Include="..\Marisa.Plugin.Shared\Marisa.Plugin.Shared.csproj" />
         <ProjectReference Include="..\Marisa.Plugin\Marisa.Plugin.csproj" />
+        <ProjectReference Include="..\Marisa.StartUp\Marisa.StartUp.csproj" />
     </ItemGroup>
 
     <ItemGroup>

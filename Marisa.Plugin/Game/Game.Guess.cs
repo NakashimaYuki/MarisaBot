@@ -16,32 +16,49 @@ namespace Marisa.Plugin.Game;
 
 public partial class Game
 {
-    private static readonly List<string> GuessDbName = new List<string>
-    {
-        "maimai",
-        "chunithm"
-    }.Concat(Directory.GetFiles(GuessDbPath).Select(Path.GetFileName).Cast<string>()).ToList();
+    private static readonly string[] BuiltInGuessDbNames = ["maimai", "chunithm"];
 
-    private static readonly Func<int, Func<string[]>> GuessDbReader = idx => idx switch
+    public static List<string> GetGuessDbNames(string? customDbPath = null)
     {
-        0 => () =>
+        var names = new List<string>(BuiltInGuessDbNames);
+        var dir = customDbPath ?? GuessDbPath;
+        if (!Directory.Exists(dir))
+        {
+            return names;
+        }
+
+        foreach (var file in Directory.GetFiles(dir))
+        {
+            var fileName = Path.GetFileName(file);
+            if (!string.IsNullOrWhiteSpace(fileName) &&
+                !names.Contains(fileName, StringComparer.OrdinalIgnoreCase))
+            {
+                names.Add(fileName);
+            }
+        }
+
+        return names;
+    }
+
+    private static string[] ReadGuessDb(string dbName)
+    {
+        if (dbName.Equals("maimai", StringComparison.OrdinalIgnoreCase))
         {
             var data = "https://www.diving-fish.com/api/maimaidxprober/music_data".GetJsonListAsync().Result;
             return data.Select(d => new MaiMaiSong(d)).Select(x => x.Title).ToArray();
-        },
-        1 => () =>
+        }
+
+        if (dbName.Equals("chunithm", StringComparison.OrdinalIgnoreCase))
         {
             var data =
                 JsonConvert.DeserializeObject<ExpandoObject[]>(
                     File.ReadAllText(ResourceManager.ResourcePath + "/SongInfo.json")) as dynamic[];
             return data!.Select(d => new ChunithmSong(d)).Select(x => x.Title).ToArray();
-        },
-        _ => () =>
-        {
-            var dbName = GuessDbName[idx];
-            return File.ReadAllLines(Path.Join(GuessDbPath, dbName)).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
         }
-    };
+
+        return File.ReadAllLines(Path.Join(GuessDbPath, dbName)).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
+    }
+
     private static string GuessDbPath => Path.Join(ConfigurationManager.Configuration.Game.TempPath, "Guess");
 
     [MarisaPluginDoc("添加曲库，仅私聊可用", "`曲库名字`")]
@@ -62,7 +79,8 @@ public partial class Game
                 return MarisaPluginTaskState.CompletedTask;
         }
 
-        if (File.Exists(Path.Join(GuessDbPath, dbName)))
+        if (BuiltInGuessDbNames.Contains(dbName, StringComparer.OrdinalIgnoreCase) ||
+            File.Exists(Path.Join(GuessDbPath, dbName)))
         {
             message.Reply("已经存在的曲库");
             return MarisaPluginTaskState.CompletedTask;
@@ -80,6 +98,7 @@ public partial class Game
                     mNext.Reply("太少了，最少20个，请继续", false);
                     return Task.FromResult(MarisaPluginTaskState.ToBeContinued);
                 case "结束":
+                    Directory.CreateDirectory(GuessDbPath);
                     File.WriteAllLines(Path.Join(GuessDbPath, dbName), res.Select(x => x.ToString()), Encoding.UTF8);
                     mNext.Reply("完成", false);
                     return Task.FromResult(MarisaPluginTaskState.CompletedTask);
@@ -262,24 +281,23 @@ public partial class Game
         songName              = null;
         marisaPluginTaskState = MarisaPluginTaskState.NoResponse;
 
-        var db = message.Command.Split(':').ToArray();
+        var availableDbs = GetGuessDbNames();
+        var db = message.Command.Split(':').Select(x => x.Trim().ToString()).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
 
-        if (db.Any(x => !GuessDbName.Contains(x, StringComparison.OrdinalIgnoreCase)))
+        if (db.Length == 0 || db.Any(x => !availableDbs.Contains(x, StringComparer.OrdinalIgnoreCase)))
         {
-            message.Reply($"可用的数据库：{string.Join(',', GuessDbName)}");
-            {
-                marisaPluginTaskState = MarisaPluginTaskState.CompletedTask;
-                return false;
-            }
+            message.Reply($"可用的数据库：{string.Join(',', availableDbs)}");
+            marisaPluginTaskState = MarisaPluginTaskState.CompletedTask;
+            return false;
         }
 
         songName = new List<string>();
 
-        for (var i = 0; i < GuessDbName.Count; i++)
+        foreach (var name in availableDbs)
         {
-            if (db.Contains(GuessDbName[i], StringComparison.OrdinalIgnoreCase))
+            if (db.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
-                songName.AddRange(GuessDbReader(i)());
+                songName.AddRange(ReadGuessDb(name));
             }
         }
 
@@ -294,14 +312,15 @@ public partial class Game
 
     #region Friberg
 
-    private static readonly string[] MaiVersionOrder =
+    public static readonly string[] MaiVersionOrder =
     [
         "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS", "maimai ORANGE",
         "maimai ORANGE PLUS", "maimai PiNK", "maimai PiNK PLUS", "maimai MURASAKi",
         "maimai MURASAKi PLUS", "maimai MiLK", "MiLK PLUS", "maimai FiNALE",
         "maimai でらっくす", "maimai でらっくす Splash", "maimai でらっくす UNiVERSE",
         "maimai でらっくす FESTiVAL", "maimai でらっくす BUDDiES",
-        "maimai でらっくす PRiSM", "maimai でらっくす PRiSM PLUS"
+        "maimai でらっくす PRiSM", "maimai でらっくす PRiSM PLUS",
+        "maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS"
     ];
 
     private static readonly string[] ChuVersionOrder =
@@ -370,12 +389,13 @@ public partial class Game
 
         var songs = new List<Song>();
         var aliases = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < GuessDbName.Count; i++)
+        foreach (var dbName in dbNames.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            if (dbNames.Contains(GuessDbName[i], StringComparer.OrdinalIgnoreCase))
+            var idx = Array.FindIndex(BuiltInGuessDbNames, x => x.Equals(dbName, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0)
             {
-                songs.AddRange(FribergDbReader(i)());
-                LoadAliases(aliases, GuessDbName[i]);
+                songs.AddRange(FribergDbReader(idx)());
+                LoadAliases(aliases, BuiltInGuessDbNames[idx]);
             }
         }
 
@@ -403,107 +423,111 @@ public partial class Game
             return MessageDataImage.FromBase64(await WebApi.Friberg(ctx.Id));
         }
 
-        var pendingList = new List<Song>();
+        var pendingByUser = new Dictionary<long, List<Song>>();
         var guessedIds = new HashSet<long>();
         var cooldown = DateTime.MinValue;
+        var roomGate = new SemaphoreSlim(1, 1);
 
         var res = DialogManager.TryAddDialog((message.GroupInfo?.Id, null), async mNext =>
         {
-            // 难度选择阶段：只有开局者可回复数字序号（无需 @bot），0123 以外结束游戏
-            if (waitingDifficulty)
+            await roomGate.WaitAsync();
+            try
             {
-                if (mNext.Sender.Id != hostId)
+                // 难度选择阶段：只有开局者可回复数字序号（无需 @bot），0123 以外结束游戏
+                if (waitingDifficulty)
+                {
+                    if (mNext.Sender.Id != hostId)
+                    {
+                        return MarisaPluginTaskState.NoResponse;
+                    }
+
+                    var choice = mNext.Command.Trim().ToString();
+
+                    if (choice == "结束游戏")
+                    {
+                        mNext.Reply("游戏结束", false);
+                        return MarisaPluginTaskState.CompletedTask;
+                    }
+
+                    if (int.TryParse(choice, out var lv) && lv is >= 0 and <= 3)
+                    {
+                        var filtered = FilterByDifficulty(songs, lv, game);
+                        if (filtered.Count == 0)
+                        {
+                            mNext.Reply("该难度下没有歌曲，游戏结束", false);
+                            return MarisaPluginTaskState.CompletedTask;
+                        }
+
+                        answer = filtered.RandomTake();
+                        waitingDifficulty = false;
+                        difficulty = lv;
+                        tries = FribergMaxTries(lv);
+
+                        mNext.Reply($"难度已选择，猜歌开始！\n@魔理沙发送歌名进行猜测，共 {tries} 次机会\n@魔理沙发送\"结束游戏\"结束游戏", false);
+                        return MarisaPluginTaskState.ToBeContinued;
+                    }
+
+                    mNext.Reply("不存在的选项，游戏结束", false);
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                // 只有 @bot 的消息才参与游戏，其余交给其它插件
+                if (!mNext.IsAt(botQq))
                 {
                     return MarisaPluginTaskState.NoResponse;
                 }
 
-                var choice = mNext.Command.Trim().ToString();
+                var playerId = mNext.Sender.Id;
 
-                if (choice == "结束游戏")
+                // 按发言人隔离候选列表，避免多人同时猜歌时 pendingList 互相清空或串台
+                if (pendingByUser.TryGetValue(playerId, out var userPending) && userPending.Count != 0)
                 {
-                    mNext.Reply("游戏结束", false);
+                    if (TryConsumePendingSelection(pendingByUser, playerId, mNext.Command.Trim().ToString(), out var selected))
+                    {
+                        return await GuessAndReply(selected!);
+                    }
+                }
+
+                if (mNext.Command.Span is "结束游戏")
+                {
+                    rows.Add(CompareRow(answer!, answer!));
+                    mNext.Reply(await Render());
+                    mNext.Reply($"游戏结束！答案是：{answer!.Title}", false);
                     return MarisaPluginTaskState.CompletedTask;
                 }
 
-                if (int.TryParse(choice, out var lv) && lv is >= 0 and <= 3)
+                var input = mNext.Command.Trim();
+                if (input.IsWhiteSpace())
                 {
-                    var filtered = FilterByDifficulty(songs, lv, game);
-                    if (filtered.Count == 0)
-                    {
-                        mNext.Reply("该难度下没有歌曲，游戏结束", false);
-                        return MarisaPluginTaskState.CompletedTask;
-                    }
-
-                    answer = filtered.RandomTake();
-                    waitingDifficulty = false;
-                    difficulty = lv;
-                    tries = FribergMaxTries(lv);
-
-                    mNext.Reply($"难度已选择，猜歌开始！\n@魔理沙发送歌名进行猜测，共 {tries} 次机会\n@魔理沙发送\"结束游戏\"结束游戏", false);
+                    mNext.Reply("@魔理沙发送歌名进行猜测");
                     return MarisaPluginTaskState.ToBeContinued;
                 }
 
-                mNext.Reply("不存在的选项，游戏结束", false);
-                return MarisaPluginTaskState.CompletedTask;
-            }
-
-            // 只有 @bot 的消息才参与游戏，其余交给其它插件
-            if (!mNext.IsAt(botQq))
-            {
-                return MarisaPluginTaskState.NoResponse;
-            }
-
-            // 在候选列表状态下，只有回复列表内 id 才走选择逻辑；否则清空列表，把当前消息当作新指令处理
-            if (pendingList.Count != 0)
-            {
-                if (long.TryParse(mNext.Command.Trim().Span, out var id))
+                var matches = SearchSongs(songs, aliases, input);
+                if (matches.Count == 0)
                 {
-                    var selected = pendingList.FirstOrDefault(s => s.Id == id);
-                    if (selected != null)
-                    {
-                        pendingList.Clear();
-                        return await GuessAndReply(selected);
-                    }
+                    mNext.Reply("曲库里没有这首歌");
+                    return MarisaPluginTaskState.ToBeContinued;
                 }
 
-                pendingList.Clear();
-            }
+                if (matches.Count == 1)
+                {
+                    return await GuessAndReply(matches[0]);
+                }
 
-            if (mNext.Command.Span is "结束游戏")
-            {
-                rows.Add(CompareRow(answer!, answer!));
-                mNext.Reply(await Render());
-                mNext.Reply($"游戏结束！答案是：{answer!.Title}", false);
-                return MarisaPluginTaskState.CompletedTask;
-            }
+                // 多个候选：仅记录到当前发言人名下（最多展示 10 条），等待该玩家回 id
+                pendingByUser[playerId] = matches;
+                var display = matches.Take(10).Select(s => $"[ID:{s.Id}, Lv:{s.MaxLevel()}] -> {s.Title}").ToList();
+                mNext.Reply(string.Join('\n', display) +
+                            (matches.Count > 10 ? "\n仅显示前十条，请说清你要找啥。" : "") +
+                            "\n发送歌曲 id 进一步选择");
 
-            var input = mNext.Command.Trim();
-            if (input.IsWhiteSpace())
-            {
-                mNext.Reply("@魔理沙发送歌名进行猜测");
                 return MarisaPluginTaskState.ToBeContinued;
             }
-
-            var matches = SearchSongs(songs, aliases, input);
-            if (matches.Count == 0)
+            finally
             {
-                mNext.Reply("曲库里没有这首歌");
-                return MarisaPluginTaskState.ToBeContinued;
+                roomGate.Release();
             }
-
-            if (matches.Count == 1)
-            {
-                return await GuessAndReply(matches[0]);
-            }
-
-            // 多个候选：回复列表（最多 10 条），等待玩家回 id
-            pendingList = matches;
-            var display = matches.Take(10).Select(s => $"[ID:{s.Id}, Lv:{s.MaxLevel()}] -> {s.Title}").ToList();
-            mNext.Reply(string.Join('\n', display) +
-                        (matches.Count > 10 ? "\n仅显示前十条，请说清你要找啥。" : "") +
-                        "\n发送歌曲 id 进一步选择");
-
-            return MarisaPluginTaskState.ToBeContinued;
 
             async Task<MarisaPluginTaskState> GuessAndReply(Song guess)
             {
@@ -715,7 +739,33 @@ public partial class Game
         };
     }
 
-    private static object CompareVersion(string guess, string answer)
+    public static bool TryConsumePendingSelection(
+        Dictionary<long, List<Song>> pendingByUser,
+        long playerId,
+        string rawCommand,
+        out Song? selected)
+    {
+        selected = null;
+        if (!pendingByUser.TryGetValue(playerId, out var userPending) || userPending.Count == 0)
+        {
+            return false;
+        }
+
+        if (long.TryParse(rawCommand.Trim(), out var id))
+        {
+            selected = userPending.FirstOrDefault(s => s.Id == id);
+            if (selected is not null)
+            {
+                pendingByUser.Remove(playerId);
+                return true;
+            }
+        }
+
+        pendingByUser.Remove(playerId);
+        return false;
+    }
+
+    public static object CompareVersion(string guess, string answer)
     {
         var gIdx = Array.IndexOf(MaiVersionOrder, guess);
         var aIdx = Array.IndexOf(MaiVersionOrder, answer);

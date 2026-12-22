@@ -51,6 +51,14 @@ public static class ShortUrlStore
     /// </summary>
     public static string GetShortUrl(string code) => $"{GetPublicBaseUrl()}/go/{code}";
 
+    public static string CreateDisplayUrl(string url, TimeSpan? ttl = null)
+    {
+        if (string.IsNullOrWhiteSpace(ConfigurationManager.Configuration.Web?.Public))
+            return url;
+
+        return GetShortUrl(CreateShortUrl(url, ttl));
+    }
+
     private static string GenerateCode(int length)
     {
         var chars = new char[length];

@@ -10,6 +10,16 @@ public class OpenAIConfiguration
 
     public string Model { get; set; }
 
+    public List<string> FallbackModels { get; set; } = ["gemini-4-neon"];
+
+    public string ImageModel { get; set; } = "gemini-nano-banana-3";
+
+    public int ImageDailyLimit { get; set; } = 8;
+
+    public int ImageCooldownSeconds { get; set; } = 30;
+
+    public List<long> ImageAdminUsers { get; set; } = [];
+
     public string ApiKey
     {
         get => ConfigurationManager.RequireString("openai.apiKey", _apiKey);

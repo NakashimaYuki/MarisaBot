@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Marisa.BotDriver.DI;
 using Marisa.BotDriver.DI.Message;
 using Marisa.BotDriver.Entity.Message;
@@ -28,8 +29,18 @@ public class OneBotBackend : BotDriver.BotDriver
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pendingActions = new();
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private readonly SemaphoreSlim _sendLock = new(1, 1);
+    private readonly SemaphoreSlim _friendListLock = new(1, 1);
+    private static readonly TimeSpan FriendListCacheTtl = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan FriendListMissRefreshInterval = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan FriendListStaleCutoff = TimeSpan.FromHours(1);
+    private static readonly Regex AccessTokenQueryRegex = new(
+        @"([?&]access_token=)([^&#]*)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly Uri _endpoint;
+    private readonly string _redactedEndpoint;
+    private HashSet<long> _friendIds = [];
+    private DateTimeOffset _friendListUpdatedAt = DateTimeOffset.MinValue;
     private ClientWebSocket? _socket;
     private Task? _receiveTask;
     private long _echo;
@@ -47,6 +58,7 @@ public class OneBotBackend : BotDriver.BotDriver
         _dict     = dict;
         _config   = ConfigurationManager.Configuration.OneBot;
         _endpoint = BuildEndpoint(string.IsNullOrWhiteSpace(_config.Endpoint) ? "ws://127.0.0.1:3001" : _config.Endpoint, _config.Token);
+        _redactedEndpoint = RedactEndpoint(_endpoint);
 
         if (long.TryParse(_config.SelfId, out var selfId))
         {
@@ -231,6 +243,134 @@ public class OneBotBackend : BotDriver.BotDriver
         }
     }
 
+    public override async Task<bool> IsFriendAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        if (userId <= 0) return false;
+
+        var friends = await GetFriendIdsAsync(forceRefresh: false, cancellationToken);
+        if (friends.Contains(userId)) return true;
+
+        var age = DateTimeOffset.UtcNow - _friendListUpdatedAt;
+        if (_friendListUpdatedAt == DateTimeOffset.MinValue || age >= FriendListMissRefreshInterval)
+        {
+            friends = await GetFriendIdsAsync(forceRefresh: true, cancellationToken);
+            return friends.Contains(userId);
+        }
+
+        return false;
+    }
+
+    public override async Task<IReadOnlySet<long>> GetFriendIdsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (!forceRefresh && _friendListUpdatedAt != DateTimeOffset.MinValue && now - _friendListUpdatedAt < FriendListCacheTtl)
+        {
+            return _friendIds;
+        }
+
+        await _friendListLock.WaitAsync(cancellationToken);
+        try
+        {
+            now = DateTimeOffset.UtcNow;
+            if (!forceRefresh && _friendListUpdatedAt != DateTimeOffset.MinValue && now - _friendListUpdatedAt < FriendListCacheTtl)
+            {
+                return _friendIds;
+            }
+
+            var data = await SendAction("get_friend_list", new Dictionary<string, object?>());
+            _friendIds = ParseFriendList(data);
+            _friendListUpdatedAt = DateTimeOffset.UtcNow;
+            return _friendIds;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || ShutdownToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn("Failed to refresh OneBot friend list ({0}: {1})", ex.GetType().Name, RedactTokenInText(ex.Message));
+            if (_friendListUpdatedAt != DateTimeOffset.MinValue && DateTimeOffset.UtcNow - _friendListUpdatedAt < FriendListStaleCutoff)
+            {
+                return _friendIds;
+            }
+
+            return new HashSet<long>();
+        }
+        finally
+        {
+            _friendListLock.Release();
+        }
+    }
+
+    public override async Task SetMessageEmojiLikeAsync(long messageId, string emojiId = DefaultAckEmojiId, bool set = true, CancellationToken cancellationToken = default)
+    {
+        if (messageId == 0 || string.IsNullOrWhiteSpace(emojiId)) return;
+
+        try
+        {
+            await SendAction("set_msg_emoji_like", new Dictionary<string, object?>
+            {
+                ["message_id"] = messageId.ToString(),
+                ["emoji_id"] = emojiId,
+                ["set"] = set
+            });
+            _logger.Debug("set_msg_emoji_like succeeded for message {0} (emoji={1}, set={2})", messageId, emojiId, set);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || ShutdownToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.Debug("Ignored set_msg_emoji_like failure for message {0} (emoji={1}, set={2}): {3}: {4}",
+                messageId, emojiId, set, ex.GetType().Name, RedactTokenInText(ex.Message));
+        }
+    }
+
+    public static HashSet<long> ParseFriendList(JsonElement data)
+    {
+        var result = new HashSet<long>();
+
+        if (data.ValueKind == JsonValueKind.Array)
+        {
+            Collect(data, result);
+            return result;
+        }
+
+        if (data.ValueKind == JsonValueKind.Object)
+        {
+            if (data.TryGetProperty("friends", out var friends) && friends.ValueKind == JsonValueKind.Array)
+            {
+                Collect(friends, result);
+            }
+            else if (data.TryGetProperty("list", out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                Collect(list, result);
+            }
+        }
+
+        return result;
+
+        static void Collect(JsonElement array, HashSet<long> target)
+        {
+            foreach (var item in array.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.Object)
+                {
+                    var uid = ReadLong(item, "user_id");
+                    if (uid > 0) target.Add(uid);
+                }
+                else if (item.ValueKind == JsonValueKind.Number && item.TryGetInt64(out var num) && num > 0)
+                {
+                    target.Add(num);
+                }
+                else if (item.ValueKind == JsonValueKind.String && long.TryParse(item.GetString(), out var parsed) && parsed > 0)
+                {
+                    target.Add(parsed);
+                }
+            }
+        }
+    }
+
     public static IReadOnlyList<ForwardedMessageNode> ParseForwardMessages(JsonElement data)
     {
         if (data.ValueKind == JsonValueKind.Array)
@@ -281,10 +421,10 @@ public class OneBotBackend : BotDriver.BotDriver
         if (senderId == 0) senderId = ReadLong(payload, "uin");
         if (senderId == 0 && sender.ValueKind == JsonValueKind.Object) senderId = ReadLong(sender, "user_id");
 
-        var senderName = ReadString(payload, "nickname")
-                         ?? ReadString(payload, "name")
+        var senderName = ReadNonWhiteSpaceString(payload, "nickname")
+                         ?? ReadNonWhiteSpaceString(payload, "name")
                          ?? (sender.ValueKind == JsonValueKind.Object
-                             ? ReadString(sender, "card") ?? ReadString(sender, "nickname")
+                             ? ReadNonWhiteSpaceString(sender, "card") ?? ReadNonWhiteSpaceString(sender, "nickname")
                              : null)
                          ?? (senderId != 0 ? senderId.ToString() : "群友");
 
@@ -350,7 +490,7 @@ public class OneBotBackend : BotDriver.BotDriver
                     }
                     case "at":
                     {
-                        var name = ReadString(segData, "name") ?? ReadString(segData, "qq");
+                        var name = ReadNonWhiteSpaceString(segData, "name") ?? ReadNonWhiteSpaceString(segData, "qq");
                         if (!string.IsNullOrWhiteSpace(name)) textParts.Add($"@{name}");
                         break;
                     }
@@ -362,7 +502,7 @@ public class OneBotBackend : BotDriver.BotDriver
                         break;
                     case "file":
                     {
-                        var fileName = ReadString(segData, "file") ?? ReadString(segData, "name");
+                        var fileName = ReadNonWhiteSpaceString(segData, "file") ?? ReadNonWhiteSpaceString(segData, "name");
                         textParts.Add(string.IsNullOrWhiteSpace(fileName) ? "[文件]" : $"[文件:{fileName}]");
                         break;
                     }
@@ -399,6 +539,21 @@ public class OneBotBackend : BotDriver.BotDriver
         {
             _logger.Warn(ex, "Failed to initialize OneBot login info; set onebot.selfId if @ triggers are needed before the first message");
         }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await GetFriendIdsAsync(forceRefresh: true, ShutdownToken);
+            }
+            catch (OperationCanceledException) when (ShutdownToken.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn("Initial OneBot friend list warm-up failed ({0}: {1})", ex.GetType().Name, RedactTokenInText(ex.Message));
+            }
+        }, ShutdownToken);
     }
 
     protected async Task ReceiveLoop()
@@ -519,7 +674,18 @@ public class OneBotBackend : BotDriver.BotDriver
         }
     }
 
-    private Message? ConvertMessageEvent(JsonElement root, bool isSentBySelf = false, bool ignoreUnknownSegments = false)
+    protected Message? ConvertMessageEvent(JsonElement root, bool isSentBySelf = false, bool ignoreUnknownSegments = true)
+    {
+        return ParseMessageEvent(root, MessageSenderProvider, _selfId, isSentBySelf, ignoreUnknownSegments, _logger);
+    }
+
+    public static Message? ParseMessageEvent(
+        JsonElement root,
+        MessageSenderProvider messageSenderProvider,
+        long selfId = 0,
+        bool isSentBySelf = false,
+        bool ignoreUnknownSegments = true,
+        Logger? logger = null)
     {
         var sender = root.TryGetProperty("sender", out var senderElement) ? senderElement : default;
         var senderId = ReadLong(root, "user_id");
@@ -527,7 +693,7 @@ public class OneBotBackend : BotDriver.BotDriver
         {
             senderId = ReadLong(sender, "user_id");
         }
-        if (!isSentBySelf && senderId == _selfId) return null;
+        if (!isSentBySelf && selfId != 0 && senderId == selfId) return null;
 
         var messageType = ReadString(root, "message_type");
         if (messageType is not ("group" or "private")) return null;
@@ -551,6 +717,7 @@ public class OneBotBackend : BotDriver.BotDriver
                 var converted = ConvertSegment(segment);
                 if (converted is null)
                 {
+                    logger?.Debug("Skipped unsupported OneBot segment type: {0}", ReadString(segment, "type") ?? "<unknown>");
                     if (ignoreUnknownSegments) continue;
                     return null;
                 }
@@ -559,19 +726,23 @@ public class OneBotBackend : BotDriver.BotDriver
                     ds.Add(converted);
                 }
             }
+
+            if (ds.Count <= 1) return null;
         }
         else
         {
             return null;
         }
 
-        var senderName = ReadString(sender, "card") ?? ReadString(sender, "nickname") ?? string.Empty;
+        var senderName = ReadNonWhiteSpaceString(sender, "card")
+                         ?? ReadNonWhiteSpaceString(sender, "nickname")
+                         ?? string.Empty;
         var role = ReadString(sender, "role") ?? string.Empty;
 
         var groupId = ReadLong(root, "group_id");
         var targetId = ReadLong(root, "target_id");
 
-        return new Message(MessageSenderProvider, ds.ToArray())
+        return new Message(messageSenderProvider, ds.ToArray())
         {
             GroupInfo = messageType == "group"
                 ? new GroupInfo(groupId, ReadString(root, "group_name") ?? string.Empty, role)
@@ -592,7 +763,7 @@ public class OneBotBackend : BotDriver.BotDriver
         };
     }
 
-    private MessageData? ConvertSegment(JsonElement segment)
+    private static MessageData? ConvertSegment(JsonElement segment)
     {
         var type = ReadString(segment, "type");
         if (!segment.TryGetProperty("data", out var data)) data = default;
@@ -613,7 +784,9 @@ public class OneBotBackend : BotDriver.BotDriver
             {
                 var qq = ReadString(data, "qq");
                 if (qq == "all") return OneBotSegment("at", data, MessageDataType.AtAll);
-                return long.TryParse(qq, out var target) ? new MessageDataAt(target) : null;
+                if (!long.TryParse(qq, out var target)) return null;
+                var display = ReadNonWhiteSpaceString(data, "name") ?? string.Empty;
+                return new MessageDataAt(target, display);
             }
             case "rps":
                 return OneBotSegment("rps", data, MessageDataType.Rps);
@@ -889,7 +1062,7 @@ public class OneBotBackend : BotDriver.BotDriver
         }
     }
 
-    protected async Task<JsonElement> SendAction(string action, Dictionary<string, object?> parameters)
+    protected virtual async Task<JsonElement> SendAction(string action, Dictionary<string, object?> parameters)
     {
         await ConnectWithRetry();
 
@@ -1001,12 +1174,13 @@ public class OneBotBackend : BotDriver.BotDriver
 
                     await socket.ConnectAsync(_endpoint, ShutdownToken);
                     _socket = socket;
-                    _logger.Info($"Connected to OneBot WebSocket: {_endpoint}");
+                    _logger.Info($"Connected to OneBot WebSocket: {_redactedEndpoint}");
                     return;
                 }
                 catch (Exception ex)
                 {
-                    _logger.Warn(ex, $"Failed to connect OneBot WebSocket {_endpoint}; retrying in 5 seconds");
+                    _logger.Warn("Failed to connect OneBot WebSocket {0} ({1}: {2}); retrying in 5 seconds",
+                        _redactedEndpoint, ex.GetType().Name, RedactTokenInText(ex.Message));
                     await Task.Delay(TimeSpan.FromSeconds(5), ShutdownToken);
                 }
             }
@@ -1048,6 +1222,23 @@ public class OneBotBackend : BotDriver.BotDriver
 
         var separator = endpoint.Contains('?') ? '&' : '?';
         return new Uri($"{endpoint}{separator}access_token={Uri.EscapeDataString(token)}");
+    }
+
+    public static string RedactEndpoint(Uri endpoint)
+    {
+        return RedactTokenInText(endpoint.ToString());
+    }
+
+    public static string RedactTokenInText(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        return AccessTokenQueryRegex.Replace(text, "$1***");
+    }
+
+    private static string? ReadNonWhiteSpaceString(JsonElement element, string name)
+    {
+        var value = ReadString(element, name);
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     private static string? ReadString(JsonElement element, string name)

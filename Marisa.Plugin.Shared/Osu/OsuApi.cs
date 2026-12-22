@@ -32,21 +32,98 @@ public static partial class OsuApi
     private const string FakeUserAgent =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/105.0.0.0 Safari/537.36";
     private static string? _token;
-    private static DateTime? _tokenExpire;
+    private static DateTimeOffset _tokenExpireUtc = DateTimeOffset.MinValue;
+    private static readonly SemaphoreSlim TokenLock = new(1, 1);
+    private static readonly TimeSpan TokenExpirySafetyMargin = TimeSpan.FromSeconds(60);
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    public static readonly List<string> ModeList = ["osu", "taiko", "fruit", "mania"];
+    public static readonly List<string> ModeList = ["osu", "taiko", "fruits", "mania"];
 
-    private static string Token
+    private static string Token => GetTokenAsync().GetAwaiter().GetResult();
+
+    public static bool TryParseMode(string? input, out int modeIndex, out string canonicalMode)
     {
-        get
+        var normalized = input?.Trim().ToLowerInvariant();
+        switch (normalized)
         {
-            if (_tokenExpire == null || DateTime.Now > _tokenExpire || _token == null)
+            case "osu":
+            case "0":
+                modeIndex = 0;
+                canonicalMode = "osu";
+                return true;
+            case "taiko":
+            case "1":
+                modeIndex = 1;
+                canonicalMode = "taiko";
+                return true;
+            case "catch":
+            case "ctb":
+            case "fruit":
+            case "fruits":
+            case "2":
+                modeIndex = 2;
+                canonicalMode = "fruits";
+                return true;
+            case "mania":
+            case "3":
+                modeIndex = 3;
+                canonicalMode = "mania";
+                return true;
+            default:
+                modeIndex = -1;
+                canonicalMode = string.Empty;
+                return false;
+        }
+    }
+
+    public static int GetModeIndex(string? mode)
+    {
+        return TryParseMode(mode, out var idx, out _) ? idx : -1;
+    }
+
+    public static void ResetTokenCacheForTest()
+    {
+        TokenLock.Wait();
+        try
+        {
+            _token = null;
+            _tokenExpireUtc = DateTimeOffset.MinValue;
+        }
+        finally
+        {
+            TokenLock.Release();
+        }
+    }
+
+    public static async Task<string> GetTokenAsync(Func<Task<(string AccessToken, int ExpiresInSeconds)>>? renewProvider = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var cached = _token;
+        if (cached is not null && now < _tokenExpireUtc - TokenExpirySafetyMargin)
+        {
+            return cached;
+        }
+
+        await TokenLock.WaitAsync();
+        try
+        {
+            now = DateTimeOffset.UtcNow;
+            if (_token is not null && now < _tokenExpireUtc - TokenExpirySafetyMargin)
             {
-                RenewToken().Wait();
+                return _token;
             }
 
-            return _token!;
+            var (accessToken, expiresIn) = renewProvider is not null
+                ? await renewProvider()
+                : await RequestNewTokenAsync();
+
+            _token = accessToken;
+            _tokenExpireUtc = DateTimeOffset.UtcNow.AddSeconds(Math.Max(expiresIn, 120));
+            return _token;
+        }
+        finally
+        {
+            TokenLock.Release();
         }
     }
 
@@ -67,11 +144,10 @@ public static partial class OsuApi
     /// <summary>
     ///     更新 token
     /// </summary>
-    private static async Task RenewToken()
+    private static async Task<(string AccessToken, int ExpiresInSeconds)> RequestNewTokenAsync()
     {
         var clientId     = ConfigurationManager.Configuration.Osu.ClientId;
         var clientSecret = ConfigurationManager.Configuration.Osu.ClientSecret;
-
 
         var response = await TokenUri.PostJsonAsync(new
         {
@@ -82,9 +158,9 @@ public static partial class OsuApi
         });
 
         var res = await response.GetJsonAsync();
-
-        _token       = res.access_token;
-        _tokenExpire = DateTime.Now + TimeSpan.FromSeconds(res.expires_in);
+        string accessToken = res.access_token;
+        int expiresIn = (int)res.expires_in;
+        return (accessToken, expiresIn);
     }
 
     public static IFlurlRequest Request(string uri)

@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-    darkMode: 'meida', // or 'media' or 'class'
+    darkMode: 'media',
     theme: {
         extend: {},
         fontFamily: {
@@ -8,8 +8,8 @@ module.exports = {
             'fangSong': 'Torus,FangSong'.split(','),
             'osu-rank': 'Venera',
             'console': 'Consolas,monospace',
-            'wenkai': '"LXGW WenKai"',
-            'arial': 'Arial',
+            'wenkai': '"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Noto Sans CJK SC",sans-serif'.split(','),
+            'arial': 'Arial,sans-serif'.split(','),
         }
     },
     variants: {

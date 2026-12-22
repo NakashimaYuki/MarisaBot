@@ -43,11 +43,12 @@ public interface IMarisaPluginWithRetrieve<TSong> where TSong : Song
     [MarisaPluginCommand("get")]
     async Task<MarisaPluginTaskState> SongAliasGet(Message message)
     {
-        var songName = message.Command;
+        var songName = message.Command.Trim();
 
         if (songName.IsEmpty)
         {
-            message.Reply("？");
+            message.Reply("请提供要查询的歌名、别名或歌曲 ID。");
+            return MarisaPluginTaskState.CompletedTask;
         }
 
         var songList = SongDb.SearchSong(songName);

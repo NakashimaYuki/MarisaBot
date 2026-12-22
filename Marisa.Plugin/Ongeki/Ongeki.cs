@@ -13,6 +13,7 @@ namespace Marisa.Plugin.Ongeki;
 public partial class Ongeki :
     MarisaPluginBase,
     IHandleCommonException,
+    ICanReset,
     IMarisaPluginWithHelp,
     IMarisaPluginWithRetrieve<OngekiSong>,
     IMarisaPluginWithCoverGuess<OngekiSong, OngekiGuess>
@@ -32,6 +33,11 @@ public partial class Ongeki :
         );
 
         SongGuessMaker = new SongGuessMaker<OngekiSong, OngekiGuess>(SongDb);
+    }
+
+    public void Reset()
+    {
+        SongDb.Reset();
     }
 
     public SongGuessMaker<OngekiSong, OngekiGuess> SongGuessMaker { get; }

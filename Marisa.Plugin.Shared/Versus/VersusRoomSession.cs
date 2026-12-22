@@ -14,7 +14,9 @@ public static class VersusRoomSession
         Func<TResult, IReadOnlyList<VersusRoundPlayer>> totals,
         Func<TResult, int, IReadOnlyList<VersusStanding>, Task<string>> renderSingle,
         Func<TResult, int, int, IReadOnlyList<VersusStanding>, Task<string>> renderBatch,
-        Func<TResult, int> pageCount, VersusRoomView view) where TResult : class
+        Func<TResult, int> pageCount, VersusRoomView view,
+        Action<long>? onSent = null,
+        Action<Message, TResult, int, IReadOnlyList<VersusStanding>, long>? onRoundSent = null) where TResult : class
     {
         Open(source, message, members, plan, keySelector, constantSelector,
             (next, qq) => resolvePlayer(next, qq).Error,
@@ -29,11 +31,21 @@ public static class VersusRoomSession
         {
             if (view == VersusRoomView.SingleSong)
             {
-                next.Reply(MessageDataImage.FromBase64(await renderSingle(result, round, standings)));
+                var sentId = await next.ReplyWithIdAsync(MessageChain.FromImageB64(await renderSingle(result, round, standings)));
+                if (sentId is { } id)
+                {
+                    onSent?.Invoke(id);
+                    onRoundSent?.Invoke(next, result, round, standings, id);
+                }
                 return;
             }
             await VersusPaging.ReplyPages(source, next, pageCount(result),
-                page => renderBatch(result, page, round, standings));
+                page => renderBatch(result, page, round, standings),
+                onSent: id =>
+                {
+                    onSent?.Invoke(id);
+                    onRoundSent?.Invoke(next, result, round, standings, id);
+                });
         }
     }
 

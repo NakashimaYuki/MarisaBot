@@ -16,6 +16,26 @@ public static class ConfigurationManager
 
     public static PluginConfiguration Configuration => _config ??= ReadConfiguration();
 
+    /// <summary>
+    ///     安全读取当前配置；已加载时零 IO 直接返回，未加载且目标 config.yaml 不存在时返回 null（不抛异常）。
+    /// </summary>
+    public static PluginConfiguration? TryGetConfiguration()
+    {
+        if (_config is not null) return _config;
+
+        var configFilePath = _configFilePath ?? Path.Join(AppDomain.CurrentDomain.BaseDirectory, "config.yaml");
+        if (!File.Exists(configFilePath)) return null;
+
+        try
+        {
+            return Configuration;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     internal static string RequireString(string key, string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) throw new MissingConfigurationException(key);

@@ -44,83 +44,216 @@ public static class LxnsOAuth
 
     // ── Token 交换 ──
 
-    public static async Task<LxnsToken> ExchangeCode(string code, string codeVerifier)
+    public static async Task<LxnsToken> ExchangeCode(
+        string code,
+        string codeVerifier,
+        CancellationToken cancellationToken = default)
     {
-        var response = await $"{OAuthBaseUrl}/token"
-            .AllowHttpStatus("400,401")
-            .PostJsonAsync(new
+        return await PostTokenRequestAsync(
+            new
             {
                 grant_type = "authorization_code",
                 client_id = ClientId,
                 redirect_uri = "urn:ietf:wg:oauth:2.0:oob",
                 code,
                 code_verifier = codeVerifier
-            });
-
-        var json = await response.GetStringAsync();
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-
-        // 错误响应 (新 OAuth 标准格式)
-        if (root.TryGetProperty("error", out var err))
-        {
-            var desc = root.TryGetProperty("error_description", out var ed)
-                ? ed.GetString() : err.GetString();
-            throw new HttpRequestException($"[Lxns OAuth] {err.GetString()}: {desc}",
-                inner: null, statusCode: HttpStatusCode.BadRequest);
-        }
-
-        // 优先读取顶层 fields (OAuth 2.0 标准), 回退 data 包装 (旧格式, 即将废弃)
-        if (!root.TryGetProperty("access_token", out _) && root.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Object)
-            root = d;
-
-        return new LxnsToken
-        {
-            AccessToken = root.GetProperty("access_token").GetString()!,
-            RefreshToken = root.GetProperty("refresh_token").GetString()!,
-            ExpiresAt = DateTime.UtcNow.AddSeconds(root.GetProperty("expires_in").GetInt32())
-        };
+            },
+            fallbackRefreshToken: null,
+            cancellationToken);
     }
 
     // ── Token 刷新 ──
 
-    public static async Task<LxnsToken> RefreshToken(string refreshToken)
+    public static async Task<LxnsToken> RefreshToken(
+        string refreshToken,
+        CancellationToken cancellationToken = default)
     {
-        var response = await $"{OAuthBaseUrl}/token"
-            .AllowHttpStatus("400,401")
-            .PostJsonAsync(new
+        return await PostTokenRequestAsync(
+            new
             {
                 grant_type = "refresh_token",
                 client_id = ClientId,
                 refresh_token = refreshToken
-            });
+            },
+            fallbackRefreshToken: refreshToken,
+            cancellationToken);
+    }
 
-        var json = await response.GetStringAsync();
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-
-        // 错误响应 (新 OAuth 标准格式)
-        if (root.TryGetProperty("error", out var err))
+    private static async Task<LxnsToken> PostTokenRequestAsync(
+        object payload,
+        string? fallbackRefreshToken,
+        CancellationToken cancellationToken)
+    {
+        IFlurlResponse response;
+        try
         {
-            var desc = root.TryGetProperty("error_description", out var ed)
-                ? ed.GetString() : err.GetString();
-            throw new HttpRequestException($"[Lxns OAuth] {err.GetString()}: {desc}",
-                inner: null, statusCode: HttpStatusCode.BadRequest);
+            response = await $"{OAuthBaseUrl}/token"
+                .AllowAnyHttpStatus()
+                .PostJsonAsync(payload, cancellationToken: cancellationToken);
+        }
+        catch (FlurlHttpException) when (cancellationToken.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw;
         }
 
-        // 优先读取顶层 fields, 回退 data 包装
-        if (!root.TryGetProperty("access_token", out _) && root.TryGetProperty("data", out var d) && d.ValueKind == JsonValueKind.Object)
-            root = d;
-
-        return new LxnsToken
+        using (response)
         {
-            AccessToken = root.GetProperty("access_token").GetString()!,
-            RefreshToken = root.TryGetProperty("refresh_token", out var rt)
-                ? rt.GetString()!
-                : refreshToken,
-            ExpiresAt = DateTime.UtcNow.AddSeconds(root.GetProperty("expires_in").GetInt32())
-        };
+            var statusCode = (HttpStatusCode)response.StatusCode;
+            var body = await response.GetStringAsync();
+            return ParseTokenResponse(body, statusCode, fallbackRefreshToken);
+        }
     }
+
+    private static LxnsToken ParseTokenResponse(
+        string body,
+        HttpStatusCode statusCode,
+        string? fallbackRefreshToken)
+    {
+        var isSuccess = (int)statusCode is >= 200 and < 300;
+        JsonDocument? doc = null;
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                doc = JsonDocument.Parse(body);
+            }
+        }
+        catch (JsonException)
+        {
+            // 非 JSON 响应体（如网关 HTML 502/400）安全降级，不抛 JsonException
+        }
+
+        using (doc)
+        {
+            if (doc is { RootElement.ValueKind: JsonValueKind.Object })
+            {
+                var root = doc.RootElement;
+
+                // 错误响应 (新 OAuth 标准格式)
+                if (TryReadNonEmptyString(root, "error", out var errorCode))
+                {
+                    var desc = TryReadNonEmptyString(root, "error_description", out var ed)
+                        ? ed
+                        : errorCode;
+                    throw new LxnsOAuthException(
+                        errorCode,
+                        $"[Lxns OAuth] {errorCode}: {desc}",
+                        statusCode);
+                }
+
+                if (!isSuccess)
+                {
+                    var detail = TryReadNonEmptyString(root, "message", out var msg)
+                        ? Truncate(msg, 200)
+                        : $"HTTP {(int)statusCode}";
+                    throw new HttpRequestException(
+                        $"[Lxns OAuth] HTTP {(int)statusCode}: {detail}",
+                        inner: null,
+                        statusCode: statusCode);
+                }
+
+                // 优先读取顶层 fields (OAuth 2.0 标准), 回退 data 包装 (旧格式, 即将废弃)
+                if (!root.TryGetProperty("access_token", out _) &&
+                    root.TryGetProperty("data", out var d) &&
+                    d.ValueKind == JsonValueKind.Object)
+                {
+                    root = d;
+                }
+
+                if (!TryReadNonEmptyString(root, "access_token", out var accessToken))
+                {
+                    throw new HttpRequestException(
+                        "[Lxns OAuth] 令牌响应缺少有效 access_token",
+                        inner: null,
+                        statusCode: statusCode);
+                }
+
+                if (!TryReadExpiresIn(root, out var expiresIn))
+                {
+                    throw new HttpRequestException(
+                        "[Lxns OAuth] 令牌响应缺少有效 expires_in",
+                        inner: null,
+                        statusCode: statusCode);
+                }
+
+                var refreshToken = TryReadNonEmptyString(root, "refresh_token", out var rt)
+                    ? rt
+                    : fallbackRefreshToken ?? "";
+
+                return new LxnsToken
+                {
+                    AccessToken = accessToken,
+                    RefreshToken = refreshToken,
+                    ExpiresAt = DateTime.UtcNow.AddSeconds(expiresIn)
+                };
+            }
+
+            if (!isSuccess)
+            {
+                throw new HttpRequestException(
+                    $"[Lxns OAuth] HTTP {(int)statusCode}: 服务返回非 JSON 响应",
+                    inner: null,
+                    statusCode: statusCode);
+            }
+
+            throw new HttpRequestException(
+                "[Lxns OAuth] 令牌响应不是有效 JSON 对象",
+                inner: null,
+                statusCode: statusCode);
+        }
+    }
+
+    private static bool TryReadNonEmptyString(JsonElement root, string propertyName, out string value)
+    {
+        if (root.TryGetProperty(propertyName, out var el) && el.ValueKind == JsonValueKind.String)
+        {
+            var raw = el.GetString()?.Trim();
+            if (!string.IsNullOrEmpty(raw))
+            {
+                value = raw;
+                return true;
+            }
+        }
+
+        value = "";
+        return false;
+    }
+
+    private static bool TryReadExpiresIn(JsonElement root, out int expiresIn)
+    {
+        expiresIn = 0;
+        if (!root.TryGetProperty("expires_in", out var value)) return false;
+
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out expiresIn))
+        {
+            return true;
+        }
+
+        if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out expiresIn))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string Truncate(string text, int maxLength)
+    {
+        return text.Length <= maxLength ? text : text[..maxLength];
+    }
+}
+
+public sealed class LxnsOAuthException(string errorCode, string message, HttpStatusCode statusCode)
+    : HttpRequestException(message, null, statusCode)
+{
+    public string ErrorCode { get; } = errorCode;
+
+    public bool IsPermanentTokenRejection =>
+        StatusCode == HttpStatusCode.Unauthorized ||
+        string.Equals(ErrorCode, "invalid_grant", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(ErrorCode, "invalid_token", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(ErrorCode, "unauthorized_client", StringComparison.OrdinalIgnoreCase);
 }
 
 public class LxnsToken

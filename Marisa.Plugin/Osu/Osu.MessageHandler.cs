@@ -39,23 +39,25 @@ public partial class Osu
 
             bind.OsuUserId   = info.Id;
             bind.OsuUserName = info.Username;
-            bind.GameMode    = info.Playmode.ToLower();
+            bind.GameMode    = OsuApi.TryParseMode(info.Playmode, out _, out var canonicalMode)
+                ? canonicalMode
+                : info.Playmode.ToLower();
         });
         message.Reply("好了");
 
         return MarisaPluginTaskState.CompletedTask;
     }
 
-    [MarisaPluginDoc("设置当前绑定的账户的默认模式", "`osu`、`taiko`、`catch` 和 `mania`")]
+    [MarisaPluginDoc("设置当前绑定的账户的默认模式", "`osu`、`taiko`、`catch`（或 `fruit`/`fruits`）和 `mania`")]
     [MarisaPluginCommand("setMode", "set mode", "mode")]
     private static Task<MarisaPluginTaskState> SetMode(Message message)
     {
         var sender = message.Sender.Id;
-        var mode   = message.Command.Trim();
+        var mode   = message.Command.Trim().ToString();
 
-        if (!OsuApi.ModeList.Contains(mode))
+        if (!OsuApi.TryParseMode(mode, out _, out var canonicalMode))
         {
-            message.Reply("可选的模式：" + string.Join(", ", OsuApi.ModeList));
+            message.Reply("可选的模式：osu, taiko, catch (fruit/fruits), mania");
             return Task.FromResult(MarisaPluginTaskState.CompletedTask);
         }
 
@@ -67,7 +69,7 @@ public partial class Osu
             return Task.FromResult(MarisaPluginTaskState.CompletedTask);
         }
 
-        realm.Write(() => bind.GameMode = mode.ToString());
+        realm.Write(() => bind.GameMode = canonicalMode);
         message.Reply("好了");
 
         return Task.FromResult(MarisaPluginTaskState.CompletedTask);
@@ -203,6 +205,8 @@ public partial class Osu
         return MarisaPluginTaskState.CompletedTask;
     }
 
+    [MarisaPluginDisabled]
+    [MarisaPluginNoDoc]
     [MarisaPluginDoc("将 *你的* bp 和别人的 bp 进行比较")]
     [MarisaPluginSubCommand(nameof(BestPerformance))]
     [MarisaPluginCommand("compare", "cmp")]
@@ -213,6 +217,8 @@ public partial class Osu
         return MarisaPluginTaskState.CompletedTask;
     }
 
+    [MarisaPluginDisabled]
+    [MarisaPluginNoDoc]
     [MarisaPluginDoc("统计某人的 bp 分布")]
     [MarisaPluginSubCommand(nameof(BestPerformance))]
     [MarisaPluginCommand("distribution", "dist")]
@@ -249,6 +255,8 @@ public partial class Osu
         return MarisaPluginTaskState.CompletedTask;
     }
 
+    [MarisaPluginDisabled]
+    [MarisaPluginNoDoc]
     [MarisaPluginDoc("查询打 rank 图奖励的 pp (bonus pp)")]
     [MarisaPluginCommand("bns")]
     private static MarisaPluginTaskState BonusPp(Message message)

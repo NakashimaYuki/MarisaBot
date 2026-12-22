@@ -52,8 +52,10 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
     private string _testRoot = null!;
     private string _sourceConfig = null!;
     private long _user;
+    private StubFriendBotDriver _botDriver = null!;
     private long? Group => inGroup ? 789 : null;
     private (long?, long?) Key => (Group, _user);
+    private (long?, long?) SessionKey => ((long?)null, _user);
 
     [SetUp]
     public void SetUp()
@@ -84,11 +86,20 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         });
 
         _clock = new ManualClock();
-        _provider = new ServiceCollection()
+        var services = new ServiceCollection()
             .AddSingleton<TimeProvider>(_clock)
             .AddSingleton<MessageQueueProvider>()
             .AddSingleton<MessageSenderProvider>()
-            .BuildServiceProvider();
+            .AddSingleton<DictionaryProvider>();
+        services.AddSingleton<StubFriendBotDriver>(sp => new StubFriendBotDriver(
+            sp,
+            sp.GetRequiredService<DictionaryProvider>(),
+            sp.GetRequiredService<MessageSenderProvider>(),
+            sp.GetRequiredService<MessageQueueProvider>()));
+        services.AddSingleton<BotDriver.BotDriver>(sp => sp.GetRequiredService<StubFriendBotDriver>());
+        _provider = services.BuildServiceProvider();
+        _botDriver = _provider.GetRequiredService<StubFriendBotDriver>();
+        _botDriver.FriendIds.Add(_user);
         _queue = _provider.GetRequiredService<MessageQueueProvider>();
         _sender = _provider.GetRequiredService<MessageSenderProvider>();
         _savedCaches = DispatcherCaches.Select(f => f.GetValue(null)).ToArray();
@@ -101,6 +112,7 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
     public void TearDown()
     {
         DialogManager.RemoveDialog(Key);
+        DialogManager.RemoveDialog(SessionKey);
         _clock.Advance(TimeSpan.FromMinutes(11));
         _http.Dispose();
         _provider.Dispose();
@@ -121,19 +133,19 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         Assert.That(await NextReply(), Does.Contain("回复收到"));
         AssertBindingCount(0);
 
-        await Dispatch("收到", _user + 1);
-        await Dispatch("收到", group: Group == null ? 789 : 790);
+        await Dispatch("收到", _user + 1, group: null);
+        await Dispatch("收到", group: 790);
         Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
         AssertBindingCount(0);
-        Assert.That(DialogManager.ContainsDialog(Key), Is.True);
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.True);
 
-        await Dispatch("收到");
+        await DispatchSession("收到");
         Assert.That(await NextReply(), Is.EqualTo("ok"));
         AssertBindingCount(1);
-        Assert.That(DialogManager.ContainsDialog(Key), Is.False);
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.False);
         Assert.That(_clock.ActiveTimerCount, Is.Zero);
 
-        await Dispatch("收到");
+        await DispatchSession("收到");
         _clock.Advance(TimeSpan.FromMinutes(11));
         Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
         AssertBindingCount(1);
@@ -145,9 +157,9 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
     {
         MockAuthorization();
         await StartBinding();
-        await Dispatch(reply);
+        await DispatchSession(reply);
         Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
-        Assert.That(DialogManager.ContainsDialog(Key), Is.False);
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.False);
         Assert.That(_clock.ActiveTimerCount, Is.Zero);
 
         _clock.Advance(TimeSpan.FromMinutes(11));
@@ -170,9 +182,9 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
 
         _clock.Advance(TimeSpan.FromMinutes(10));
         Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
-        Assert.That(DialogManager.ContainsDialog(Key), Is.False);
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.False);
         Assert.That(_clock.ActiveTimerCount, Is.Zero);
-        await Dispatch("收到");
+        await DispatchSession("收到");
         _clock.Advance(TimeSpan.FromMinutes(10));
         Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
         AssertBindingCount(0);
@@ -190,17 +202,17 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
             Assert.That(await NextReply(), Does.Contain("回复收到"));
         }
 
-        DialogManager.RemoveDialog(Key);
+        DialogManager.RemoveDialog(SessionKey);
         DialogHandler replacement = m =>
         {
             m.Reply("new dialog");
             return Task.FromResult(MarisaPluginTaskState.ToBeContinued);
         };
-        Assert.That(DialogManager.TryAddDialog(Key, replacement), Is.True);
+        Assert.That(DialogManager.TryAddDialog(SessionKey, replacement), Is.True);
         _clock.Advance(TimeSpan.FromMinutes(11));
-        await Dispatch("test");
+        await DispatchSession("test");
         Assert.That(await NextReply(), Is.EqualTo("new dialog"));
-        Assert.That(DialogManager.TryGetDialog(Key, out var current), Is.True);
+        Assert.That(DialogManager.TryGetDialog(SessionKey, out var current), Is.True);
         Assert.That(current, Is.SameAs(replacement));
         Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
         AssertBindingCount(0);
@@ -214,11 +226,39 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         await StartBinding();
         _clock.Advance(TimeSpan.FromSeconds(1));
         Assert.That(await NextReply(), Does.StartWith("DivingFish OAuth 绑定失败："));
-        Assert.That(DialogManager.ContainsDialog(Key), Is.False);
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.False);
         Assert.That(_clock.ActiveTimerCount, Is.Zero);
         _clock.Advance(TimeSpan.FromMinutes(11));
         Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
         AssertBindingCount(0);
+    }
+
+    [Test]
+    public async Task GroupNonFriend_NeverSendsOAuthLinkInGroup_AndGuidesTempChat()
+    {
+        if (!inGroup)
+        {
+            Assert.Ignore("仅群聊场景校验 P0-3 非好友防裸发外链规则");
+        }
+
+        _botDriver.FriendIds.Clear();
+        _http.ForCallsTo(TokenUrl).WithRequestBody("*on-behalf-of*")
+            .RespondWithJson(new { error = "consent_required" }, 400);
+
+        await StartBindingChoice();
+        var reply = await NextSent();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(reply.Type, Is.EqualTo(MessageType.GroupMessage));
+            Assert.That(reply.MessageChain.Text, Does.Contain("群临时会话"));
+            Assert.That(reply.MessageChain.Text, Does.Not.Contain("https://auth.diving-fish.com"));
+            Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False, "非好友不得主动私聊发链接");
+            Assert.That(DialogManager.ContainsDialog(Key), Is.False);
+            Assert.That(DialogManager.ContainsDialog(SessionKey), Is.False);
+            Assert.That(_clock.ActiveTimerCount, Is.Zero);
+            Assert.That(_http.CallLog.Any(c => c.Request.Url.ToString().Contains("/oauth/device/code")), Is.False);
+        });
     }
 
     [Test]
@@ -325,11 +365,11 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         _clock.Advance(TimeSpan.FromSeconds(1));
         Assert.That(await NextReply(), Does.Contain("回复收到"));
 
-        await Dispatch("收到");
+        await DispatchSession("收到");
 
         // 授权完成但实测被拒：不得回复 ok，而是明确告知验证未通过
         Assert.That(await NextReply(), Does.Contain("令牌验证未通过"));
-        Assert.That(DialogManager.ContainsDialog(Key), Is.False);
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.False);
     }
 
     [Test]
@@ -343,6 +383,7 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         Assert.That(await NextReply(), Does.Contain("绑定成功"));
         AssertBindingCount(1);
         Assert.That(DialogManager.ContainsDialog(Key), Is.False);
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.False);
         Assert.That(DevicePollCount(), Is.Zero);
         Assert.That(ProberCallCount(), Is.EqualTo(1), "验证应真实调用一次成绩接口");
     }
@@ -357,10 +398,10 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         _http.ForCallsTo(ProberUrl).RespondWithJson(new { error = "invalid_token" }, 401);
 
         await StartBindingChoice();
-        Assert.That(await NextReply(), Does.Contain("水鱼授权链接"));
+        await AssertOAuthLinkDelivered();
         Assert.That(ProberCallCount(), Is.EqualTo(2), "401 后应丢票重拉一次再验");
         AssertGameBindingCount(0);
-        Assert.That(DialogManager.ContainsDialog(Key), Is.True);
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.True);
     }
 
     [TestCase(400)]
@@ -373,7 +414,7 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         _http.ForCallsTo(ProberUrl).RespondWithJson(new { error = "rejected" }, status);
 
         await StartBindingChoice();
-        Assert.That(await NextReply(), Does.Contain("水鱼授权链接"));
+        await AssertOAuthLinkDelivered();
         Assert.That(ProberCallCount(), Is.EqualTo(1));
         AssertGameBindingCount(0);
     }
@@ -496,19 +537,46 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         await Dispatch(command);
         Assert.That(await NextReply(), Does.Contain("请选择查分器"));
         await Dispatch("0");
-        Assert.That(await NextReply(), Does.Contain("水鱼授权链接"));
-        Assert.That(DialogManager.ContainsDialog(Key), Is.True, "发链接后必须保留确认会话");
+        await AssertOAuthLinkDelivered();
+        Assert.That(DialogManager.ContainsDialog(SessionKey), Is.True, "发链接后必须保留确认会话");
         Assert.That(_clock.ActiveTimerCount, Is.EqualTo(2), "确认超时与设备码轮询应都已启动");
     }
 
+    private async Task AssertOAuthLinkDelivered()
+    {
+        var first = await NextSent();
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Type, Is.EqualTo(MessageType.FriendMessage), "敏感授权链接必须通过私聊发送");
+            Assert.That(first.MessageChain.RedactFromLogs, Is.True);
+            Assert.That(first.MessageChain.Text, Does.Contain("水鱼授权链接"));
+        });
+
+        if (inGroup)
+        {
+            var groupNotice = await NextSent();
+            Assert.Multiple(() =>
+            {
+                Assert.That(groupNotice.Type, Is.EqualTo(MessageType.GroupMessage));
+                Assert.That(groupNotice.MessageChain.Text, Does.Contain("私聊"));
+                Assert.That(groupNotice.MessageChain.Text, Does.Not.Contain("https://auth.diving-fish.com"));
+            });
+        }
+    }
+
+    private Task DispatchSession(string text) => Dispatch(text, _user, group: null);
+
     private async Task Dispatch(string text, long? user = null, long? group = null)
     {
-        var message = CreateMessage(text, user ?? _user, group ?? Group);
+        var effectiveGroup = group;
+        var message = CreateMessage(text, user ?? _user, effectiveGroup);
         foreach (var (plugin, method, routed) in _dispatcher.Dispatch(message))
         {
             if (await _dispatcher.Invoke(plugin, method, routed) == MarisaPluginTaskState.CompletedTask) break;
         }
     }
+
+    private Task Dispatch(string text) => Dispatch(text, _user, Group);
 
     private Message CreateMessage(string text, long user, long? group) => new(
         new MessageChain(new MessageDataId(1, 0), new MessageDataText(text)), _sender)
@@ -518,8 +586,11 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         Type = group == null ? MessageType.FriendMessage : MessageType.GroupMessage
     };
 
+    private async Task<MessageToSend> NextSent() =>
+        await _queue.SendQueue.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+
     private async Task<string> NextReply() =>
-        (await _queue.SendQueue.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5))).MessageChain.Text.ToString();
+        (await NextSent()).MessageChain.Text.ToString();
 
     private int DevicePollCount() => _http.CallLog.Count(c => c.RequestBody?.Contains("device_code") == true);
 
@@ -530,6 +601,25 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         Assert.That(game == "maimai"
             ? realm.All<MaiMaiDxBind>().Count(x => x.UId == _user)
             : realm.All<ChunithmBind>().Count(x => x.UId == _user), Is.EqualTo(count));
+    }
+
+    private sealed class StubFriendBotDriver(
+        IServiceProvider serviceProvider,
+        DictionaryProvider dict,
+        MessageSenderProvider sender,
+        MessageQueueProvider queue)
+        : BotDriver.BotDriver(serviceProvider, [], dict, sender, queue)
+    {
+        public HashSet<long> FriendIds { get; } = [];
+
+        public override Task<bool> IsFriendAsync(long userId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(FriendIds.Contains(userId));
+
+        public override Task<IReadOnlySet<long>> GetFriendIdsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlySet<long>>(FriendIds.ToHashSet());
+
+        protected override Task RecvMessage() => Task.CompletedTask;
+        protected override Task SendMessage() => Task.CompletedTask;
     }
 
     private sealed class ManualClock : TimeProvider

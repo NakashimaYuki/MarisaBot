@@ -38,10 +38,13 @@
 
 
 
+/* Avoid bundling/downloading 24.4MB LXGWWenKai-Regular.ttf on the web;
+   prefer local system CJK fonts so web pages incur zero 25MB font payload
+   while headless Chrome card renders stay sharp via local font fallback. */
 @font-face {
     font-family: 'LXGW WenKai';
     font-weight: normal;
-    src: url('@/assets/fonts/LXGWWenKai-Regular.ttf') format('truetype');
+    src: local('LXGW WenKai'), local('LXGW WenKai Regular'), local('PingFang SC'), local('Microsoft YaHei'), local('Noto Sans CJK SC');
 }
 
 @font-face {

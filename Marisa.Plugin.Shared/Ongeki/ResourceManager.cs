@@ -1,5 +1,6 @@
 ﻿using Marisa.Configuration;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 
 namespace Marisa.Plugin.Shared.Ongeki;
@@ -8,19 +9,33 @@ public static class ResourceManager
 {
     public static readonly string ResourcePath = ConfigurationManager.Configuration.Ongeki.ResourcePath;
     public static readonly string TempPath = ConfigurationManager.Configuration.Ongeki.TempPath;
-    
+
     public static Image GetCover(long songId, bool resize = true)
     {
         var coverPath = ResourcePath + "/cover";
-
-        var cp = $"{coverPath}/{songId}.png";
+        var cp = Path.Join(coverPath, $"{songId}.png");
 
         if (!File.Exists(cp))
         {
-            cp = $"{coverPath}/0.png";
+            cp = Path.Join(coverPath, "0.png");
         }
 
-        var img = Image.Load(cp);
+        Image img;
+        if (File.Exists(cp))
+        {
+            try
+            {
+                img = Image.Load(cp);
+            }
+            catch
+            {
+                img = CreatePlaceholderCover();
+            }
+        }
+        else
+        {
+            img = CreatePlaceholderCover();
+        }
 
         if (resize)
         {
@@ -29,4 +44,6 @@ public static class ResourceManager
 
         return img;
     }
+
+    private static Image CreatePlaceholderCover() => new Image<Rgba32>(200, 200, Color.FromRgb(42, 46, 58));
 }

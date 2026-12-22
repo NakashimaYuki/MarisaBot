@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using Marisa.Database;
 using Marisa.Database.Entity.Plugin.DivingFish;
+using Marisa.Plugin.Shared.Lxns;
+using NLog;
 using Realms;
 
 namespace Marisa.Plugin.Shared.DivingFish;
@@ -11,6 +13,8 @@ namespace Marisa.Plugin.Shared.DivingFish;
 /// </summary>
 public static class DivingFishTokenStore
 {
+    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+
     /// <summary>同一 (qq, game) 的并发拉票去重。</summary>
     private static readonly ConcurrentDictionary<
         (long Qq, string Game),
@@ -96,7 +100,7 @@ public static class DivingFishTokenStore
         catch (ArgumentException)
         {
             // 本地授权数据损坏：清掉，让用户重新绑定
-            RemoveRow(qq, game);
+            RemoveRow(qq, game, "corrupted_sub");
             return null;
         }
 
@@ -108,7 +112,7 @@ public static class DivingFishTokenStore
         catch (DivingFishNotBoundException)
         {
             // 服务端已无该授权（被撤销）：删除本地授权，走重新绑定流程
-            RemoveRow(qq, game);
+            RemoveRow(qq, game, "consent_required");
             return null;
         }
 
@@ -132,13 +136,29 @@ public static class DivingFishTokenStore
         tr.Commit();
     }
 
-    private static void RemoveRow(long qq, string game)
+    private static void RemoveRow(long qq, string game, string reason)
     {
-        using var realm = BotDbContext.OpenRealm();
-        var tr = realm.BeginWrite();
-        var row = Find(realm, qq, game);
-        if (row != null) realm.Remove(row);
-        tr.Commit();
+        var removed = false;
+        using (var realm = BotDbContext.OpenRealm())
+        {
+            var tr = realm.BeginWrite();
+            var row = Find(realm, qq, game);
+            if (row != null)
+            {
+                realm.Remove(row);
+                removed = true;
+            }
+            tr.Commit();
+        }
+
+        if (removed)
+        {
+            Logger.Warn(
+                "Removed DivingFish OAuth authorization for qq={0}, game={1}, reason={2}.",
+                LxnsTokenStore.MaskQq(qq),
+                game,
+                reason);
+        }
     }
 
     private static RowSnapshot? ReadRow(long qq, string game)

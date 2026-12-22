@@ -37,11 +37,11 @@ public partial class OsuCommandParser
         return new OsuCommand(input[..splitIdx].Trim(), rank, mode);
     }
 
-    private static int? ParseMode(string s) => s switch
+    private static int? ParseMode(string s) => s.ToLowerInvariant() switch
     {
         "osu" => 0,
         "taiko" => 1,
-        "fruit" => 2,
+        "catch" or "ctb" or "fruit" or "fruits" => 2,
         "mania" => 3,
         _ when int.TryParse(s, out var m) && m is >= 0 and <= 3 => m,
         _ => null
@@ -50,6 +50,6 @@ public partial class OsuCommandParser
     [GeneratedRegex(@"#(\d+)(?:-(\d+))?")]
     private static partial Regex RankRegex();
 
-    [GeneratedRegex(@"[:：](\d+|osu|taiko|fruit|mania)$")]
+    [GeneratedRegex(@"[:：](\d+|osu|taiko|catch|ctb|fruits|fruit|mania)$", RegexOptions.IgnoreCase)]
     private static partial Regex ModeRegex();
 }

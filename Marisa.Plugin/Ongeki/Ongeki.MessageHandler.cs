@@ -79,7 +79,7 @@ public partial class Ongeki
 
             if (achievement is > 101_0000 or < 0)
             {
-                next.Reply("你查**呢");
+                next.Reply("目标分数超出有效范围啦（0 ~ 1010000），会话已关闭。");
                 return Task.FromResult(MarisaPluginTaskState.CompletedTask);
             }
 

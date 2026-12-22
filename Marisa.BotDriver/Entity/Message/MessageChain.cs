@@ -27,6 +27,27 @@ public record MessageChain
         Messages.Where(m => m.Type == MessageDataType.Text).Select(m => (m as MessageDataText)!.Text)
     );
 
+    /// <summary>
+    ///     获取消息链中除 Bot 自身外的所有 @ 目标 QQ（去重保序）。
+    /// </summary>
+    public IReadOnlyList<long> EffectiveAtTargets(long botQq)
+    {
+        var seen = new HashSet<long>();
+        var result = new List<long>();
+
+        foreach (var item in Messages)
+        {
+            if (item is not MessageDataAt at) continue;
+            if (botQq > 0 && at.Target == botQq) continue;
+            if (seen.Add(at.Target))
+            {
+                result.Add(at.Target);
+            }
+        }
+
+        return result;
+    }
+
     public static MessageChain FromText(string text)
     {
         return new MessageChain(new MessageDataText(text.AsMemory()));

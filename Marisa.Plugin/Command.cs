@@ -18,9 +18,15 @@ public class Command : MarisaPluginBase
     /// <param name="m"></param>
     /// <returns></returns>
     [MarisaPluginNoDoc]
-    [MarisaPluginCommand("shell")]
+    [MarisaPluginCommand(MessageType.FriendMessage, false, "shell")]
     private MarisaPluginTaskState Shell(Message m)
     {
+        if (m.Type != MessageType.FriendMessage || m.GroupInfo is not null)
+        {
+            m.Reply("出于安全考虑，:cmd shell 仅允许在私聊中使用。");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
         var dialogKey = (m.GroupInfo?.Id, m.Sender.Id);
 
         if (!Commander.Contains(m.Sender.Id))

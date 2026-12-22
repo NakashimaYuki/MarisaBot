@@ -2,6 +2,7 @@
 using Marisa.Database.Entity.Plugin;
 using Marisa.Plugin.Shared.Dialog;
 using Marisa.Plugin.Shared.Util;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Marisa.Plugin;
 
@@ -10,7 +11,31 @@ namespace Marisa.Plugin;
 public class Chi : MarisaPluginBase
 {
     private const int Times = 5;
-        private static readonly string[] DefaultMeals =
+    public const string DefaultPlaceName = "西工大";
+    public const double NoveltyProbability = 0.05;
+
+    private static readonly string[] StrongLeadingPrefixes =
+    [
+        "今天中午", "今天晚上", "今天早上", "明天中午", "明天晚上", "明天早上",
+        "今天", "今晚", "今早", "明天", "明早", "明晚",
+        "早上", "早晨", "早饭", "早餐", "上午",
+        "中午", "午饭", "午餐", "下午茶", "下午",
+        "晚上", "晚饭", "晚餐", "夜宵", "宵夜",
+        "待会儿", "待会", "一会儿", "一会", "等下", "等会", "现在",
+        "帮我选", "随机", "来点", "去", "在"
+    ];
+
+    private static readonly string[] ExplicitCommandPrefixes =
+    [
+        "chi", "吃啥", "吃什么"
+    ];
+
+    private static readonly char[] SentenceBreakChars =
+    [
+        '，', ',', '。', '.', '；', ';', '、', '\n', '\r'
+    ];
+
+    public static readonly string[] DefaultNormalMeals =
     [
         // ================== 【正常/经典家常炒菜（下饭神菜）】 ==================
         "糖醋里脊（酸甜口YYDS）",
@@ -58,7 +83,7 @@ public class Chi : MarisaPluginBase
         "水果捞",
         "炒面or炒饭",
         "喝粥吃饼",
-        "清真食堂烤又饭",
+        "清真食堂烤肉饭",
         "麻辣香锅",
         "食堂自选菜（称重刺客）",
         "铁板烧",
@@ -85,20 +110,20 @@ public class Chi : MarisaPluginBase
         "重庆小面",
         "老碗面",
         "清真兰州拉面",
-        "牛阿达喊你来吃面了，先喝汤，后面爷忘了",
+        "牛阿达拉面（先喝汤！）",
         "鸡汤刀削面",
         "油泼刀削面",
         "炸酱刀削面",
         "炒刀削面",
-        "阿香李现",
+        "阿香米线",
         "宽窄巷",
         "哥妹俩土豆粉",
-        "魏儿家儿凉儿皮儿",
+        "魏家凉皮",
         "黄焖鸡米饭",
-        "池奈（吃奶？",
+        "池奈",
         "沙县大酒店（点个鸭腿犒劳自己）",
-        "螺蛳粉（在宿舍吃可能会被打，请注意安全）",
-        "隆江猪脚饭（男人的终极浪漫）",
+        "螺蛳粉（在宿舍吃记得开窗通风）",
+        "隆江猪脚饭（终极浪漫）",
         "广式煲仔饭",
         "葱油拌面",
         "四川担担面",
@@ -128,13 +153,12 @@ public class Chi : MarisaPluginBase
         "烧麦（纯碳水包碳水，快乐翻倍）",
 
         // ================== 【正常/西餐、洋快餐与异国料理】 ==================
-        "开封菜（狂乱木曜日限定）",
+        "开封菜（疯狂星期四限定）",
         "麦当劳（今天我是麦门信徒）",
         "必胜客",
         "那家汉堡很厚的汉堡店",
-        "喷射战士（不想吃可以再抽一次）",
-        "八嘎King",
-        "萨莉亚（意大利沙县大酒店，穷鬼乐园）",
+        "汉堡王",
+        "萨莉亚（意大利沙县大酒店）",
         "赛百味（假装今天吃得很健康）",
         "达美乐（外卖员竞速测试）",
         "经典意大利肉酱面",
@@ -153,8 +177,8 @@ public class Chi : MarisaPluginBase
         "西门小摊的炒面",
         "孜然夹馍",
         "烤！面！筋！",
-        "纯纯纯纯淀粉烤肠（吃不饱，记得再来一次吃啥）",
-        "炸鸡柳（吃不饱，记得再来一次吃啥）",
+        "纯淀粉烤肠（吃不饱，记得再来一次）",
+        "炸鸡柳（吃不饱，记得再来一次）",
         "炸串夹/拌馍",
         "烤冷面（加卫龙加金针菇）",
         "鸡蛋灌饼",
@@ -174,12 +198,10 @@ public class Chi : MarisaPluginBase
         // ================== 【正常/轻食、杂食与凑合】 ==================
         "海底捞火锅（工作日限定）",
         "呷哺呷哺",
-        "沪国圣剑",
         "大白印象城烤肉",
         "汉城烧烤",
-        "三汁儿闷锅",
-        "老板 娘的烤肉店",
-        "要不试试踩个雷？踩完记得回来加到列表里",
+        "三汁焖锅",
+        "烤肉拌饭店",
         "买个泡面得了",
         "韩国拌饭",
         "饺满天下！",
@@ -191,55 +213,67 @@ public class Chi : MarisaPluginBase
         "水煮菜配粗粮（极致自律）",
         "全麦面包配无糖豆浆",
         "凉拌菜配白粥",
-        "燕麦片泡牛奶",
+        "燕麦片泡牛奶"
+    ];
 
-        // ================== 【发疯/绝望/概念级食物（低爆率）】 ==================
+    public static readonly string[] NoveltyMeals =
+    [
         "西北风（富含负氧离子，零卡零糖）",
-        "辟谷（今天修仙，不吃了）",
-        "气都气饱了，吃什么吃！",
-        "吃土（月底/双十一后限定版）",
+        "辟谷（今天修仙，先不吃了）",
+        "吃土（月底限定豪华套餐）",
         "老板/导师画的饼（又大又圆，就是有点噎人）",
-        "咽口水骗一下胃（胃：你当我是傻子吗？）",
-        "吃点亏（反正平时也没少吃）",
-        "吃爱情的苦（哦，单身狗吃不到，那没事了）",
-        "看吃播（假装自己吃过了，赛博意念进食法）",
-        "去超市试吃区吃一顿免费自助（需要极高的脸皮厚度）",
-        "键盘缝里的陈年饼干屑（属于考古大发现）",
-        "室友昨天吃剩的半个包子（或许已经能拉丝了）",
-        "摸摸肚子上的肉，你还吃得下？（来自系统的灵魂拷问）",
-        "Error 404: 饭 Not Found，建议重启肉体",
+        "看吃播（赛博意念进食法）",
+        "Error 404: 饭 Not Found，建议先喝杯水",
         "吃空气（高逼格极简主义分子料理）",
-        "今天算卦说忌进食，饿着吧！",
         "薛定谔的饭：只要我不饿，我就吃过了",
-
-        // ================== 【抽象/重度生化武器与不可名状之物（极低爆率）】 ==================
-        "狗屎",
-        "油炸臭鞋垫",
-        "九转大肠（保留了一点原味的那种）",
-        "老八秘制小汉堡（奥利给干了兄弟们！）",
-        "猫砂盆盲盒（纯手工现刨，保证热乎）",
-        "新鲜的奥利给",
-        "红烧二手键盘（全是陈年包浆）",
-        "清蒸没洗过的拖把头",
-        "凉拌钢丝球（富含铁元素，嚼劲十足）",
-        "炭烤米其林废旧轮胎",
-        "蒜蓉粉丝蒸老鼠药",
-        "洁厕灵兑雪碧（深海冰蓝微醺气泡水）",
-        "铀235刺身（吃完整个人都发光了）",
-        "鲱鱼罐头拌榴莲（吃完可以合法申请生化武器袭击）",
-        "下水道现捞地沟油刺身",
-        "板蓝根泡面（大郎，该吃面了）",
-        "老陈醋泡原味袜子",
-        "生啃两口墙皮",
-        "苍蝇馆子里的纯正苍蝇刺身",
-        "别人吐出来的口香糖（还能吹泡泡呢）",
-        "嚼两口玻璃碴子（嘎嘣脆，满嘴血）",
-        "脑残片（建议加大剂量）"
+        "要不试试踩个雷？踩完记得回来加到列表里",
+        "今天算卦说宜随缘，出门右转第一家店！"
     ];
 
     private readonly Dictionary<long, (DateTime, int)> _cache = new();
     private readonly object _dataLock = new();
+    private readonly Dictionary<string, HashSet<string>> _globalData = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Dictionary<string, HashSet<string>>> _scopedData = new(StringComparer.OrdinalIgnoreCase);
     private bool _defaultPlaceInitialized;
+
+    public Chi()
+    {
+        lock (_dataLock)
+        {
+            using var realm = BotDbContext.OpenRealm();
+            foreach (var i in realm.All<Meal>())
+            {
+                AddStoredMealLocked(i.Place, i.Name);
+            }
+        }
+    }
+
+    public static string GetScopeKey(Message message)
+    {
+        return message.GroupInfo is not null
+            ? $"g:{message.GroupInfo.Id}"
+            : $"u:{message.Sender.Id}";
+    }
+
+    private static string EncodeScopedPlace(string scopeKey, string place) => $"{scopeKey}:{place}";
+
+    private static bool TryDecodeScopedPlace(string storedPlace, out string scopeKey, out string place)
+    {
+        if (storedPlace.Length > 2 && (storedPlace.StartsWith("g:", StringComparison.Ordinal) || storedPlace.StartsWith("u:", StringComparison.Ordinal)))
+        {
+            var secondColon = storedPlace.IndexOf(':', 2);
+            if (secondColon > 2 && secondColon + 1 < storedPlace.Length)
+            {
+                scopeKey = storedPlace[..secondColon];
+                place = storedPlace[(secondColon + 1)..];
+                return true;
+            }
+        }
+
+        scopeKey = string.Empty;
+        place = storedPlace;
+        return false;
+    }
 
     private bool Zuo(long id)
     {
@@ -265,76 +299,262 @@ public class Chi : MarisaPluginBase
         }
     }
 
-    private readonly Dictionary<string, HashSet<string>> _data = new();
-
-    public Chi()
+    private void EnsureDefaultPlaceConfiguredLocked()
     {
-        using var realm = BotDbContext.OpenRealm();
-        foreach (var i in realm.All<Meal>())
+        if (_defaultPlaceInitialized) return;
+
+        if (_globalData.TryGetValue(DefaultPlaceName, out var meals))
         {
-            AddMeal(i.Place, i.Name);
+            meals.UnionWith(DefaultNormalMeals);
+        }
+        else
+        {
+            _globalData[DefaultPlaceName] = DefaultNormalMeals.ToHashSet();
+        }
+
+        _defaultPlaceInitialized = true;
+    }
+
+    private void AddStoredMealLocked(string storedPlace, string meal)
+    {
+        if (string.IsNullOrWhiteSpace(storedPlace) || string.IsNullOrWhiteSpace(meal)) return;
+
+        if (TryDecodeScopedPlace(storedPlace, out var scopeKey, out var place))
+        {
+            AddScopedMealLocked(scopeKey, place, meal);
+        }
+        else
+        {
+            AddGlobalMealLocked(storedPlace, meal);
         }
     }
 
-    private void EnsureDefaultPlaceConfigured()
+    private void AddGlobalMealLocked(string place, string meal)
     {
-        lock (_dataLock)
-        {
-            if (_defaultPlaceInitialized) return;
-
-            if (_data.TryGetValue("西工大", out var meals))
-            {
-                meals.UnionWith(DefaultMeals);
-            }
-            else
-            {
-                _data["西工大"] = DefaultMeals.ToHashSet();
-            }
-
-            _defaultPlaceInitialized = true;
-        }
-    }
-
-    private void AddMeal(string place, string meal)
-    {
-        if (_data.TryGetValue(place, out var value))
+        if (_globalData.TryGetValue(place, out var value))
         {
             value.Add(meal);
         }
         else
         {
-            _data[place] = [meal];
+            _globalData[place] = [meal];
         }
     }
 
-    private string ChiSha(long id, string place)
+    private void AddScopedMealLocked(string scopeKey, string place, string meal)
     {
-        EnsureDefaultPlaceConfigured();
+        if (!_scopedData.TryGetValue(scopeKey, out var places))
+        {
+            places = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            _scopedData[scopeKey] = places;
+        }
 
+        if (places.TryGetValue(place, out var meals))
+        {
+            meals.Add(meal);
+        }
+        else
+        {
+            places[place] = [meal];
+        }
+    }
+
+    private HashSet<string> GetAvailablePlacesLocked(string scopeKey)
+    {
+        EnsureDefaultPlaceConfiguredLocked();
+
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in _globalData)
+        {
+            if (kv.Value.Count > 0) result.Add(kv.Key);
+        }
+
+        if (_scopedData.TryGetValue(scopeKey, out var groupPlaces))
+        {
+            foreach (var kv in groupPlaces)
+            {
+                if (kv.Value.Count > 0) result.Add(kv.Key);
+            }
+        }
+
+        return result;
+    }
+
+    public string PickMeal(string scopeKey, string place, Random? rng = null)
+    {
+        var random = rng ?? Random.Shared;
+
+        lock (_dataLock)
+        {
+            EnsureDefaultPlaceConfiguredLocked();
+
+            if (!string.IsNullOrWhiteSpace(place))
+            {
+                var candidates = new List<string>();
+                var hasScoped = _scopedData.TryGetValue(scopeKey, out var scopedPlaces) &&
+                                scopedPlaces.TryGetValue(place, out var scopedMeals) &&
+                                scopedMeals.Count > 0;
+                if (hasScoped)
+                {
+                    candidates.AddRange(scopedPlaces![place]);
+                }
+
+                var hasGlobal = _globalData.TryGetValue(place, out var globalMeals) && globalMeals.Count > 0;
+                if (hasGlobal)
+                {
+                    candidates.AddRange(globalMeals!);
+                }
+
+                if (candidates.Count > 0)
+                {
+                    var distinct = candidates.Distinct().ToList();
+                    if (place.Equals(DefaultPlaceName, StringComparison.OrdinalIgnoreCase) &&
+                        NoveltyMeals.Length > 0 &&
+                        random.NextDouble() < NoveltyProbability)
+                    {
+                        return NoveltyMeals[random.Next(NoveltyMeals.Length)];
+                    }
+
+                    return distinct[random.Next(distinct.Count)];
+                }
+            }
+
+            var pool = new List<string>();
+            if (_scopedData.TryGetValue(scopeKey, out var allScoped))
+            {
+                pool.AddRange(allScoped.Values.SelectMany(x => x));
+            }
+            pool.AddRange(_globalData.Values.SelectMany(x => x));
+
+            var uniquePool = pool.Distinct().ToList();
+            if (uniquePool.Count == 0)
+            {
+                return "还没有可选的，先用 addmeal 给本群加点吃的吧～";
+            }
+
+            if (NoveltyMeals.Length > 0 && random.NextDouble() < NoveltyProbability)
+            {
+                return NoveltyMeals[random.Next(NoveltyMeals.Length)];
+            }
+
+            return uniquePool[random.Next(uniquePool.Count)];
+        }
+    }
+
+    private string ChiSha(long id, string scopeKey, string place)
+    {
         if (Zuo(id))
         {
-            return "生吃你妈 问这么多还不知道吃啥饿死你个臭傻逼";
+            return "5 分钟内问太多次啦，选择困难症也得歇会儿～就按刚才抽到的去吃吧，ZE！";
         }
 
-        lock (_data)
+        return PickMeal(scopeKey, place);
+    }
+
+    public static bool TryParseQuery(string rawText, IReadOnlySet<string>? knownPlaces, out string place)
+    {
+        place = string.Empty;
+        var text = rawText.Trim().TrimEnd('?', '？', '!', '！', '呀', '啊', '呢', '吧').Trim();
+        if (string.IsNullOrEmpty(text)) return false;
+
+        // 禁止带句子标点的长闲聊误触发
+        if (text.IndexOfAny(SentenceBreakChars) >= 0) return false;
+
+        // 1. 显式强前导命令：chi / 吃啥 / 吃什么（可选空格 + 地点）
+        foreach (var cmd in ExplicitCommandPrefixes)
         {
-            if (!string.IsNullOrWhiteSpace(place) && _data.TryGetValue(place, out var value) && value.Count > 0)
+            if (text.Equals(cmd, StringComparison.OrdinalIgnoreCase))
             {
-                return value.RandomTake(1).First();
+                place = string.Empty;
+                return true;
             }
-            return _data.Values.SelectMany(x => x).RandomTake(1).FirstOrDefault() ?? "还没有可选的，先给我加点吃的吧";
+
+            if (text.StartsWith(cmd, StringComparison.OrdinalIgnoreCase) &&
+                text.Length > cmd.Length &&
+                char.IsWhiteSpace(text[cmd.Length]))
+            {
+                place = text[(cmd.Length + 1)..].Trim();
+                return place.Length <= 16;
+            }
         }
+
+        // 2. 以“吃什么”/“吃啥”结尾时，必须以强前导词开头，或前缀精准命中本群已知地点
+        string? prefix = null;
+        if (text.EndsWith("吃什么", StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = text[..^3].Trim();
+        }
+        else if (text.EndsWith("吃啥", StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = text[..^2].Trim();
+        }
+
+        if (prefix is null) return false;
+        if (prefix.Length == 0)
+        {
+            place = string.Empty;
+            return true;
+        }
+
+        if (text.Length > 16) return false;
+
+        // 2a. 精确命中本群/默认已知地点（如“西工大吃啥”）
+        if (knownPlaces is not null && knownPlaces.Contains(prefix))
+        {
+            place = prefix;
+            return true;
+        }
+
+        // 2b. 强前导词开头（如“中午吃什么”、“今天晚上去西工大吃啥”）
+        var remaining = prefix;
+        var matchedStrongPrefix = false;
+        var progress = true;
+        while (progress && remaining.Length > 0)
+        {
+            progress = false;
+            foreach (var lead in StrongLeadingPrefixes)
+            {
+                if (!remaining.StartsWith(lead, StringComparison.OrdinalIgnoreCase)) continue;
+                remaining = remaining[lead.Length..].TrimStart();
+                matchedStrongPrefix = true;
+                progress = true;
+                break;
+            }
+        }
+
+        if (!matchedStrongPrefix) return false;
+
+        place = remaining;
+        return true;
+    }
+
+    private bool MatchesQuery(Message message, out string place)
+    {
+        place = string.Empty;
+        if (!message.IsPlainText()) return false;
+
+        var scopeKey = GetScopeKey(message);
+        HashSet<string> knownPlaces;
+        lock (_dataLock)
+        {
+            knownPlaces = GetAvailablePlacesLocked(scopeKey);
+        }
+
+        return TryParseQuery(message.Command.ToString(), knownPlaces, out place);
     }
 
     [MarisaPluginTrigger(typeof(Chi), nameof(Trigger))]
     private MarisaPluginTaskState Proc(Message message)
     {
+        if (!MatchesQuery(message, out var place))
+        {
+            return MarisaPluginTaskState.NoResponse;
+        }
+
         var sender = message.Sender.Id;
-        var cmd    = message.Command;
+        var scopeKey = GetScopeKey(message);
 
-        var place = cmd.EndsWith("啥") ? cmd[..^2] : cmd[..^3];
-
-        message.Reply(ChiSha(sender, place.ToString()));
+        message.Reply(ChiSha(sender, scopeKey, place));
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -343,52 +563,60 @@ public class Chi : MarisaPluginBase
     [MarisaPluginCommand(true, "listplace")]
     private MarisaPluginTaskState Place(Message message)
     {
-        EnsureDefaultPlaceConfigured();
+        var scopeKey = GetScopeKey(message);
+        List<string> places;
 
-        lock (_data)
+        lock (_dataLock)
         {
-            var places = _data
-                .Where(x => x.Value.Count != 0)
-                .Select(x => x.Key)
-                .ToList();
-            var reply = "现有可用的地点：\n" + string.Join("\n", places);
-            message.Reply(reply);
+            places = GetAvailablePlacesLocked(scopeKey).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
         }
+
+        var reply = "现有可用的地点：\n" + string.Join("\n", places);
+        message.Reply(reply);
 
         return MarisaPluginTaskState.CompletedTask;
     }
-
 
     [MarisaPluginDoc("添加吃啥的可选项", "`地点`")]
     [MarisaPluginCommand("addmeal")]
     private MarisaPluginTaskState Add(Message message)
     {
-        EnsureDefaultPlaceConfigured();
+        var place = message.Command.Trim().ToString();
 
-        var place = message.Command.ToString();
-
-        if (place.Any(char.IsPunctuation))
+        if (string.IsNullOrWhiteSpace(place))
         {
-            message.Reply("sb");
+            message.Reply("请给出要添加的地点名，例如：addmeal 食堂");
             return MarisaPluginTaskState.CompletedTask;
         }
+
+        if (place.Any(char.IsPunctuation) || place.Contains(':'))
+        {
+            message.Reply("地点名里不要带标点符号哦～");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var scopeKey = GetScopeKey(message);
+        var storedPlace = EncodeScopedPlace(scopeKey, place);
 
         message.Reply("吃什么？");
 
         DialogManager.TryAddDialog((message.GroupInfo?.Id, message.Sender.Id), next =>
         {
-            var meal = next.Command.ToString();
-            lock (_data)
+            var meal = next.Command.Trim().ToString();
+            if (string.IsNullOrWhiteSpace(meal))
             {
-                AddMeal(place, meal);
+                next.Reply("菜品名不能为空哦，这次先取消啦。");
+                return Task.FromResult(MarisaPluginTaskState.CompletedTask);
             }
 
-            Task.Run(() =>
+            lock (_dataLock)
             {
+                EnsureDefaultPlaceConfiguredLocked();
+                AddScopedMealLocked(scopeKey, place, meal);
                 using var realm = BotDbContext.OpenRealm();
-                realm.Write(() => realm.AddWithAutoId(new Meal(place, meal)));
-            });
-            message.Reply($"{place} 已添加菜品 {meal}");
+                realm.Write(() => realm.AddWithAutoId(new Meal(storedPlace, meal)));
+            }
+            next.Reply($"{place} 已添加菜品 {meal}");
 
             return Task.FromResult(MarisaPluginTaskState.CompletedTask);
         }, this);
@@ -396,13 +624,10 @@ public class Chi : MarisaPluginBase
         return MarisaPluginTaskState.CompletedTask;
     }
 
-
     [MarisaPluginDoc("删除吃啥的可选项", "`地点`")]
     [MarisaPluginCommand("delmeal")]
     private MarisaPluginTaskState DeleteMeal(Message message)
     {
-        EnsureDefaultPlaceConfigured();
-
         var commanders = ConfigurationManager.Configuration.Commander;
 
         if (!commanders.Contains(message.Sender.Id))
@@ -411,36 +636,58 @@ public class Chi : MarisaPluginBase
             return MarisaPluginTaskState.CompletedTask;
         }
 
-        var place = message.Command.ToString();
+        var place = message.Command.Trim().ToString();
+        var scopeKey = GetScopeKey(message);
+        var storedPlace = EncodeScopedPlace(scopeKey, place);
+        List<string> currentMeals;
 
-        lock (_data)
+        lock (_dataLock)
         {
-            if (!_data.ContainsKey(place))
+            EnsureDefaultPlaceConfiguredLocked();
+
+            var found = new HashSet<string>();
+            if (_scopedData.TryGetValue(scopeKey, out var scopedPlaces) && scopedPlaces.TryGetValue(place, out var scopedMeals))
+            {
+                found.UnionWith(scopedMeals);
+            }
+            if (_globalData.TryGetValue(place, out var globalMeals))
+            {
+                found.UnionWith(globalMeals);
+            }
+
+            if (found.Count == 0)
             {
                 message.Reply("无");
                 return MarisaPluginTaskState.CompletedTask;
             }
+
+            currentMeals = found.ToList();
         }
 
-        lock (_data)
-        {
-            message.Reply($"删什么？ \n{string.Join('\n', _data[place])}");
-        }
+        message.Reply($"删什么？ \n{string.Join('\n', currentMeals)}");
 
         DialogManager.TryAddDialog((message.GroupInfo?.Id, message.Sender.Id), next =>
         {
-            var meal = next.Command.ToString();
-            lock (_data)
+            var meal = next.Command.Trim().ToString();
+            var removedScoped = false;
+            lock (_dataLock)
             {
-                _data[place].Remove(meal);
-            }
+                if (_scopedData.TryGetValue(scopeKey, out var scopedPlaces) &&
+                    scopedPlaces.TryGetValue(place, out var scopedMeals))
+                {
+                    removedScoped = scopedMeals.Remove(meal);
+                }
 
-            Task.Run(() =>
-            {
+                if (!removedScoped && _globalData.TryGetValue(place, out var globalMeals))
+                {
+                    globalMeals.Remove(meal);
+                }
+
                 using var realm = BotDbContext.OpenRealm();
-                realm.Write(() => realm.RemoveRange(realm.All<Meal>().Where(x => x.Place == place && x.Name == meal)));
-            });
-            message.Reply($"{place} 已删除菜品 {meal}");
+                var targetPlace = removedScoped ? storedPlace : place;
+                realm.Write(() => realm.RemoveRange(realm.All<Meal>().Where(x => x.Place == targetPlace && x.Name == meal)));
+            }
+            next.Reply($"{place} 已删除菜品 {meal}");
 
             return Task.FromResult(MarisaPluginTaskState.CompletedTask);
         }, this);
@@ -452,8 +699,6 @@ public class Chi : MarisaPluginBase
     [MarisaPluginCommand("delplace")]
     private MarisaPluginTaskState DeletePlace(Message message)
     {
-        EnsureDefaultPlaceConfigured();
-
         var commanders = ConfigurationManager.Configuration.Commander;
 
         if (!commanders.Contains(message.Sender.Id))
@@ -462,32 +707,47 @@ public class Chi : MarisaPluginBase
             return MarisaPluginTaskState.CompletedTask;
         }
 
-        var place = message.Command.ToString();
+        var place = message.Command.Trim().ToString();
+        var scopeKey = GetScopeKey(message);
+        var storedPlace = EncodeScopedPlace(scopeKey, place);
+        var removedScoped = false;
 
-        lock (_data)
+        lock (_dataLock)
         {
-            if (!_data.ContainsKey(place))
+            EnsureDefaultPlaceConfiguredLocked();
+
+            if (_scopedData.TryGetValue(scopeKey, out var scopedPlaces) && scopedPlaces.Remove(place))
+            {
+                removedScoped = true;
+            }
+            else if (_globalData.ContainsKey(place))
+            {
+                _globalData[place] = [];
+            }
+            else
             {
                 message.Reply("无");
                 return MarisaPluginTaskState.CompletedTask;
             }
-            _data[place] = [];
-        }
 
-        Task.Run(() =>
-        {
             using var realm = BotDbContext.OpenRealm();
-            realm.Write(() => realm.RemoveRange(realm.All<Meal>().Where(x => x.Place == place)));
-        });
+            var targetPlace = removedScoped ? storedPlace : place;
+            realm.Write(() => realm.RemoveRange(realm.All<Meal>().Where(x => x.Place == targetPlace)));
+        }
         message.Reply("删完了");
         return MarisaPluginTaskState.CompletedTask;
     }
 
-    public static MarisaPluginTrigger.PluginTrigger Trigger => (message, _) =>
+    public static MarisaPluginTrigger.PluginTrigger Trigger => (message, serviceProvider) =>
     {
         if (!message.IsPlainText()) return false;
 
-        return message.Command.EndsWith("吃什么", StringComparison.OrdinalIgnoreCase) ||
-               message.Command.EndsWith("吃啥", StringComparison.OrdinalIgnoreCase);
+        var chi = serviceProvider.GetServices<MarisaPluginBase>().OfType<Chi>().FirstOrDefault();
+        if (chi is not null)
+        {
+            return chi.MatchesQuery(message, out _);
+        }
+
+        return TryParseQuery(message.Command.ToString(), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { DefaultPlaceName }, out _);
     };
 }

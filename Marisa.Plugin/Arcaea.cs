@@ -13,6 +13,7 @@ namespace Marisa.Plugin;
 [MarisaPluginCommand(StringComparison.OrdinalIgnoreCase, "arcaea", "arc", "阿卡伊")]
 public class Arcaea :
     MarisaPluginBase,
+    ICanReset,
     IMarisaPluginWithHelp,
     IMarisaPluginWithRetrieve<ArcaeaSong>,
     IMarisaPluginWithCoverGuess<ArcaeaSong, ArcaeaGuess>
@@ -26,6 +27,11 @@ public class Arcaea :
         );
 
         SongGuessMaker = new SongGuessMaker<ArcaeaSong, ArcaeaGuess>(SongDb);
+    }
+
+    public void Reset()
+    {
+        SongDb.Reset();
     }
 
     public SongGuessMaker<ArcaeaSong, ArcaeaGuess> SongGuessMaker { get; }

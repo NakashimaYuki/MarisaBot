@@ -11,18 +11,30 @@ using Polly.Timeout;
 
 namespace Marisa.BotDriver;
 
-public abstract class BotDriver(
-    IServiceProvider serviceProvider,
-    IEnumerable<MarisaPluginBase> pluginsAll,
-    DictionaryProvider dict,
-    MessageSenderProvider messageSenderProvider,
-    MessageQueueProvider messageQueueProvider)
+public abstract class BotDriver
 {
-    protected readonly MessageSenderProvider MessageSenderProvider = messageSenderProvider;
-    protected readonly MessageQueueProvider MessageQueueProvider = messageQueueProvider;
-    protected readonly MessageDispatcher MessageDispatcher = new(pluginsAll, serviceProvider, dict);
+    public const string DefaultAckEmojiId = "66";
+
+    private readonly IEnumerable<MarisaPluginBase> _pluginsAll;
+    protected readonly MessageSenderProvider MessageSenderProvider;
+    protected readonly MessageQueueProvider MessageQueueProvider;
+    protected readonly MessageDispatcher MessageDispatcher;
     protected readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly CancellationTokenSource _shutdown = new();
+
+    protected BotDriver(
+        IServiceProvider serviceProvider,
+        IEnumerable<MarisaPluginBase> pluginsAll,
+        DictionaryProvider dict,
+        MessageSenderProvider messageSenderProvider,
+        MessageQueueProvider messageQueueProvider)
+    {
+        _pluginsAll = pluginsAll;
+        MessageSenderProvider = messageSenderProvider;
+        MessageQueueProvider = messageQueueProvider;
+        MessageDispatcher = new MessageDispatcher(pluginsAll, serviceProvider, dict);
+        MessageSenderProvider.SetEmojiLikeHandler(SetMessageEmojiLikeAsync);
+    }
 
     protected CancellationToken ShutdownToken => _shutdown.Token;
 
@@ -127,11 +139,33 @@ public abstract class BotDriver(
     /// </summary>
     protected abstract Task SendMessage();
 
+    private static readonly IReadOnlySet<long> EmptyFriendIds = new HashSet<long>();
+
     public virtual Task<Message?> GetMessageAsync(long messageId, CancellationToken cancellationToken = default)
         => Task.FromResult<Message?>(null);
 
     public virtual Task<IReadOnlyList<ForwardedMessageNode>?> GetForwardMessagesAsync(string forwardId, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<ForwardedMessageNode>?>(null);
+
+    /// <summary>
+    ///     查询指定 QQ 是否在 Bot 的好友白名单中。
+    ///     仅在明确确认是好友时返回 true；未实现或拉取失败时保守返回 false，防止对非好友主动私发触发风控。
+    /// </summary>
+    public virtual Task<bool> IsFriendAsync(long userId, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
+    /// <summary>
+    ///     获取当前缓存的 Bot 好友 QQ 白名单快照；未实现或拉取失败时返回空集合。
+    /// </summary>
+    public virtual Task<IReadOnlySet<long>> GetFriendIdsAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
+        => Task.FromResult(EmptyFriendIds);
+
+    /// <summary>
+    ///     调用 OneBot/NapCat 扩展接口 set_msg_emoji_like 对群消息回应表情。
+    ///     默认空实现；覆盖实现应静默消化不支持/风控等异常，绝不阻断主流程。
+    /// </summary>
+    public virtual Task SetMessageEmojiLikeAsync(long messageId, string emojiId = DefaultAckEmojiId, bool set = true, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 
     /// <summary>
     /// 登录
@@ -148,7 +182,7 @@ public abstract class BotDriver(
     public virtual async Task Invoke()
     {
         await Task.WhenAll(
-            Task.WhenAll(pluginsAll.Select(p => p.BackgroundService(ShutdownToken))),
+            Task.WhenAll(_pluginsAll.Select(p => p.BackgroundService(ShutdownToken))),
             RecvMessage(), SendMessage(), ProcMessage()
         );
     }

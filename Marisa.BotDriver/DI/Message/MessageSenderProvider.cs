@@ -5,6 +5,28 @@ namespace Marisa.BotDriver.DI.Message;
 
 public class MessageSenderProvider(MessageQueueProvider queue)
 {
+    private Func<long, string, bool, CancellationToken, Task>? _emojiLikeHandler;
+
+    internal void SetEmojiLikeHandler(Func<long, string, bool, CancellationToken, Task> handler)
+    {
+        _emojiLikeHandler = handler;
+    }
+
+    internal async Task SetMessageEmojiLikeAsync(long messageId, string emojiId, bool set, CancellationToken cancellationToken = default)
+    {
+        var handler = _emojiLikeHandler;
+        if (handler is null) return;
+
+        try
+        {
+            await handler(messageId, emojiId, set, cancellationToken);
+        }
+        catch
+        {
+            // 表情回应仅作轻反馈，任何异常静默消化，绝不阻断主流程
+        }
+    }
+
     private async Task Send(MessageToSend toSend)
     {
         await queue.SendQueue.Writer.WriteAsync(toSend);
@@ -32,7 +54,7 @@ public class MessageSenderProvider(MessageQueueProvider queue)
     /// </summary>
     public async Task Reply(MessageChain message, Entity.Message.Message recv, bool quote = true)
     {
-        await Send(message, recv.Type, recv.Location, quote ? recv.MessageId.Id : null);
+        await Send(message, recv.Type, recv.Location, quote ? recv.MessageId?.Id : null);
     }
 
     public async Task Reply(MessageData message, Entity.Message.Message recv, bool quote = true)
@@ -51,7 +73,7 @@ public class MessageSenderProvider(MessageQueueProvider queue)
     public async Task<long?> ReplyWithIdAsync(MessageChain message, Entity.Message.Message recv, bool quote = true)
     {
         var tcs = new TaskCompletionSource<long?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await Send(new MessageToSend(message, recv.Type, recv.Location, quote ? recv.MessageId.Id : null)
+        await Send(new MessageToSend(message, recv.Type, recv.Location, quote ? recv.MessageId?.Id : null)
         {
             SentMessageId = tcs
         });
@@ -74,7 +96,7 @@ public class MessageSenderProvider(MessageQueueProvider queue)
         }
 
         await Send(new MessageToSend(message, MessageType.TempMessage, recv.Sender.Id, recv.GroupInfo?.Id,
-            quote ? recv.MessageId.Id : null));
+            quote ? recv.MessageId?.Id : null));
     }
 
     /// <summary>
