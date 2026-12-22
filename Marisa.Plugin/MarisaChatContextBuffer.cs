@@ -75,6 +75,33 @@ public sealed class MarisaChatContextBuffer(
         return false;
     }
 
+    public bool TryResolveSenderName(long location, long senderId, out string name)
+    {
+        if (senderId > 0)
+        {
+            lock (_gate)
+            {
+                if (_byLocation.TryGetValue(location, out var list))
+                {
+                    PruneLocked(list, _timeProvider.GetUtcNow());
+                    for (var node = list.Last; node is not null; node = node.Previous)
+                    {
+                        var item = node.Value;
+                        if (item.IsBot || item.SenderId != senderId) continue;
+                        if (!string.IsNullOrWhiteSpace(item.SenderName))
+                        {
+                            name = item.SenderName.Trim();
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        name = string.Empty;
+        return false;
+    }
+
     public List<Entry> GetRecent(
         long location,
         int maxCount,
@@ -109,7 +136,8 @@ public sealed class MarisaChatContextBuffer(
         long location,
         TimeSpan window,
         int maxImages,
-        long? excludeMessageId = null)
+        long? excludeMessageId = null,
+        long? senderId = null)
     {
         var now = _timeProvider.GetUtcNow();
         var cutoff = now - window;
@@ -125,6 +153,7 @@ public sealed class MarisaChatContextBuffer(
                 var item = node.Value;
                 if (item.Timestamp < cutoff) break;
                 if (excludeMessageId is not null && item.MessageId == excludeMessageId.Value) continue;
+                if (senderId is not null && item.SenderId != senderId.Value) continue;
                 if (item.Images.Count == 0) continue;
 
                 for (var i = item.Images.Count - 1; i >= 0 && collected.Count < maxImages; i--)

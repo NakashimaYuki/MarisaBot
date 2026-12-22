@@ -386,7 +386,21 @@ public class OpenAiClientGeminiTest
             GroupInfo = new GroupInfo(8888, "test-group", null),
             Sender = new SenderInfo(12345, "tester")
         };
-        Assert.That(dispatcher.Dispatch(quotedImageOnly).ToList(), Is.Empty);
+        var quotedImageMatches = dispatcher.Dispatch(quotedImageOnly).ToList();
+        Assert.That(quotedImageMatches.Count, Is.EqualTo(1));
+        Assert.That(quotedImageMatches[0].Method.Name, Is.EqualTo("QuoteHandler"));
+
+        var quotedStickerOnly = new Message(new MessageChain(
+            new MessageDataId(504, 0),
+            new MessageDataOneBotSegment("reply", new Dictionary<string, object?> { ["id"] = "500" }, MessageDataType.Quote),
+            new MessageDataImage { File = "meme.gif", SubType = "1" }
+        ), sender)
+        {
+            Type = MessageType.GroupMessage,
+            GroupInfo = new GroupInfo(8888, "test-group", null),
+            Sender = new SenderInfo(12345, "tester")
+        };
+        Assert.That(dispatcher.Dispatch(quotedStickerOnly).ToList(), Is.Empty);
 
         var freshEmpty = new Message(new MessageChain(new MessageDataId(503, 0), new MessageDataText("魔理沙")), sender)
         {

@@ -6,8 +6,11 @@ namespace Marisa.Plugin;
 
 [MarisaPluginDoc("翻译文本。", "<文本>")]
 [MarisaPluginCommand("翻译", "translate", "trans")]
+[MarisaPluginTrigger(typeof(MarisaChat), nameof(MarisaChat.IsNotQuoteReply), SupportedTargets)]
 public class Translate : MarisaPluginBase, IHandleCommonException
 {
+    private const MessageType SupportedTargets = MessageType.GroupMessage | MessageType.FriendMessage | MessageType.TempMessage;
+
     [MarisaPluginCommand]
     private async Task<MarisaPluginTaskState> Handler(Message message)
     {
@@ -19,15 +22,29 @@ public class Translate : MarisaPluginBase, IHandleCommonException
             return MarisaPluginTaskState.CompletedTask;
         }
 
-        var translated = await OpenAiClient.Default.ChatAsync(
+        var translated = await ExecuteWithAckReactionAsync(message, () => OpenAiClient.Default.ChatAsync(
             "You are a professional Chinese translator and native speaker of Chinese. Translate the user's text into natural, idiomatic Chinese that reads as if originally written by a native speaker. Match the original tone and style. Avoid literal, stiff, or AI-sounding phrasing—restructure sentences when needed for fluency.",
             $"{text}",
             auditUserId: message.Sender.Id,
             thinking: ThinkingMode.Disabled
-        );
+        ));
 
         message.Reply(translated);
         return MarisaPluginTaskState.CompletedTask;
+    }
+
+    private static async Task<string> ExecuteWithAckReactionAsync(Message message, Func<Task<string>> work)
+    {
+        await message.ReactEmojiAsync();
+        try
+        {
+            return await work();
+        }
+        catch
+        {
+            await message.ReactEmojiAsync(set: false);
+            throw;
+        }
     }
 
     public override Task ExceptionHandler(Exception exception, Message message)
