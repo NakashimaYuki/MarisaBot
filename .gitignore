@@ -6,4 +6,20 @@ riderModule.iml
 
 .idea
 
-QQBOT.sln.DotSettings.userMarisa.config/
+QQBOT.sln.DotSettings.user
+Marisa.config/
+
+# Local runtime data, test dumps, and frontend build artifacts
+temp/
+TestResults/
+*.bak
+*.log
+*.tmp
+*.dmp
+*.db
+*.db-wal
+*.db-shm
+*.db.lock
+Marisa.Frontend/node_modules/
+Marisa.Frontend/dist/
+
