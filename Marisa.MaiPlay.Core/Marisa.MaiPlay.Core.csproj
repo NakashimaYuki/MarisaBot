@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>12</LangVersion>
+    <Deterministic>true</Deterministic>
+    <AssemblyName>Marisa.MaiPlay.Core</AssemblyName>
+    <RootNamespace>MaiPlay.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Marisa.Plugin.Shared" />
+    <InternalsVisibleTo Include="Marisa.Plugin" />
+    <InternalsVisibleTo Include="Marisa.Plugin.Test" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))=.\Marisa.MaiPlay.Core\</PathMap>
+  </PropertyGroup>
+
+</Project>

@@ -27,6 +27,7 @@
         <ProjectReference Include="..\Marisa.BotDriver\Marisa.BotDriver.csproj"/>
         <ProjectReference Include="..\Marisa.Configuration\Marisa.Configuration.csproj"/>
         <ProjectReference Include="..\Marisa.Database\Marisa.Database.csproj"/>
+        <ProjectReference Include="..\Marisa.MaiPlay.Core\Marisa.MaiPlay.Core.csproj"/>
     </ItemGroup>
 
     <PropertyGroup>
