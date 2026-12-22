@@ -1,5 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Marisa.BotDriver.DI.Message;
 using Marisa.Configuration;
 using Marisa.Database;
 using Marisa.Plugin.Shared.Dialog;
@@ -12,12 +17,13 @@ using Marisa.Plugin.Shared.MaiMaiDx.DataFetcher;
 using Marisa.Plugin.Shared.Versus;
 using Marisa.Plugin.Shared.Util.Cacheable;
 using Marisa.Plugin.Shared.Util.SongDb;
+using Newtonsoft.Json;
 
 namespace Marisa.Plugin.MaiMaiDx;
 
 public partial class MaiMaiDx
 {
-    private async Task<MessageChain> RenderBest(DxRating b50)
+    private async Task<MessageChain> RenderBest(DxRating b50, string? theme = null)
     {
         foreach (var score in b50.OldScores.Concat(b50.NewScores))
         {
@@ -25,9 +31,7 @@ public partial class MaiMaiDx
             score.MaxDx = song != null && score.LevelIdx < song.Charts.Count ? song.Charts[score.LevelIdx].Notes.Sum() * 3 : 0;
         }
 
-        var context = new WebContext(new { b50 });
-
-        return MessageChain.FromImageB64(await WebApi.MaiMaiBest(context.Id));
+        return MessageChain.FromImageB64(await MaiMaiDraw.DrawBestScores(b50, theme));
     }
 
     private const int MaxVersusRandomCount = MaiVersusBatch.DefaultPageSize;
@@ -67,7 +71,7 @@ public partial class MaiMaiDx
         }
         catch (HttpRequestException e)
         {
-            return new(null, e.Message);
+            return new(null, UserFriendlyErrorFormatter.Format(e, "mai"));
         }
     }
 
@@ -122,14 +126,16 @@ public partial class MaiMaiDx
                 WinnerIndex = winnerIndex
             }
         });
-        message.Reply(MessageDataImage.FromBase64(await WebApi.MaiMaiVersus(context.Id)));
+        var img = await WebApi.MaiMaiVersus(context.Id);
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        RecordVersusSingleSnapshot(message, sentId, song, levelIdx, self, opponent, selfScore, opponentScore, winnerIndex);
         return;
 
         object? ProjectScore(SongScore? score) => score == null ? null : new
         {
             score.Achievement,
             Rank = SongScore.CalcRank(score.Achievement),
-            Rating = song.Ra(levelIdx, score.Achievement),
+            Rating = song.Ra(levelIdx, score.Achievement, score.Fc),
             score.DxScore,
             score.Fc,
             score.Fs
@@ -141,7 +147,8 @@ public partial class MaiMaiDx
     {
         var batch = new MaiVersusBatch(title, version, sort, charts,
             new MaiVersusBatch.Player(self.Name, self.Scores), new MaiVersusBatch.Player(opponent.Name, opponent.Scores));
-        await ReplyPages(message, batch.PageCount, page => MaiMaiDraw.DrawVersusBatch(batch, page));
+        await ReplyPagesWithCallback(message, batch.PageCount, page => MaiMaiDraw.DrawVersusBatch(batch, page),
+            onSent: sentId => RecordVersusBatchSnapshot(message, sentId, batch, self.Qq));
     }
 
     private static (List<MaiMaiSong> Songs, int LevelIndex, bool Random)
@@ -164,8 +171,34 @@ public partial class MaiMaiDx
         return (new(charts, sortLabel), null);
     }
 
-    private Task ReplyPages(Message message, int pageCount, Func<int, Task<string>> render) =>
-        VersusPaging.ReplyPages(this, message, pageCount, render);
+    private async Task ReplyPages(Message message, int pageCount, Func<int, Task<string>> render)
+    {
+        var firstPage = await render(1);
+        message.Reply(MessageChain.FromImageB64(firstPage));
+        if (pageCount == 1) return;
+
+        var key = (message.GroupInfo?.Id, message.Sender.Id);
+        if (!DialogManager.TryAddDialog(key, HandlePage, this)) return;
+
+        async Task<MarisaPluginTaskState> HandlePage(Message next)
+        {
+            if (!next.IsPlainText()) return MarisaPluginTaskState.Canceled;
+
+            var command = next.Command.Trim().ToString();
+            if (command.Length < 2 || command[0] is not ('p' or 'P') ||
+                !int.TryParse(command[1..], out var page) || page < 1 || page > pageCount)
+            {
+                return MarisaPluginTaskState.Canceled;
+            }
+
+            var image = page == 1 ? firstPage : await render(page);
+            next.Reply(MessageChain.FromImageB64(image));
+            return MarisaPluginTaskState.ToBeContinued;
+        }
+    }
+
+    private Task ReplyPagesWithCallback(Message message, int pageCount, Func<int, Task<string>> render, Action<long>? onSent) =>
+        VersusPaging.ReplyPages(this, message, pageCount, render, onSent);
 
     private List<(double Constant, int LevelIdx, MaiMaiSong Song)> VersusLevelCharts(int levelIdx) =>
         SongDb.SongList
@@ -191,7 +224,9 @@ public partial class MaiMaiDx
             result => result.ForRoom(),
             (result, round, standings) => MaiMaiDraw.DrawVersusMulti(result, round, ProjectStandings(standings)),
             (result, page, round, standings) => MaiMaiDraw.DrawVersusMultiBatch(result, page, round, ProjectStandings(standings)),
-            result => result.PageCount, presentation.View);
+            result => result.PageCount, presentation.View,
+            onRoundSent: (next, result, round, standings, sentId) =>
+                RecordVersusMultiSnapshot(next, sentId, result, round, standings));
         return;
 
         static IReadOnlyList<MaiVersusMulti.Standing> ProjectStandings(IReadOnlyList<VersusStanding> standings) =>
@@ -211,6 +246,7 @@ public partial class MaiMaiDx
     private void ResetCaches()
     {
         _versions = null;
+        ResetCurveDataHash();
     }
 
     private static string[] BuildVersionList(IReadOnlyList<MaiMaiSong> songs)
@@ -221,7 +257,7 @@ public partial class MaiMaiDx
     private static string[]? ResolveSummaryVersions(string input, IReadOnlyList<string> versions)
     {
         var key = input.Trim();
-        var direct = versions.FirstOrDefault(v => v.Equals(key, StringComparison.OrdinalIgnoreCase));
+        var direct = versions.FirstOrDefault(v => PlateData.VersionMatches(key, v));
         if (direct != null) return [direct];
 
         if (!PlateData.PlateVersionMap.TryGetValue(key, out var mapped))
@@ -230,7 +266,7 @@ public partial class MaiMaiDx
         }
 
         var selected = mapped
-            .Select(version => versions.FirstOrDefault(v => v.Equals(version, StringComparison.OrdinalIgnoreCase)))
+            .Select(version => versions.FirstOrDefault(v => PlateData.VersionMatches(version, v)))
             .OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -283,22 +319,15 @@ public partial class MaiMaiDx
         return constant is >= 1 and <= 15;
     }
 
-    /// <summary>难度曲线数据的版本哈希（进程内取一次）：读前端分发的 difficulty_curves.json，
-    /// 数据随前端更新后带哈希的缓存文件名自动翻新；取不到时按天退化。</summary>
-    private static readonly Lazy<string> CurveDataHash = new(() =>
-    {
-        try
-        {
-            using var http = new HttpClient();
-            var bytes = http.GetByteArrayAsync(
-                ConfigurationManager.Configuration.Web.PrivateBaseUrl + "/assets/maimai/difficulty_curves.json").Result;
-            return Convert.ToHexString(MD5.HashData(bytes))[..12];
-        }
-        catch
-        {
-            return DateTime.Today.ToString("yyyyMMdd");
-        }
-    });
+    /// <summary>难度曲线数据的版本哈希：直接读取本地 difficulty_curves.json，支持 Reset 热刷新。</summary>
+    private static Lazy<string> _curveDataHash = CreateCurveDataHashLazy();
+
+    private static Lazy<string> CreateCurveDataHashLazy() =>
+        new(() => RecommendationDifficultyCatalog.ComputeLocalDataHash(), LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private static string CurveDataHashValue => Volatile.Read(ref _curveDataHash).Value;
+
+    internal static void ResetCurveDataHash() => Volatile.Write(ref _curveDataHash, CreateCurveDataHashLazy());
 
     #endregion
 
@@ -314,12 +343,18 @@ public partial class MaiMaiDx
         var input = command.ToString().Trim();
 
         const string goldSuffix = "含金量分析";
+        const string waterLongSuffix = "含水量分析";
         const string waterSuffix = "水分分析";
         string filterToken;
         if (input.EndsWith(goldSuffix, StringComparison.OrdinalIgnoreCase))
         {
             mode        = MaiValueAnalysisMode.Gold;
             filterToken = input[..^goldSuffix.Length].Trim();
+        }
+        else if (input.EndsWith(waterLongSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            mode        = MaiValueAnalysisMode.Water;
+            filterToken = input[..^waterLongSuffix.Length].Trim();
         }
         else if (input.EndsWith(waterSuffix, StringComparison.OrdinalIgnoreCase))
         {
@@ -384,7 +419,9 @@ public partial class MaiMaiDx
         }
 
         var context = new WebContext(new { analysis = data });
-        message.Reply(MessageDataImage.FromBase64(await WebApi.MaiMaiValueAnalysis(context.Id)));
+        var img = await WebApi.MaiMaiValueAnalysis(context.Id);
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(img));
+        RecordValueAnalysisSnapshot(message, sentId, player, data);
         return MarisaPluginTaskState.CompletedTask;
     }
 
@@ -409,17 +446,35 @@ public partial class MaiMaiDx
     private bool TryParseFilteredBest(ReadOnlyMemory<char> command, [NotNullWhen(true)] out PlateData.Query? query)
     {
         query = null;
+        var trimmed = command.Trim().ToString();
+        if (trimmed.StartsWith("真绝赞", StringComparison.OrdinalIgnoreCase)) return false;
         if (!command.EndsWith(PlateData.BestCommandSuffix)) return false;
 
         var (charters, artists) = ChartersAndArtists();
         return PlateData.TryParseBest(command.ToString(), charters, artists, out query);
     }
 
+    private static bool B50ThemeTrigger(Message message, IServiceProvider _)
+    {
+        var text = message.Command.Trim().ToString();
+        if (text.StartsWith("背景", StringComparison.Ordinal)) return true;
+        if (text.StartsWith("bg", StringComparison.OrdinalIgnoreCase))
+        {
+            return text.Length == 2 || char.IsWhiteSpace(text[2]);
+        }
+
+        return false;
+    }
+
     private bool FilteredBestTrigger(Message message, IServiceProvider _serviceProvider) =>
         TryParseFilteredBest(message.Command, out _);
 
-    private static bool SyncTrigger(Message message, IServiceProvider _) =>
-        message.MessageChain!.Messages.All(m => m.Type is MessageDataType.Text or MessageDataType.Id or MessageDataType.Image);
+    private bool SyncTrigger(Message message, IServiceProvider _)
+    {
+        RegisterActiveInstance();
+        CurrentSyncPlugin.Value = this;
+        return message.MessageChain!.Messages.All(m => m.Type is MessageDataType.Text or MessageDataType.Id or MessageDataType.Image);
+    }
 
     private static DxRating BuildFilteredBest(
         PlateData.Query query,
@@ -467,7 +522,7 @@ public partial class MaiMaiDx
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline,
         TimeSpan.FromSeconds(1));
 
-    private sealed record KadaiView(
+    internal sealed record KadaiView(
         KadaiGoal Goal,
         string Filter,
         IReadOnlyList<(long Id, int LevelIdx)> Charts,
@@ -668,18 +723,28 @@ public partial class MaiMaiDx
     ///     解析查询目标：@ 优先，其次命令文本（仅当调用方允许把它当账号名时），否则发送者自己；
     ///     并按该 QQ 的本地绑定选定查分器。只查本地库，不发网络请求，fetcher 不再自己从消息里反推目标。
     /// </summary>
+    private static long GetBotSelfId() =>
+        long.TryParse(ConfigurationManager.TryGetConfiguration()?.OneBot?.SelfId, out var id) ? id : 0L;
+
     private ResolvedPlayer ResolvePlayer(Message message, bool allowUsername = false)
     {
-        var at = message.MessageChain!.Messages.FirstOrDefault(m => m.Type == MessageDataType.At);
+        if (ResolvePlayerOverride is { } overrideResolver)
+        {
+            return overrideResolver(message, allowUsername);
+        }
+
+        var botQq = GetBotSelfId();
+        var atTargets = message.EffectiveAtTargets(botQq);
+        long? atQq = atTargets.Count > 0 ? atTargets[0] : null;
 
         // 账号名查询只有水鱼有公开接口；账号名不代表本人，一律拿不到 OAuth 票据
-        if (at is null && allowUsername && !message.Command.IsWhiteSpace())
+        if (atQq is null && allowUsername && !message.Command.IsWhiteSpace())
         {
             return new ResolvedPlayer(message.Sender.Id, message.Command.Trim().ToString(), false,
                 GetDataFetcher(DataFetcherType.DivingFish));
         }
 
-        var qq = (at as MessageDataAt)?.Target ?? message.Sender.Id;
+        var qq = atQq ?? message.Sender.Id;
 
         return new ResolvedPlayer(qq, null, qq == message.Sender.Id, GetDataFetcher(qq));
     }
@@ -708,7 +773,7 @@ public partial class MaiMaiDx
 
             // 华立等旧绑定不支持 vs（bind 早已不提供华立）
             default:
-                return (null, "该查分器不支持 vs，请先 bind 改绑水鱼或落雪");
+                return (null, "该查分器不支持 vs，请先发送「mai bind」改绑水鱼或落雪");
         }
     }
 
@@ -739,7 +804,9 @@ public partial class MaiMaiDx
     /// <summary>授权类错误（对手没绑定，或票据已失效）：要 @ 对手本人，原文里已写明怎么重新绑定。</summary>
     private static bool IsOpponentBindingError(string error) =>
         error.Contains("OAuth", StringComparison.OrdinalIgnoreCase) ||
-        error.Contains("未绑定水鱼", StringComparison.OrdinalIgnoreCase);
+        error.Contains("未绑定", StringComparison.Ordinal) ||
+        error.Contains("授权已失效", StringComparison.Ordinal) ||
+        error.Contains("mai bind", StringComparison.OrdinalIgnoreCase);
 
     private readonly Dictionary<DataFetcherType, DataFetcher> _dataFetchers = new();
 
@@ -847,7 +914,7 @@ public partial class MaiMaiDx
                 {
                     var song = SongDb.SongIndexer[s.Id];
                     var constant = s.Constant > 0 ? s.Constant : (s.LevelIdx < song.Constants.Count ? song.Constants[s.LevelIdx] : 0);
-                    return (song.Info.IsNew, Rating: SongScore.Ra(s.Achievement, constant));
+                    return (song.Info.IsNew, Rating: SongScore.Ra(s.Achievement, constant, s.Fc));
                 })
                 .ToList();
             return rated.Where(x => !x.IsNew).Select(x => x.Rating).OrderDescending().Take(DivingFishDataFetcher.OldScoreLimit).Sum()
@@ -885,7 +952,7 @@ public partial class MaiMaiDx
                     Constant = constant,
                     Achievement = s.Achievement,
                     Rank = SongScore.CalcRank(s.Achievement),
-                    Rating = SongScore.Ra(s.Achievement, constant),
+                    Rating = SongScore.Ra(s.Achievement, constant, s.Fc),
                     DxScore = s.DxScore,
                     MaxDx = maxDx,
                     Fc = s.Fc ?? "",
@@ -919,6 +986,1188 @@ public partial class MaiMaiDx
         "sync" => "SYNC",
         _ => ""
     };
+
+    #endregion
+
+    #region P0-3 敏感链接分流投递
+
+    private static async Task<(bool CanDeliver, bool DeliverViaFriendDm, MessageSenderProvider? Sender)> CheckSensitiveDeliveryAsync(
+        Message message,
+        IServiceProvider? serviceProvider)
+    {
+        if (message.Type != MessageType.GroupMessage)
+        {
+            return (true, false, null);
+        }
+
+        var driver = serviceProvider?.GetService(typeof(Marisa.BotDriver.BotDriver)) as Marisa.BotDriver.BotDriver;
+        var sender = serviceProvider?.GetService(typeof(MessageSenderProvider)) as MessageSenderProvider;
+        if (driver is null || sender is null)
+        {
+            return (false, false, null);
+        }
+
+        var isFriend = await driver.IsFriendAsync(message.Sender.Id);
+        return isFriend ? (true, true, sender) : (false, false, null);
+    }
+
+    private static async Task<bool> DeliverSensitiveLinkAsync(
+        Message message,
+        IServiceProvider? serviceProvider,
+        string sensitiveText,
+        string groupSentNotice,
+        string groupTempChatGuide)
+    {
+        var (canDeliver, viaFriendDm, sender) = await CheckSensitiveDeliveryAsync(message, serviceProvider);
+        if (!canDeliver)
+        {
+            message.Reply(groupTempChatGuide);
+            return false;
+        }
+
+        if (viaFriendDm)
+        {
+            await sender!.Send(
+                MessageChain.FromSensitiveText(sensitiveText),
+                MessageType.FriendMessage,
+                message.Sender.Id,
+                null);
+            message.Reply(groupSentNotice);
+            return true;
+        }
+
+        message.Reply(MessageChain.FromSensitiveText(sensitiveText));
+        return true;
+    }
+
+    #endregion
+
+    #region P0-5 MSH JWT 加密持久化
+
+    private static readonly object MshJwtStoreGate = new();
+    private static readonly byte[] MshJwtMagic = "MSH1"u8.ToArray();
+    private static string? _mshJwtLoadedPath;
+
+    /// <summary>仅供单元测试覆盖持久化路径；生产环境保持 null。</summary>
+    internal static string? MshJwtStoragePathOverride { get; set; }
+
+    internal static void ResetMshJwtLoadedStateForTest()
+    {
+        lock (MshJwtStoreGate)
+        {
+            _mshJwtLoadedPath = null;
+        }
+    }
+
+    internal static bool TryGetMshJwt(long qq, out string jwt)
+    {
+        EnsureMshJwtLoaded();
+        return MshJwt.TryGetValue(qq, out jwt!);
+    }
+
+    internal static void SaveMshJwt(long qq, string jwt)
+    {
+        EnsureMshJwtLoaded();
+        MshJwt[qq] = jwt;
+        PersistMshJwtStore();
+    }
+
+    internal static void RemoveMshJwt(long qq)
+    {
+        EnsureMshJwtLoaded();
+        if (MshJwt.TryRemove(qq, out _))
+        {
+            PersistMshJwtStore();
+        }
+    }
+
+    private static string? ResolveMshJwtStoragePath()
+    {
+        if (!string.IsNullOrWhiteSpace(MshJwtStoragePathOverride)) return MshJwtStoragePathOverride;
+
+        var dbPath = ConfigurationManager.TryGetConfiguration()?.DatabasePath;
+        if (string.IsNullOrWhiteSpace(dbPath)) return null;
+        var dbDir = Path.GetDirectoryName(dbPath);
+        return string.IsNullOrWhiteSpace(dbDir) ? null : Path.Combine(dbDir, "msh-jwt.enc");
+    }
+
+    private static void EnsureMshJwtLoaded()
+    {
+        var path = ResolveMshJwtStoragePath();
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        lock (MshJwtStoreGate)
+        {
+            if (string.Equals(_mshJwtLoadedPath, path, StringComparison.OrdinalIgnoreCase)) return;
+            _mshJwtLoadedPath = path;
+
+            if (!File.Exists(path)) return;
+
+            try
+            {
+                var blob = File.ReadAllBytes(path);
+                var plainJson = DecryptMshPayload(blob, path);
+                if (plainJson is null) return;
+
+                var map = JsonConvert.DeserializeObject<Dictionary<long, string>>(plainJson);
+                if (map is null) return;
+
+                foreach (var (uid, token) in map)
+                {
+                    if (!string.IsNullOrWhiteSpace(token))
+                    {
+                        MshJwt.TryAdd(uid, token);
+                    }
+                }
+            }
+            catch
+            {
+                // 解密或读取失败时静默忽略，等待用户重新登录覆盖
+            }
+        }
+    }
+
+    private static void PersistMshJwtStore()
+    {
+        var path = ResolveMshJwtStoragePath();
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        lock (MshJwtStoreGate)
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+
+                var snapshot = MshJwt.ToDictionary(kv => kv.Key, kv => kv.Value);
+                var json = JsonConvert.SerializeObject(snapshot, Formatting.None);
+                var encrypted = EncryptMshPayload(json, path);
+
+                var tmpPath = $"{path}.{Guid.NewGuid():N}.tmp";
+                File.WriteAllBytes(tmpPath, encrypted);
+                File.Move(tmpPath, path, overwrite: true);
+                _mshJwtLoadedPath = path;
+            }
+            catch
+            {
+                // 持久化失败不中断当前同步流程
+            }
+        }
+    }
+
+    private static byte[] EncryptMshPayload(string plaintext, string storagePath)
+    {
+        var key = GetOrCreateMshKey(storagePath);
+        var plainBytes = Encoding.UTF8.GetBytes(plaintext);
+        var nonce = RandomNumberGenerator.GetBytes(12);
+        var cipher = new byte[plainBytes.Length];
+        var tag = new byte[16];
+
+        using (var aes = new AesGcm(key, 16))
+        {
+            aes.Encrypt(nonce, plainBytes, cipher, tag, MshJwtMagic);
+        }
+
+        var output = new byte[MshJwtMagic.Length + nonce.Length + tag.Length + cipher.Length];
+        Buffer.BlockCopy(MshJwtMagic, 0, output, 0, MshJwtMagic.Length);
+        Buffer.BlockCopy(nonce, 0, output, MshJwtMagic.Length, nonce.Length);
+        Buffer.BlockCopy(tag, 0, output, MshJwtMagic.Length + nonce.Length, tag.Length);
+        Buffer.BlockCopy(cipher, 0, output, MshJwtMagic.Length + nonce.Length + tag.Length, cipher.Length);
+        return output;
+    }
+
+    private static string? DecryptMshPayload(byte[] blob, string storagePath)
+    {
+        const int headerLength = 4 + 12 + 16;
+        if (blob.Length < headerLength) return null;
+        if (!blob.AsSpan(0, 4).SequenceEqual(MshJwtMagic)) return null;
+
+        var key = GetOrCreateMshKey(storagePath);
+        var nonce = blob.AsSpan(4, 12);
+        var tag = blob.AsSpan(16, 16);
+        var cipher = blob.AsSpan(headerLength);
+        var plain = new byte[cipher.Length];
+
+        using var aes = new AesGcm(key, 16);
+        aes.Decrypt(nonce, cipher, tag, plain, MshJwtMagic);
+        return Encoding.UTF8.GetString(plain);
+    }
+
+    private static byte[] GetOrCreateMshKey(string storagePath)
+    {
+        var keyPath = storagePath + ".key";
+        if (File.Exists(keyPath))
+        {
+            var raw = File.ReadAllBytes(keyPath);
+            var unwrapped = UnprotectKeyBytes(raw);
+            if (unwrapped is { Length: 32 }) return unwrapped;
+        }
+
+        var newKey = RandomNumberGenerator.GetBytes(32);
+        var protectedBytes = ProtectKeyBytes(newKey);
+        var dir = Path.GetDirectoryName(keyPath);
+        if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+        var tmpKey = $"{keyPath}.{Guid.NewGuid():N}.tmp";
+        File.WriteAllBytes(tmpKey, protectedBytes);
+        File.Move(tmpKey, keyPath, overwrite: true);
+        return newKey;
+    }
+
+    private static byte[] ProtectKeyBytes(byte[] key)
+    {
+        if (OperatingSystem.IsWindows() && TryDpapiProtect(key, out var dpapiBytes))
+        {
+            var framed = new byte[4 + dpapiBytes.Length];
+            "DP01"u8.CopyTo(framed);
+            Buffer.BlockCopy(dpapiBytes, 0, framed, 4, dpapiBytes.Length);
+            return framed;
+        }
+
+        var machineMask = DeriveMachineMask();
+        var masked = new byte[4 + key.Length];
+        "MK01"u8.CopyTo(masked);
+        for (var i = 0; i < key.Length; i++) masked[4 + i] = (byte)(key[i] ^ machineMask[i]);
+        return masked;
+    }
+
+    private static byte[]? UnprotectKeyBytes(byte[] raw)
+    {
+        if (raw.Length < 4) return null;
+        if (raw.AsSpan(0, 4).SequenceEqual("DP01"u8))
+        {
+            return OperatingSystem.IsWindows() && TryDpapiUnprotect(raw[4..], out var key) ? key : null;
+        }
+
+        if (raw.AsSpan(0, 4).SequenceEqual("MK01"u8) && raw.Length == 36)
+        {
+            var machineMask = DeriveMachineMask();
+            var key = new byte[32];
+            for (var i = 0; i < 32; i++) key[i] = (byte)(raw[4 + i] ^ machineMask[i]);
+            return key;
+        }
+
+        return null;
+    }
+
+    private static byte[] DeriveMachineMask() =>
+        SHA256.HashData(Encoding.UTF8.GetBytes($"MarisaBot-MSH-Key-v1|{Environment.MachineName}|{Environment.UserName}"));
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DataBlob
+    {
+        public int CbData;
+        public nint PbData;
+    }
+
+    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CryptProtectData(
+        ref DataBlob pDataIn,
+        string? szDataDescr,
+        nint pOptionalEntropy,
+        nint pvReserved,
+        nint pPromptStruct,
+        int dwFlags,
+        out DataBlob pDataOut);
+
+    [DllImport("crypt32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CryptUnprotectData(
+        ref DataBlob pDataIn,
+        nint ppszDataDescr,
+        nint pOptionalEntropy,
+        nint pvReserved,
+        nint pPromptStruct,
+        int dwFlags,
+        out DataBlob pDataOut);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern nint LocalFree(nint hMem);
+
+    private static bool TryDpapiProtect(byte[] input, out byte[] output)
+    {
+        output = [];
+        var inHandle = GCHandle.Alloc(input, GCHandleType.Pinned);
+        var outBlob = default(DataBlob);
+        try
+        {
+            var inBlob = new DataBlob { CbData = input.Length, PbData = inHandle.AddrOfPinnedObject() };
+            const int cryptProtectUiForbidden = 0x1;
+            if (!CryptProtectData(ref inBlob, null, nint.Zero, nint.Zero, nint.Zero, cryptProtectUiForbidden, out outBlob))
+            {
+                return false;
+            }
+
+            output = new byte[outBlob.CbData];
+            Marshal.Copy(outBlob.PbData, output, 0, outBlob.CbData);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            inHandle.Free();
+            if (outBlob.PbData != nint.Zero) LocalFree(outBlob.PbData);
+        }
+    }
+
+    private static bool TryDpapiUnprotect(byte[] input, out byte[] output)
+    {
+        output = [];
+        var inHandle = GCHandle.Alloc(input, GCHandleType.Pinned);
+        var outBlob = default(DataBlob);
+        try
+        {
+            var inBlob = new DataBlob { CbData = input.Length, PbData = inHandle.AddrOfPinnedObject() };
+            const int cryptProtectUiForbidden = 0x1;
+            if (!CryptUnprotectData(ref inBlob, nint.Zero, nint.Zero, nint.Zero, nint.Zero, cryptProtectUiForbidden, out outBlob))
+            {
+                return false;
+            }
+
+            output = new byte[outBlob.CbData];
+            Marshal.Copy(outBlob.PbData, output, 0, outBlob.CbData);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            inHandle.Free();
+            if (outBlob.PbData != nint.Zero) LocalFree(outBlob.PbData);
+        }
+    }
+
+    #endregion
+
+    #region Stage 2 状态存储、降级回退、出勤战报与卡片快照
+
+    private static readonly AsyncLocal<MaiMaiDx?> CurrentSyncPlugin = new();
+    private static MaiMaiDx? _activeInstance;
+
+    internal PlayerSnapshotStore SnapshotStore { get; set; } = PlayerSnapshotStore.Default;
+    internal B50ThemeStore ThemeStore { get; set; } = B50ThemeStore.Default;
+    internal BotCardSnapshotStore CardSnapshotStore { get; set; } = BotCardSnapshotStore.Default;
+    internal Ma2ChartCatalog? Ma2CatalogOverride { get; set; }
+    internal TimeProvider Stage2TimeProvider { get; set; } = TimeProvider.System;
+
+    internal Func<Message, bool, ResolvedPlayer>? ResolvePlayerOverride { get; set; }
+    internal Func<long, bool, ResolvedPlayer>? ResolvePlayerByQqOverride { get; set; }
+    internal Func<ResolvedPlayer, DataFetcher?>? ResolveFallbackFetcherOverride { get; set; }
+    internal Func<long, List<KadaiView>>? LoadKadaiOverride { get; set; }
+    internal Action<long, KadaiGoal>? MarkKadaiClearedOverride { get; set; }
+
+    internal static void ClearActiveInstanceForTest() => Volatile.Write(ref _activeInstance, null);
+
+    private void RegisterActiveInstance() => Volatile.Write(ref _activeInstance, this);
+
+    private static MaiMaiDx? ResolveActiveSyncInstance()
+    {
+        var candidate = CurrentSyncPlugin.Value ?? Volatile.Read(ref _activeInstance);
+        return candidate?.SongDb is not null ? candidate : null;
+    }
+
+    private ResolvedPlayer ResolvePlayerByQq(long qq, bool isSelf)
+    {
+        if (ResolvePlayerByQqOverride is { } overrideResolver)
+        {
+            return overrideResolver(qq, isSelf);
+        }
+
+        return new ResolvedPlayer(qq, null, isSelf, GetDataFetcher(qq));
+    }
+
+    private DataFetcher? ResolveFallbackFetcher(ResolvedPlayer player)
+    {
+        if (ResolveFallbackFetcherOverride is { } overrideResolver)
+        {
+            return overrideResolver(player);
+        }
+
+        if (player.Fetcher is DivingFishDataFetcher)
+        {
+            if (string.IsNullOrWhiteSpace(player.Username) &&
+                player.Qq > 0 &&
+                LxnsTokenStore.GetToken(player.Qq) is not null)
+            {
+                return GetDataFetcher(DataFetcherType.Lxns);
+            }
+
+            return null;
+        }
+
+        if (player.Fetcher is LxnsDataFetcher)
+        {
+            return GetDataFetcher(DataFetcherType.DivingFish);
+        }
+
+        return null;
+    }
+
+    private List<KadaiView> LoadKadaiForUser(long qq) =>
+        LoadKadaiOverride is { } ov ? ov(qq) : LoadKadai(qq);
+
+    private void MarkKadaiClearedForUser(long qq, KadaiGoal goal)
+    {
+        if (MarkKadaiClearedOverride is { } ov)
+        {
+            ov(qq, goal);
+            return;
+        }
+
+        var goalName = goal.Name();
+        using var realm = BotDbContext.OpenRealm();
+        realm.Write(() =>
+        {
+            var rows = realm.All<Marisa.Database.Entity.Plugin.MaiMaiDx.MaiMaiDxKadai>()
+                .Where(x => x.UId == qq && x.Goal == goalName)
+                .ToList();
+            foreach (var row in rows)
+            {
+                realm.Remove(row);
+            }
+        });
+    }
+
+    private DxRating BuildStandardB50FromScores(
+        string? nickname,
+        IReadOnlyDictionary<(long Id, int LevelIdx), SongScore> scores)
+    {
+        var oldCandidates = new List<SongScore>();
+        var newCandidates = new List<SongScore>();
+
+        foreach (var score in scores.Values)
+        {
+            if (score.Id >= 100000) continue;
+            var song = SongDb.GetSongById(score.Id);
+            if (song is null) continue;
+            if (score.LevelIdx < 0 || score.LevelIdx >= song.Constants.Count) continue;
+
+            if (score.Constant <= 0)
+            {
+                score.Constant = song.Constants[score.LevelIdx];
+            }
+
+            if (song.Info.IsNew)
+            {
+                newCandidates.Add(score);
+            }
+            else
+            {
+                oldCandidates.Add(score);
+            }
+        }
+
+        var oldTop = oldCandidates
+            .OrderByDescending(s => s.Rating)
+            .ThenByDescending(s => s.Id)
+            .Take(DivingFishDataFetcher.OldScoreLimit)
+            .ToList();
+        var newTop = newCandidates
+            .OrderByDescending(s => s.Rating)
+            .ThenByDescending(s => s.Id)
+            .Take(DivingFishDataFetcher.NewScoreLimit)
+            .ToList();
+
+        return new DxRating
+        {
+            Nickname = nickname ?? "",
+            OldScores = oldTop,
+            NewScores = newTop
+        };
+    }
+
+    private int CalculateB50RatingFromScores(IReadOnlyDictionary<(long Id, int LevelIdx), SongScore> scores) =>
+        BuildStandardB50FromScores("", scores).Rating;
+
+    private List<SessionReportClearedKadai> VerifyAndClearActiveKadais(
+        long qq,
+        Dictionary<(long Id, int LevelIdx), SongScore> scores)
+    {
+        var cleared = new List<SessionReportClearedKadai>();
+        List<KadaiView> rows;
+        try
+        {
+            rows = LoadKadaiForUser(qq);
+        }
+        catch
+        {
+            return cleared;
+        }
+
+        foreach (var row in rows)
+        {
+            if (!KadaiFinished(row, scores)) continue;
+
+            try
+            {
+                MarkKadaiClearedForUser(qq, row.Goal);
+            }
+            catch
+            {
+                // Keep best-effort so report still renders cleanly.
+            }
+
+            var clearedSongs = new List<SessionReportClearedSong>();
+            foreach (var (songId, levelIdx) in row.Charts)
+            {
+                var song = SongDb.GetSongById(songId);
+                var sc = scores.GetValueOrDefault((songId, levelIdx));
+                clearedSongs.Add(new SessionReportClearedSong(
+                    SongId: songId,
+                    Title: song?.Title ?? sc?.Title ?? $"ID:{songId}",
+                    LevelIdx: levelIdx,
+                    Achievement: sc?.Achievement ?? 0));
+            }
+
+            var title = string.IsNullOrWhiteSpace(row.Filter)
+                ? $"{row.Goal.Name()} 课题"
+                : $"{row.Goal.Name()} 课题（{row.Filter}）";
+
+            cleared.Add(new SessionReportClearedKadai(
+                KadaiTitle: title,
+                AssignerName: row.AssignerId == qq || string.IsNullOrWhiteSpace(row.AssignerName)
+                    ? (row.AssignerId == qq ? "自己" : $"QQ {row.AssignerId}")
+                    : row.AssignerName,
+                AssignerQq: row.AssignerId,
+                ClearedSongs: clearedSongs));
+        }
+
+        return cleared;
+    }
+
+    internal async Task SendPostSyncSessionReportAsync(Message message, long qq, string exportReceipt)
+    {
+        if (SongDb is null)
+        {
+            message.Reply(exportReceipt);
+            return;
+        }
+
+        MaiMaiPlayerScoreCache.Default.Invalidate(qq);
+
+        var snapshotStore = SnapshotStore ?? PlayerSnapshotStore.Default;
+        var nowUtc = (Stage2TimeProvider ?? TimeProvider.System).GetUtcNow();
+
+        PlayerSnapshotDocument? prevSnapshot = null;
+        try
+        {
+            if (qq > 0)
+            {
+                prevSnapshot = await snapshotStore.TryLoadAsync("maimai", qq);
+            }
+        }
+        catch
+        {
+            prevSnapshot = null;
+        }
+
+        FallbackFetchResult<(string? Nickname, Dictionary<(long Id, int LevelIdx), SongScore> Scores)> fetchResult;
+        try
+        {
+            var player = ResolvePlayerByQq(qq, isSelf: true);
+            fetchResult = await FallbackDataFetcher.GetScoresWithFallbackAsync(
+                player,
+                ResolveFallbackFetcher(player),
+                lastKnownRating: prevSnapshot?.Rating,
+                ratingSelector: data => CalculateB50RatingFromScores(data.Scores));
+        }
+        catch
+        {
+            message.Reply(exportReceipt);
+            return;
+        }
+
+        var (nickname, scores) = fetchResult.Value;
+        var displayName = string.IsNullOrWhiteSpace(nickname)
+            ? (string.IsNullOrWhiteSpace(message.Sender.Name) ? $"QQ {qq}" : message.Sender.Name)
+            : nickname;
+        var currentB50 = BuildStandardB50FromScores(displayName, scores);
+
+        MaiMaiSessionDiff diff;
+        List<SessionReportClearedKadai> clearedKadais;
+
+        if (fetchResult.UsedFallback)
+        {
+            // Redline: fallback data MUST NOT write PlayerSnapshotStore or trigger diff/Kadai clears.
+            var b35Rating = currentB50.OldScores.Sum(s => s.Rating);
+            var b15Rating = currentB50.NewScores.Sum(s => s.Rating);
+            diff = new MaiMaiSessionDiff(
+                PreviousRating: currentB50.Rating,
+                CurrentRating: currentB50.Rating,
+                DeltaRating: 0,
+                B35Rating: b35Rating,
+                B15Rating: b15Rating,
+                NewB50Entries: [],
+                ImprovedB50Entries: [],
+                OtherHighlightImprovements: [],
+                ChangedChartCount: 0,
+                IsBaseline: false,
+                IsCircuitBroken: false,
+                CircuitBreakReason: null,
+                PreviousCapturedAtUtc: null,
+                CurrentCapturedAtUtc: nowUtc);
+            clearedKadais = [];
+        }
+        else
+        {
+            diff = PlayerSnapshotStore.ComputeMaiMaiDiff(prevSnapshot, scores, currentB50, SongDb, nowUtc);
+            clearedKadais = VerifyAndClearActiveKadais(qq, scores);
+
+            if (qq > 0)
+            {
+                var sourceKey = SourceKeyFromProber(fetchResult.ActualSource);
+                var doc = PlayerSnapshotStore.BuildMaiMaiDocument(qq, scores.Values, currentB50.Rating, nowUtc, source: sourceKey);
+                try
+                {
+                    await snapshotStore.SaveAsync(doc, forceWrite: true);
+                }
+                catch
+                {
+                    // Never block reply on snapshot disk IO failure.
+                }
+            }
+        }
+
+        var sourceDisplay = FallbackDataFetcher.SourceDisplayName(fetchResult.ActualSource);
+        string? reportImg = null;
+        try
+        {
+            reportImg = await MaiMaiDraw.DrawSessionReport(
+                nickname: displayName,
+                qq: qq,
+                sourceDisplayName: sourceDisplay,
+                diff: diff,
+                clearedKadais: clearedKadais,
+                songsById: SongDb.SongIndexer,
+                usedFallback: fetchResult.UsedFallback,
+                fallbackNotice: fetchResult.FallbackNotice);
+        }
+        catch
+        {
+            reportImg = null;
+        }
+
+        var parts = new List<MessageData>();
+        if (!string.IsNullOrEmpty(reportImg))
+        {
+            parts.Add(MessageDataImage.FromBase64(reportImg));
+        }
+
+        var textPrefix = parts.Count > 0 ? "\n" : "";
+        parts.Add(new MessageDataText($"{textPrefix}{exportReceipt}"));
+
+        if (fetchResult.UsedFallback && !string.IsNullOrWhiteSpace(fetchResult.FallbackNotice))
+        {
+            parts.Add(new MessageDataText($"\n⚠ {fetchResult.FallbackNotice}"));
+        }
+
+        if (clearedKadais.Count > 0)
+        {
+            parts.Add(new MessageDataText("\n🎉 课题自动验收 CLEAR："));
+            var mentionedAssigners = new HashSet<long>();
+            foreach (var k in clearedKadais)
+            {
+                if (k.AssignerQq > 0 && k.AssignerQq != qq && mentionedAssigners.Add(k.AssignerQq))
+                {
+                    parts.Add(new MessageDataText(" "));
+                    parts.Add(new MessageDataAt(k.AssignerQq));
+                }
+            }
+
+            var titles = string.Join("、", clearedKadais.Select(k => $"「{k.KadaiTitle}」"));
+            parts.Add(new MessageDataText($" {titles} 已全部达标！"));
+        }
+
+        var sentId = await message.ReplyWithIdAsync(new MessageChain(parts.ToArray()));
+        RecordSessionReportSnapshot(message, sentId, qq, displayName, sourceDisplay, diff, clearedKadais, fetchResult.UsedFallback);
+    }
+
+    internal async Task<string?> TryBuildB50LightFooterAndSaveSnapshotAsync(
+        ResolvedPlayer player,
+        DxRating b50,
+        PlayerSnapshotDocument? prevSnapshot,
+        ProberSource actualSource,
+        bool usedFallback)
+    {
+        if (usedFallback || !string.IsNullOrWhiteSpace(player.Username) || player.Qq <= 0)
+        {
+            return null;
+        }
+
+        var nowUtc = Stage2TimeProvider.GetUtcNow();
+        Dictionary<(long Id, int LevelIdx), SongScore>? fullScores = null;
+
+        var ratingChangedExternally = prevSnapshot is not null && prevSnapshot.Rating != b50.Rating;
+        if (ratingChangedExternally)
+        {
+            // External sync changed rating since last snapshot; invalidate any stale chat score cache before fetching fresh scores.
+            MaiMaiPlayerScoreCache.Default.Invalidate(player.Qq);
+        }
+        else if (MaiMaiPlayerScoreCache.Default.TryGetCachedPlayerScores($"qq:{player.Qq}", out var cached) &&
+                 (cached.Scope.Equals("all_scores", StringComparison.OrdinalIgnoreCase) ||
+                  cached.Scope.Equals("full", StringComparison.OrdinalIgnoreCase)) &&
+                 cached.Scores.Count > 0 &&
+                 CalculateB50RatingFromScores(cached.Scores) == b50.Rating)
+        {
+            fullScores = cached.Scores.ToDictionary(kv => kv.Key, kv => kv.Value);
+        }
+
+        if (fullScores is null && (prevSnapshot is null || ratingChangedExternally))
+        {
+            try
+            {
+                var (_, fetched) = await player.Fetcher.GetScores(player);
+                if (fetched.Count > 0)
+                {
+                    fullScores = fetched;
+                }
+            }
+            catch
+            {
+                fullScores = null;
+            }
+        }
+
+        if (fullScores is { Count: > 0 })
+        {
+            var diff = PlayerSnapshotStore.ComputeMaiMaiDiff(prevSnapshot, fullScores, b50, SongDb, nowUtc);
+            List<SessionReportClearedKadai> clearedKadais = [];
+            if (!diff.IsBaseline && !diff.IsCircuitBroken)
+            {
+                clearedKadais = VerifyAndClearActiveKadais(player.Qq, fullScores);
+            }
+
+            try
+            {
+                var doc = PlayerSnapshotStore.BuildMaiMaiDocument(
+                    player.Qq,
+                    fullScores.Values,
+                    b50.Rating,
+                    nowUtc,
+                    source: SourceKeyFromProber(actualSource));
+                await SnapshotStore.SaveAsync(doc, forceWrite: false);
+            }
+            catch
+            {
+                // Best-effort snapshot write.
+            }
+
+            if (diff.IsBaseline || diff.IsCircuitBroken)
+            {
+                return null;
+            }
+
+            var highlights = new List<string>();
+            if (diff.DeltaRating > 0)
+            {
+                highlights.Add($"Rating +{diff.DeltaRating} ({diff.PreviousRating}→{diff.CurrentRating})");
+            }
+
+            if (diff.NewB50Entries.Count > 0)
+            {
+                highlights.Add($"B50 新进 {diff.NewB50Entries.Count} 首");
+            }
+            else if (diff.ImprovedB50Entries.Count > 0)
+            {
+                highlights.Add($"B50 刷新 {diff.ImprovedB50Entries.Count} 首");
+            }
+
+            if (clearedKadais.Count > 0)
+            {
+                highlights.Add($"课题 {string.Join("/", clearedKadais.Select(k => k.KadaiTitle))} CLEAR");
+            }
+
+            return highlights.Count > 0 ? $"✨ 较上次快照：{string.Join(" · ", highlights)}" : null;
+        }
+
+        if (prevSnapshot is not null &&
+            b50.Rating > prevSnapshot.Rating &&
+            nowUtc - prevSnapshot.CapturedAtUtc <= PlayerSnapshotStore.DefaultComebackGapThreshold)
+        {
+            var delta = b50.Rating - prevSnapshot.Rating;
+            return $"✨ 较上次快照：Rating +{delta} ({prevSnapshot.Rating}→{b50.Rating})";
+        }
+
+        return null;
+    }
+
+    private static string SourceKeyFromProber(ProberSource source) => source switch
+    {
+        ProberSource.Lxns => "lxns",
+        ProberSource.Wahlap => "Wahlap",
+        _ => "DivingFish"
+    };
+
+    private static string DiffShortLabel(int levelIdx) => levelIdx switch
+    {
+        0 => "BSC",
+        1 => "ADV",
+        2 => "EXP",
+        3 => "MAS",
+        4 => "Re:M",
+        _ => $"Lv{levelIdx}"
+    };
+
+    private void RecordTrueBreak50Snapshot(
+        Message message,
+        long? sentMessageId,
+        ResolvedPlayer player,
+        string nickname,
+        string source,
+        TrueBreak50Result result)
+    {
+        if (sentMessageId is not { } msgId) return;
+
+        var normalizedUsername = string.IsNullOrWhiteSpace(player.Username) ? null : player.Username.Trim();
+        var ownerQq = normalizedUsername is null ? (long?)player.Qq : null;
+        var sb = new StringBuilder();
+        sb.AppendLine($"玩家: {nickname} | 来源: {source} | 真绝赞 50");
+        sb.AppendLine($"Top50 真绝赞总计: {result.Top50TrueBreakTotal} (入选 {result.Top50.Count} 首)");
+        sb.AppendLine($"全号 101.0000% 非宴谱: {result.Total101ChartCount} 首 | 全号总真绝赞: {result.All101TrueBreakTotal}");
+        if (result.SkippedMissingMa2Count > 0)
+        {
+            sb.AppendLine($"缺 .ma2 未计入: {result.SkippedMissingMa2Count} 首");
+        }
+
+        sb.AppendLine("前列谱面:");
+        foreach (var e in result.Top50.Take(15))
+        {
+            var mark = e.IsFallbackTotalBreak ? "*" : "";
+            sb.AppendLine($"#{e.Rank} {e.Song.Title} [{DiffShortLabel(e.Score.LevelIdx)} {e.Constant:F1}] 真绝赞={e.TrueBreakCount}{mark} (总绝赞={e.TotalBreakCount})");
+        }
+
+        var extra = new Dictionary<string, string>
+        {
+            ["source"] = source,
+            ["top50Total"] = result.Top50TrueBreakTotal.ToString(),
+            ["all101Count"] = result.Total101ChartCount.ToString(),
+            ["all101Total"] = result.All101TrueBreakTotal.ToString()
+        };
+        if (normalizedUsername is not null)
+        {
+            extra["targetUsername"] = normalizedUsername;
+        }
+
+        CardSnapshotStore.Record(message.Location, msgId, new BotCardSnapshot(
+            Kind: BotCardKind.MaiMaiTrueBreak50,
+            Game: "maimai",
+            OwnerQq: ownerQq,
+            OwnerName: nickname,
+            Title: "真绝赞 50",
+            StructuredSummary: sb.ToString().TrimEnd(),
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow(),
+            ExtraData: extra));
+    }
+
+    private void RecordSessionReportSnapshot(
+        Message message,
+        long? sentMessageId,
+        long qq,
+        string nickname,
+        string sourceDisplay,
+        MaiMaiSessionDiff diff,
+        IReadOnlyList<SessionReportClearedKadai> clearedKadais,
+        bool usedFallback)
+    {
+        if (sentMessageId is not { } msgId) return;
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"玩家: {nickname} | 来源: {sourceDisplay} | 出勤战报");
+        sb.AppendLine($"Rating: {diff.PreviousRating} -> {diff.CurrentRating} (Δ{(diff.DeltaRating >= 0 ? "+" : "")}{diff.DeltaRating}; B35={diff.B35Rating}, B15={diff.B15Rating}) | 变动谱面: {diff.ChangedChartCount}");
+        if (diff.IsBaseline) sb.AppendLine("状态: 首次建档基线");
+        if (diff.IsCircuitBroken) sb.AppendLine($"状态: 熔断折叠 ({diff.CircuitBreakReason})");
+        if (usedFallback) sb.AppendLine("状态: 降级数据源读取（未写入快照）");
+
+        var b50Changed = diff.NewB50Entries.Concat(diff.ImprovedB50Entries).Take(8).ToList();
+        if (b50Changed.Count > 0)
+        {
+            sb.AppendLine("B50变动:");
+            foreach (var e in b50Changed)
+            {
+                var tag = e.IsNewEntry ? "NEW" : "UP";
+                var prevStr = e.PreviousAchievement.HasValue ? $"{e.PreviousAchievement.Value:F4}%->" : "";
+                sb.AppendLine($"- [{tag}] {e.Title} [{DiffShortLabel(e.LevelIdx)} {e.Constant:F1}] {prevStr}{e.CurrentAchievement:F4}% Ra={e.CurrentRating}(+{e.DeltaRating})");
+            }
+        }
+
+        if (diff.OtherHighlightImprovements.Count > 0)
+        {
+            sb.AppendLine("其他突破:");
+            foreach (var h in diff.OtherHighlightImprovements.Take(6))
+            {
+                sb.AppendLine($"- [{h.Reason}] {h.Title} [{DiffShortLabel(h.LevelIdx)} {h.Constant:F1}] {h.CurrentAchievement:F4}%");
+            }
+        }
+
+        if (clearedKadais.Count > 0)
+        {
+            sb.AppendLine("自动验收课题 CLEAR: " + string.Join("、", clearedKadais.Select(k => $"{k.KadaiTitle}(布置人:{k.AssignerName})")));
+        }
+
+        CardSnapshotStore.Record(message.Location, msgId, new BotCardSnapshot(
+            Kind: BotCardKind.MaiMaiSessionReport,
+            Game: "maimai",
+            OwnerQq: qq > 0 ? qq : null,
+            OwnerName: nickname,
+            Title: "舞萌出勤战报",
+            StructuredSummary: sb.ToString().TrimEnd(),
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow(),
+            ExtraData: new Dictionary<string, string>
+            {
+                ["currRating"] = diff.CurrentRating.ToString(),
+                ["deltaRating"] = diff.DeltaRating.ToString(),
+                ["changedCharts"] = diff.ChangedChartCount.ToString(),
+                ["usedFallback"] = usedFallback ? "true" : "false"
+            }));
+    }
+
+    private void RecordVersusSingleSnapshot(
+        Message message,
+        long? sentMessageId,
+        MaiMaiSong song,
+        int levelIdx,
+        VersusPlayer<SongScore> self,
+        VersusPlayer<SongScore> opponent,
+        SongScore? selfScore,
+        SongScore? opponentScore,
+        int winnerIndex)
+    {
+        if (sentMessageId is not { } msgId) return;
+
+        var winnerText = winnerIndex == 0 ? self.Name : winnerIndex == 1 ? opponent.Name : "平局/未分胜负";
+        var selfText = selfScore is null ? "未游玩" : $"{selfScore.Achievement:F4}% {FcLabel(selfScore.Fc)} DX={selfScore.DxScore}";
+        var oppText = opponentScore is null ? "未游玩" : $"{opponentScore.Achievement:F4}% {FcLabel(opponentScore.Fc)} DX={opponentScore.DxScore}";
+        var summary =
+            $"单曲对战: {song.Title} [{DiffShortLabel(levelIdx)} {song.Constants[levelIdx]:F1}]\n" +
+            $"{self.Name}: {selfText}\n" +
+            $"{opponent.Name}: {oppText}\n" +
+            $"胜者: {winnerText}";
+
+        CardSnapshotStore.Record(message.Location, msgId, new BotCardSnapshot(
+            Kind: BotCardKind.MaiMaiVersus,
+            Game: "maimai",
+            OwnerQq: self.Qq,
+            OwnerName: $"{self.Name} vs {opponent.Name}",
+            Title: $"单曲对战 {song.Title}",
+            StructuredSummary: summary,
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow()));
+    }
+
+    private void RecordVersusBatchSnapshot(
+        Message message,
+        long sentMessageId,
+        MaiVersusBatch batch,
+        long ownerQq)
+    {
+        var leftName = batch.Players[0].Name;
+        var rightName = batch.Players[1].Name;
+        var s = batch.Summary;
+        var sb = new StringBuilder();
+        sb.AppendLine($"批量对战: {batch.Scope} ({batch.TotalCharts} 首)");
+        sb.AppendLine($"{leftName} {s.LeftWins} 胜 - {rightName} {s.RightWins} 胜 | 平局 {s.Draws} | 均未玩 {s.Unplayed}");
+        var page1 = batch.GetPage(1);
+        foreach (var row in page1.Rows.Take(8))
+        {
+            var l = row.Left.Achievement.HasValue ? $"{row.Left.Achievement.Value:F4}%" : "-";
+            var r = row.Right.Achievement.HasValue ? $"{row.Right.Achievement.Value:F4}%" : "-";
+            sb.AppendLine($"- {row.Title} [{DiffShortLabel(row.LevelIndex)} {row.Constant:F1}] {leftName}:{l} vs {rightName}:{r}");
+        }
+
+        CardSnapshotStore.Record(message.Location, sentMessageId, new BotCardSnapshot(
+            Kind: BotCardKind.MaiMaiVersus,
+            Game: "maimai",
+            OwnerQq: ownerQq,
+            OwnerName: $"{leftName} vs {rightName}",
+            Title: $"批量对战 {batch.Scope}",
+            StructuredSummary: sb.ToString().TrimEnd(),
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow()));
+    }
+
+    private void RecordVersusMultiSnapshot(
+        Message message,
+        long sentMessageId,
+        MaiVersusMulti result,
+        int round,
+        IReadOnlyList<VersusStanding> standings)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"多人对战: {result.Title}{(round > 0 ? $" 第{round}轮" : "")} ({result.Rows.Count} 首)");
+        for (var i = 0; i < result.Players.Count; i++)
+        {
+            sb.AppendLine($"- {result.Players[i].Name}: {result.Totals[i].Points:0.#}/{result.Totals[i].Matchups} 胜点");
+        }
+
+        if (standings.Count > 0)
+        {
+            sb.AppendLine("总榜: " + string.Join(", ", standings.Select(st => $"{st.Name} {st.Wins:0.#}/{st.Matchups}")));
+        }
+
+        CardSnapshotStore.Record(message.Location, sentMessageId, new BotCardSnapshot(
+            Kind: BotCardKind.MaiMaiVersus,
+            Game: "maimai",
+            OwnerQq: message.Sender.Id,
+            OwnerName: string.Join(" / ", result.Players.Select(p => p.Name)),
+            Title: $"多人对战 {result.Title}",
+            StructuredSummary: sb.ToString().TrimEnd(),
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow()));
+    }
+
+    private void RecordKadaiSnapshot(
+        Message message,
+        long? sentMessageId,
+        long ownerQq,
+        string? nickname,
+        Dictionary<(long Id, int LevelIdx), SongScore> scores,
+        IReadOnlyList<KadaiView> rows)
+    {
+        if (sentMessageId is not { } msgId) return;
+
+        var ownerName = string.IsNullOrWhiteSpace(nickname) ? $"QQ {ownerQq}" : nickname;
+        var sb = new StringBuilder();
+        sb.AppendLine($"玩家: {ownerName} | 舞萌课题 ({rows.Count} 项)");
+        foreach (var row in rows)
+        {
+            var assigner = row.AssignerId == ownerQq ? "自出" : row.AssignerName;
+            var filter = string.IsNullOrWhiteSpace(row.Filter) ? "" : $" [{row.Filter}]";
+            sb.AppendLine($"目标: {row.Goal.Name()}{filter} (布置人: {assigner})");
+            foreach (var (id, levelIdx) in row.Charts)
+            {
+                var song = SongDb.GetSongById(id);
+                var sc = scores.GetValueOrDefault((id, levelIdx));
+                var maxDx = song != null && levelIdx < song.Charts.Count ? song.Charts[levelIdx].Notes.Sum() * 3 : 0;
+                var done = row.Goal.Reached(sc, maxDx) ? "已达成" : "未达成";
+                var ach = sc is null ? "未玩" : $"{sc.Achievement:F4}%";
+                sb.AppendLine($"  - {song?.Title ?? $"ID:{id}"} [{DiffShortLabel(levelIdx)}] {ach} ({done})");
+            }
+        }
+
+        CardSnapshotStore.Record(message.Location, msgId, new BotCardSnapshot(
+            Kind: BotCardKind.MaiMaiKadai,
+            Game: "maimai",
+            OwnerQq: ownerQq,
+            OwnerName: ownerName,
+            Title: rows.Count == 1 ? $"{rows[0].Goal.Name()}课题" : "舞萌课题",
+            StructuredSummary: sb.ToString().TrimEnd(),
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow()));
+    }
+
+    private void RecordPlateSnapshot(
+        Message message,
+        long? sentMessageId,
+        ResolvedPlayer player,
+        string? nickname,
+        string title,
+        PlateData.Query query,
+        IReadOnlyList<(double Constant, int LevelIdx, MaiMaiSong Song)> pairs,
+        IReadOnlyDictionary<(long Id, int LevelIdx), SongScore> scores)
+    {
+        if (sentMessageId is not { } msgId) return;
+
+        var doneCount = 0;
+        var remaining = new List<(double Constant, int LevelIdx, MaiMaiSong Song, SongScore? Score)>();
+        foreach (var p in pairs)
+        {
+            var sc = scores.GetValueOrDefault((p.Song.Id, p.LevelIdx));
+            bool reached;
+            if (query.Threshold.Dim == PlateData.Dimension.DxScore)
+            {
+                var maxDx = p.LevelIdx < p.Song.Charts.Count ? p.Song.Charts[p.LevelIdx].Notes.Sum() * 3L : 0L;
+                reached = sc != null && PlateData.DxScoreStar(sc.DxScore, maxDx) >= query.Threshold.Level;
+            }
+            else
+            {
+                reached = sc != null && PlateData.LevelOf(query.Threshold.Dim, sc) >= query.Threshold.Level;
+            }
+
+            if (reached) doneCount++;
+            else remaining.Add((p.Constant, p.LevelIdx, p.Song, sc));
+        }
+
+        var ownerName = string.IsNullOrWhiteSpace(nickname) ? $"QQ {player.Qq}" : nickname;
+        var sb = new StringBuilder();
+        sb.AppendLine($"玩家: {ownerName} | 完成表: {title} (目标: {query.Threshold.DisplayName})");
+        sb.AppendLine($"进度: {doneCount}/{pairs.Count} (剩余 {remaining.Count} 首)");
+        if (remaining.Count > 0)
+        {
+            sb.AppendLine("剩余高定数谱面:");
+            foreach (var r in remaining.OrderByDescending(x => x.Constant).Take(12))
+            {
+                var ach = r.Score is null ? "未玩" : $"{r.Score.Achievement:F4}%";
+                sb.AppendLine($"- {r.Song.Title} [{DiffShortLabel(r.LevelIdx)} {r.Constant:F1}] 当前={ach}");
+            }
+        }
+
+        var plateExtra = new Dictionary<string, string>
+        {
+            ["done"] = doneCount.ToString(),
+            ["total"] = pairs.Count.ToString(),
+            ["remaining"] = remaining.Count.ToString()
+        };
+        if (!string.IsNullOrWhiteSpace(player.Username))
+        {
+            plateExtra["targetUsername"] = player.Username.Trim();
+        }
+
+        CardSnapshotStore.Record(message.Location, msgId, new BotCardSnapshot(
+            Kind: BotCardKind.MaiMaiPlate,
+            Game: "maimai",
+            OwnerQq: string.IsNullOrWhiteSpace(player.Username) ? player.Qq : null,
+            OwnerName: ownerName,
+            Title: title,
+            StructuredSummary: sb.ToString().TrimEnd(),
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow(),
+            ExtraData: plateExtra));
+    }
+
+    private void RecordValueAnalysisSnapshot(
+        Message message,
+        long? sentMessageId,
+        ResolvedPlayer player,
+        MaiValueAnalysisCardData data)
+    {
+        if (sentMessageId is not { } msgId) return;
+
+        var modeName = data.Mode == "gold" ? "含金量分析" : "含水量分析";
+        var sb = new StringBuilder();
+        sb.AppendLine($"玩家: {data.Nickname} (Rating {data.PlayerRating}) | {modeName} ({data.Scope})");
+        sb.AppendLine($"样本: {data.AnalyzedCount}/{data.SelectedCount} (拟合曲线={data.CurveCount}, 水鱼统计={data.DivingFishCount}, 缺失={data.MissingCount})");
+        if (data.Statistics is { } st)
+        {
+            sb.AppendLine($"偏差统计(拟合-官方): 均值={st.Mean:+0.000;-0.000;0.000}, 中位数={st.Median:+0.000;-0.000;0.000}, 范围=[{st.Minimum:+0.00;-0.00;0.00}, {st.Maximum:+0.00;-0.00;0.00}]");
+        }
+
+        sb.AppendLine("Top 谱面:");
+        foreach (var item in data.TopCharts.Take(10))
+        {
+            sb.AppendLine($"- {item.Title} [{DiffShortLabel(item.LevelIndex)}] 官方={item.OfficialConstant:F1} 拟合={item.FittedConstant:F2} 偏差={item.Deviation:+0.00;-0.00;0.00} ({item.Achievement:F4}%)");
+        }
+
+        var valueExtra = new Dictionary<string, string>
+        {
+            ["mode"] = data.Mode,
+            ["scope"] = data.Scope,
+            ["analyzed"] = data.AnalyzedCount.ToString()
+        };
+        if (!string.IsNullOrWhiteSpace(player.Username))
+        {
+            valueExtra["targetUsername"] = player.Username.Trim();
+        }
+
+        CardSnapshotStore.Record(message.Location, msgId, new BotCardSnapshot(
+            Kind: BotCardKind.MaiMaiValueAnalysis,
+            Game: "maimai",
+            OwnerQq: string.IsNullOrWhiteSpace(player.Username) ? player.Qq : null,
+            OwnerName: data.Nickname,
+            Title: $"{modeName} ({data.Scope})",
+            StructuredSummary: sb.ToString().TrimEnd(),
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow(),
+            ExtraData: valueExtra));
+    }
 
     #endregion
 }

@@ -143,7 +143,7 @@ public class MaiMaiFilteredBestTest
         data.id = id.ToString(); data.title = $"song-{id}"; data.type = "DX";
         dynamic info = new ExpandoObject();
         info.artist = "artist"; info.genre = "舞萌"; info.bpm = 120;
-        info.from = "maimai でらっくす PRiSM PLUS"; info.is_new = isNew;
+        info.from = isNew ? "maimai でらっくす CiRCLE" : "maimai でらっくす PRiSM"; info.is_new = isNew;
         info.title = $"song-{id}"; info.release_date = "2026-01-01";
         data.basic_info = info;
         data.ds = new[] { 3.0, 7.0, 10.0, constant, constant };

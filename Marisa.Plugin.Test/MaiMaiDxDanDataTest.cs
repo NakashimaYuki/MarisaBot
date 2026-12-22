@@ -5,7 +5,7 @@ namespace Marisa.Plugin.Test;
 
 public class MaiMaiDxDanDataTest
 {
-    // 段位名（无版本 → 缺省 1.55）：简繁/数字/裸皆伝 归一
+    // 段位名（无版本 → 缺省 1.60 CiRCLE）：简繁/数字/裸皆伝 归一
     [TestCase("十段",     "十段")]
     [TestCase("10段",     "十段")]
     [TestCase("初段",     "初段")]
@@ -42,6 +42,9 @@ public class MaiMaiDxDanDataTest
     [TestCase("星五段",              "1.25", "五段")]
     [TestCase("cir+ 里皆传",         "1.65", "裏皆伝")]
     [TestCase("丸十段",              "1.60", "十段")]
+    [TestCase("2027 十段",           "1.60", "十段")]
+    [TestCase("dx2027 真皆传",       "1.60", "真皆伝")]
+    [TestCase("2026 十段",           "1.55", "十段")]
     [TestCase("1.70 十段",          "1.70", "十段")]
     [TestCase("1.70真1段",          "1.70", "真初段")]
     [TestCase("magical 十段",       "1.70", "十段")]

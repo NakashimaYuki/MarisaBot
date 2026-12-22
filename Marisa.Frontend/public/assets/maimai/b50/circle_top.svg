@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2200 900" width="2200" height="900" fill="none">
+  <defs>
+    <radialGradient id="topGlowL" cx="14%" cy="18%" r="42%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#ffd1ec" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="topGlowR" cx="88%" cy="22%" r="38%">
+      <stop offset="0%" stop-color="#fff4b8" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#ff9cd8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ringGrad1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#ffe4f5" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#a8f0ff" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="ringGrad2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58"/>
+      <stop offset="60%" stop-color="#ff94d4" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#fff07a" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Soft luminous sky halos -->
+  <rect width="2200" height="900" fill="url(#topGlowL)"/>
+  <rect width="2200" height="900" fill="url(#topGlowR)"/>
+
+  <!-- Signature CiRCLE overlapping concentric rings -->
+  <g stroke-linecap="round">
+    <circle cx="290" cy="210" r="145" stroke="url(#ringGrad1)" stroke-width="5"/>
+    <circle cx="290" cy="210" r="235" stroke="#ffffff" stroke-opacity="0.36" stroke-width="3"/>
+    <circle cx="290" cy="210" r="340" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2.5" stroke-dasharray="28 16"/>
+    <circle cx="290" cy="210" r="465" stroke="url(#ringGrad2)" stroke-width="3"/>
+
+    <circle cx="1960" cy="240" r="155" stroke="#ffffff" stroke-opacity="0.46" stroke-width="4.5"/>
+    <circle cx="1960" cy="240" r="265" stroke="url(#ringGrad1)" stroke-width="3"/>
+    <circle cx="1960" cy="240" r="390" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="18 14"/>
+
+    <circle cx="1180" cy="-60" r="310" stroke="#ffffff" stroke-opacity="0.25" stroke-width="3"/>
+    <circle cx="1180" cy="-60" r="440" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2"/>
+  </g>
+
+  <!-- Soft bokeh pastel bubbles -->
+  <g>
+    <circle cx="95" cy="82" r="26" fill="#ffffff" fill-opacity="0.35"/>
+    <circle cx="520" cy="78" r="18" fill="#ffe866" fill-opacity="0.45"/>
+    <circle cx="770" cy="54" r="14" fill="#63e6ff" fill-opacity="0.5"/>
+    <circle cx="1450" cy="74" r="20" fill="#ffffff" fill-opacity="0.35"/>
+    <circle cx="1720" cy="96" r="16" fill="#7ff2d6" fill-opacity="0.48"/>
+    <circle cx="2095" cy="110" r="28" fill="#ffffff" fill-opacity="0.32"/>
+    <circle cx="2125" cy="485" r="42" fill="#ffffff" fill-opacity="0.22"/>
+    <circle cx="72" cy="560" r="36" fill="#ffffff" fill-opacity="0.22"/>
+  </g>
+
+  <!-- Playful festive CiRCLE confetti ribbons & pills along top sky -->
+  <g>
+    <!-- Curved streamers -->
+    <path d="M58 148 Q92 108 134 128" stroke="#63e6ff" stroke-width="9" stroke-linecap="round"/>
+    <path d="M168 42 Q204 82 246 60" stroke="#ffe44d" stroke-width="9" stroke-linecap="round"/>
+    <path d="M368 48 Q410 18 446 56" stroke="#76f5c6" stroke-width="8" stroke-linecap="round"/>
+    <path d="M610 38 Q646 72 688 46" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-opacity="0.88"/>
+    <path d="M890 42 Q934 14 972 48" stroke="#ff3ea5" stroke-width="8" stroke-linecap="round" stroke-opacity="0.72"/>
+    <path d="M1275 46 Q1312 80 1356 54" stroke="#63e6ff" stroke-width="8" stroke-linecap="round"/>
+    <path d="M1568 38 Q1608 74 1648 44" stroke="#ffe44d" stroke-width="9" stroke-linecap="round"/>
+    <path d="M1818 52 Q1858 18 1898 54" stroke="#76f5c6" stroke-width="9" stroke-linecap="round"/>
+    <path d="M2015 62 Q2058 98 2102 70" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-opacity="0.85"/>
+    <path d="M2070 295 Q2118 270 2145 316" stroke="#63e6ff" stroke-width="8" stroke-linecap="round" stroke-opacity="0.8"/>
+    <path d="M48 335 Q92 315 112 362" stroke="#ffe44d" stroke-width="8" stroke-linecap="round" stroke-opacity="0.8"/>
+
+    <!-- Confetti capsules & dots -->
+    <rect x="116" y="70" width="22" height="10" rx="5" transform="rotate(-28 116 70)" fill="#ff3ea5" fill-opacity="0.8"/>
+    <rect x="296" y="34" width="24" height="10" rx="5" transform="rotate(24 296 34)" fill="#ffffff" fill-opacity="0.9"/>
+    <rect x="478" y="88" width="20" height="9" rx="4.5" transform="rotate(-35 478 88)" fill="#63e6ff"/>
+    <rect x="720" y="76" width="22" height="10" rx="5" transform="rotate(18 720 76)" fill="#ffe44d"/>
+    <rect x="1048" y="42" width="22" height="9" rx="4.5" transform="rotate(-20 1048 42)" fill="#76f5c6"/>
+    <rect x="1410" y="40" width="20" height="9" rx="4.5" transform="rotate(32 1410 40)" fill="#ff3ea5" fill-opacity="0.78"/>
+    <rect x="1682" y="54" width="24" height="10" rx="5" transform="rotate(-24 1682 54)" fill="#ffffff" fill-opacity="0.9"/>
+    <rect x="1936" y="44" width="22" height="10" rx="5" transform="rotate(26 1936 44)" fill="#ffe44d"/>
+    <rect x="2136" y="198" width="20" height="9" rx="4.5" transform="rotate(-42 2136 198)" fill="#76f5c6"/>
+    <rect x="38" y="246" width="20" height="9" rx="4.5" transform="rotate(34 38 246)" fill="#76f5c6"/>
+
+    <!-- Small bright polka dots -->
+    <circle cx="242" cy="126" r="6" fill="#ffffff" fill-opacity="0.85"/>
+    <circle cx="424" cy="112" r="5" fill="#ff3ea5" fill-opacity="0.7"/>
+    <circle cx="842" cy="72" r="6" fill="#ffffff" fill-opacity="0.8"/>
+    <circle cx="1152" cy="64" r="6" fill="#ffe44d"/>
+    <circle cx="1518" cy="86" r="5.5" fill="#63e6ff"/>
+    <circle cx="1776" cy="96" r="6" fill="#ff3ea5" fill-opacity="0.72"/>
+    <circle cx="2048" cy="168" r="6.5" fill="#ffe44d"/>
+    <circle cx="198" cy="402" r="6" fill="#63e6ff" fill-opacity="0.7"/>
+    <circle cx="2050" cy="408" r="6" fill="#ff3ea5" fill-opacity="0.62"/>
+  </g>
+
+  <!-- Crisp 4-point arcade sparkles -->
+  <g fill="#ffffff">
+    <path d="M188 182 L193 197 L208 202 L193 207 L188 222 L183 207 L168 202 L183 197 Z" fill-opacity="0.92"/>
+    <path d="M562 48 L566 59 L577 63 L566 67 L562 78 L558 67 L547 63 L558 59 Z" fill-opacity="0.85"/>
+    <path d="M1212 30 L1216 42 L1228 46 L1216 50 L1212 62 L1208 50 L1196 46 L1208 42 Z" fill-opacity="0.82"/>
+    <path d="M1862 118 L1868 134 L1884 140 L1868 146 L1862 162 L1856 146 L1840 140 L1856 134 Z" fill-opacity="0.9"/>
+    <path d="M2138 358 L2143 372 L2157 377 L2143 382 L2138 396 L2133 382 L2119 377 L2133 372 Z" fill-opacity="0.85"/>
+    <path d="M74 446 L79 459 L92 464 L79 469 L74 482 L69 469 L56 464 L69 459 Z" fill-opacity="0.85"/>
+  </g>
+</svg>

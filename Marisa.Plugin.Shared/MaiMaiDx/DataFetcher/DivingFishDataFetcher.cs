@@ -13,14 +13,36 @@ public class DivingFishDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(song
     public const int NewScoreLimit = 15;
 
     /// <summary>没有可用 OAuth 授权时的提示。vs 的本地预检也用这句，保证预检与取数失败时口径一致。</summary>
-    public const string NotBoundHint = "未绑定水鱼查分器，请先使用 bind 命令完成绑定后再查询";
+    public const string NotBoundHint = "未绑定水鱼查分器，请先发送「mai bind 水鱼」完成绑定后再查询";
 
     protected virtual bool OAuthEnabled => DivingFishOAuth.IsConfigured;
+
+    protected virtual bool HasLocalOAuthAuthorization(long qq)
+    {
+        try
+        {
+            return DivingFishTokenStore.GetToken(qq, "maimai") != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public override async Task<DxRating> GetRating(ResolvedPlayer player)
     {
         if (OAuthEnabled)
         {
+            // 开启双版本 B15 或 AP+1 时，水鱼公开 /query/player 仍按旧规则截断 35+15；
+            // 本人已有 OAuth 授权时跳过公开截断快路径，直接拉全量成绩在本地重算 B35/B15。
+            if (player.IsSelf &&
+                player.Username is null &&
+                (MaiMaiSongInfo.IsDualVersionB15Enabled || SongScore.IsApRatingBonusEnabled) &&
+                HasLocalOAuthAuthorization(player.Qq))
+            {
+                return ToDxRating(await FetchRecords(player));
+            }
+
             try
             {
                 return player.Username is { } username
@@ -118,8 +140,7 @@ public class DivingFishDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(song
             if (IsOAuthError(response.StatusCode))
             {
                 var errBody = await response.GetStringAsync();
-                throw new HttpRequestException(ProberError.DivingFishOAuth(response.StatusCode, errBody),
-                    null, (HttpStatusCode)response.StatusCode);
+                throw BuildOAuthFailure(response.StatusCode, errBody);
             }
         }
         else
@@ -129,19 +150,18 @@ public class DivingFishDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(song
 
             response = await "https://www.diving-fish.com/api/maimaidxprober/dev/player/record"
                 .WithHeader("Developer-Token", ConfigurationManager.Configuration.DivingFish.DevToken)
-                .AllowHttpStatus("400,401,403,410")
+                .AllowHttpStatus("400,401,403,410,429,500,502,503,504")
                 .PostJsonAsync(body);
 
-            if (response.StatusCode is 400 or 401 or 403 or 410)
+            if (response.StatusCode is >= 400)
             {
                 var errBody = await response.GetStringAsync();
-                throw new HttpRequestException(ProberError.DivingFish(response.StatusCode, errBody),
-                    null, (HttpStatusCode)response.StatusCode);
+                throw BuildPublicFailure(response.StatusCode, errBody);
             }
         }
 
         // 单曲接口返回 { "<music_id>": [ 各难度成绩 ] }，只含已游玩难度，且不含昵称
-        var byMusic = await response.GetJsonAsync<Dictionary<string, List<SongScore>>>();
+        var byMusic = await ReadJsonOrThrowAsync<Dictionary<string, List<SongScore>>>(response, OAuthEnabled);
 
         var scores = byMusic.Values
             .SelectMany(x => x)
@@ -154,41 +174,39 @@ public class DivingFishDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(song
     protected virtual async Task<DivingFishDxRatingResponse> FetchScoresByUsername(ReadOnlyMemory<char> username)
     {
         var response = await "https://www.diving-fish.com/api/maimaidxprober/query/player"
-            .AllowHttpStatus("400,403")
+            .AllowHttpStatus("400,403,429,500,502,503,504")
             .PostJsonAsync(new
             {
                 username = username.ToString(),
                 b50 = true
             });
 
-        if (response.StatusCode is 400 or 403)
+        if (response.StatusCode >= 400)
         {
             var body = await response.GetStringAsync();
-            throw new HttpRequestException(ProberError.DivingFish(response.StatusCode, body),
-                null, (HttpStatusCode)response.StatusCode);
+            throw BuildPublicFailure(response.StatusCode, body);
         }
 
-        return ToFullResponse(await response.GetJsonAsync<DivingFishDxPublicResponse>());
+        return ToFullResponse(await ReadJsonOrThrowAsync<DivingFishDxPublicResponse>(response, isOAuth: false));
     }
 
     protected virtual async Task<DivingFishDxRatingResponse> FetchScoresByQq(long qq)
     {
         var response = await "https://www.diving-fish.com/api/maimaidxprober/query/player"
-            .AllowHttpStatus("400,403")
+            .AllowHttpStatus("400,403,429,500,502,503,504")
             .PostJsonAsync(new
             {
                 qq,
                 b50 = true
             });
 
-        if (response.StatusCode is 400 or 403)
+        if (response.StatusCode >= 400)
         {
             var body = await response.GetStringAsync();
-            throw new HttpRequestException(ProberError.DivingFish(response.StatusCode, body),
-                null, (HttpStatusCode)response.StatusCode);
+            throw BuildPublicFailure(response.StatusCode, body);
         }
 
-        return ToFullResponse(await response.GetJsonAsync<DivingFishDxPublicResponse>());
+        return ToFullResponse(await ReadJsonOrThrowAsync<DivingFishDxPublicResponse>(response, isOAuth: false));
     }
 
     private static DivingFishDxRatingResponse ToFullResponse(DivingFishDxPublicResponse response)
@@ -209,17 +227,16 @@ public class DivingFishDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(song
         var response = await SendBearerWithOneRetry(qq, "maimai", token =>
             "https://www.diving-fish.com/api/maimaidxprober/player/records"
                 .WithHeader("Authorization", $"Bearer {token}")
-                .AllowHttpStatus("400,401,403,429,503")
+                .AllowHttpStatus("400,401,403,429,500,502,503,504")
                 .GetAsync());
 
         if (IsOAuthError(response.StatusCode))
         {
             var body = await response.GetStringAsync();
-            throw new HttpRequestException(ProberError.DivingFishOAuth(response.StatusCode, body),
-                null, (HttpStatusCode)response.StatusCode);
+            throw BuildOAuthFailure(response.StatusCode, body);
         }
 
-        return await response.GetJsonAsync<DivingFishDxRatingResponse>();
+        return await ReadJsonOrThrowAsync<DivingFishDxRatingResponse>(response, isOAuth: true);
     }
 
     /// <summary>按水鱼账号名取完整成绩：OAuth 票据只能读本人，所以只可能是 dev token 模式。</summary>
@@ -234,24 +251,23 @@ public class DivingFishDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(song
     {
         var response = await $"https://www.diving-fish.com/api/maimaidxprober/dev/player/records?{query}"
             .WithHeader("Developer-Token", ConfigurationManager.Configuration.DivingFish.DevToken)
-            .AllowHttpStatus("400,401,403,410")
+            .AllowHttpStatus("400,401,403,410,429,500,502,503,504")
             .GetAsync();
 
-        if (response.StatusCode is 400 or 401 or 403 or 410)
+        if (response.StatusCode >= 400)
         {
             var body = await response.GetStringAsync();
-            throw new HttpRequestException(ProberError.DivingFish(response.StatusCode, body),
-                null, (HttpStatusCode)response.StatusCode);
+            throw BuildPublicFailure(response.StatusCode, body);
         }
 
-        return await response.GetJsonAsync<DivingFishDxRatingResponse>();
+        return await ReadJsonOrThrowAsync<DivingFishDxRatingResponse>(response, isOAuth: false);
     }
 
     private static async Task<string> GetRequiredToken(long qq, string game)
     {
         var token = (await DivingFishTokenStore.GetValidToken(qq, game))?.AccessToken;
         if (token != null) return token;
-        throw new HttpRequestException(NotBoundHint);
+        throw new ProberFailureException(ProberSource.DivingFish, ProberFailureKind.NotBound, NotBoundHint, isOAuth: true);
     }
 
     private static async Task<IFlurlResponse> SendBearerWithOneRetry(
@@ -296,7 +312,13 @@ public class DivingFishDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(song
             }
 
             if (response.StatusCode is 400 or 403) return false;
-            if (response.StatusCode is 429 or 503) throw new HttpRequestException("水鱼服务器繁忙，请稍后再试");
+            if (response.StatusCode is 429 or >= 500)
+                throw new ProberFailureException(
+                    ProberSource.DivingFish,
+                    response.StatusCode == 429 ? ProberFailureKind.RateLimited : ProberFailureKind.ServiceUnavailable,
+                    "水鱼服务器繁忙，请稍后再试",
+                    (HttpStatusCode)response.StatusCode,
+                    isOAuth: true);
             return true;
         }
 
@@ -304,10 +326,78 @@ public class DivingFishDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(song
     }
 
     private static bool IsOAuthError(int statusCode) =>
-        statusCode is 400 or 401 or 403 or 429 or 503;
+        statusCode is 400 or 401 or 403 or 429 or >= 500;
+
+    private static ProberFailureException BuildOAuthFailure(int statusCode, string body)
+    {
+        var message = ProberError.DivingFishOAuth(statusCode, body);
+        var kind = statusCode switch
+        {
+            400    => ProberFailureKind.BadRequest,
+            401    => ProberFailureKind.AuthExpired,
+            403    => ProberFailureKind.ForbiddenOrPrivate,
+            429    => ProberFailureKind.RateLimited,
+            >= 500 => ProberFailureKind.ServiceUnavailable,
+            _      => ProberFailureKind.Unknown
+        };
+        return new ProberFailureException(ProberSource.DivingFish, kind, message, (HttpStatusCode)statusCode, isOAuth: true);
+    }
+
+    private static ProberFailureException BuildPublicFailure(int statusCode, string body)
+    {
+        var message = ProberError.DivingFish(statusCode, body);
+        var kind = message switch
+        {
+            ProberError.DevTokenHint => ProberFailureKind.DevTokenInvalid,
+            ProberError.PrivacyHint  => ProberFailureKind.ForbiddenOrPrivate,
+            _ => statusCode switch
+            {
+                400 or 401 => ProberFailureKind.NotBound,
+                403        => ProberFailureKind.ForbiddenOrPrivate,
+                410        => ProberFailureKind.LegacyApiDeprecated,
+                429        => ProberFailureKind.RateLimited,
+                >= 500     => ProberFailureKind.ServiceUnavailable,
+                _          => ProberFailureKind.Unknown
+            }
+        };
+        return new ProberFailureException(ProberSource.DivingFish, kind, message, (HttpStatusCode)statusCode, isOAuth: false);
+    }
+
+    private static async Task<T> ReadJsonOrThrowAsync<T>(IFlurlResponse response, bool isOAuth)
+    {
+        try
+        {
+            var data = await response.GetJsonAsync<T>();
+            if (data is null)
+            {
+                throw new ProberFailureException(
+                    ProberSource.DivingFish,
+                    ProberFailureKind.InvalidResponse,
+                    "水鱼查分器返回了空响应，请稍后重试",
+                    (HttpStatusCode)response.StatusCode,
+                    isOAuth: isOAuth);
+            }
+
+            return data;
+        }
+        catch (ProberFailureException)
+        {
+            throw;
+        }
+        catch (Exception e) when (e is FlurlParsingException or JsonException or System.Text.Json.JsonException)
+        {
+            throw new ProberFailureException(
+                ProberSource.DivingFish,
+                ProberFailureKind.InvalidResponse,
+                "水鱼查分器返回了非 JSON 响应，请稍后重试",
+                (HttpStatusCode)response.StatusCode,
+                isOAuth: isOAuth,
+                innerException: e);
+        }
+    }
 
     private static HttpRequestException OAuthSelfOnly() =>
-        new("水鱼 OAuth 只能读取本人授权的成绩；@ 他人需要对方先完成绑定，按账号名查询只能读公开 B50");
+        new("水鱼 OAuth 只能读取本人授权的成绩；@ 他人需要对方先发送「mai bind 水鱼」完成绑定，按账号名查询只能读公开 B50");
 
     protected sealed record DivingFishDxRatingResponse(
         string Nickname,

@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-import {ref} from 'vue'
+import {onMounted, onUnmounted, ref} from 'vue'
 import axios from 'axios'
 import {useRoute} from 'vue-router'
 import {context_get} from '@/GlobalVars'
@@ -48,6 +48,17 @@ async function load() {
         ready.value = true
     }
 }
+
+let previousHtmlLang = ''
+
+onMounted(() => {
+    previousHtmlLang = document.documentElement.lang
+    document.documentElement.lang = 'zh-CN'
+})
+
+onUnmounted(() => {
+    document.documentElement.lang = previousHtmlLang
+})
 
 load()
 </script>

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Newtonsoft.Json;
 using NLog;
 
@@ -10,11 +11,26 @@ public sealed record RecommendationDifficulty(
     int? Rank,
     int? Of);
 
+public sealed record ChartDifficultySummary(
+    long SongId,
+    int LevelIndex,
+    double Constant,
+    string Kind,
+    double? PooledDelta,
+    double? FittedDifficulty,
+    double? BandPercentile,
+    int? ScoreRank,
+    int? ScoreRankOf,
+    double? ApRatePct,
+    int? ApRank,
+    int? ApRankOf,
+    int? SampleCount);
+
 /// <summary>推分推荐使用的拟合难度数据。数据文件与前端难度曲线共用同一份资源。</summary>
 public sealed class RecommendationDifficultyCatalog
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-    private static readonly Lazy<RecommendationDifficultyCatalog> DefaultCatalog = new(LoadDefault);
+    private static Lazy<RecommendationDifficultyCatalog> _defaultCatalog = CreateLazy();
 
     private readonly Dictionary<long, CurveSong> _songs;
 
@@ -23,7 +39,32 @@ public sealed class RecommendationDifficultyCatalog
         _songs = songs;
     }
 
-    public static RecommendationDifficultyCatalog Default => DefaultCatalog.Value;
+    private static Lazy<RecommendationDifficultyCatalog> CreateLazy() =>
+        new(LoadDefault, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    public static RecommendationDifficultyCatalog Default => Volatile.Read(ref _defaultCatalog).Value;
+
+    public static void Reset() => Volatile.Write(ref _defaultCatalog, CreateLazy());
+
+    /// <summary>直接读取本地 difficulty_curves.json 计算内容哈希，避免启动/查询时发阻塞 HTTP 请求。</summary>
+    public static string ComputeLocalDataHash(string? filePath = null)
+    {
+        try
+        {
+            var path = filePath ?? Path.Join(ResourceManager.ResourcePath, "difficulty_curves.json");
+            if (File.Exists(path))
+            {
+                var bytes = File.ReadAllBytes(path);
+                return Convert.ToHexString(MD5.HashData(bytes))[..12];
+            }
+        }
+        catch (Exception e)
+        {
+            Logger.Warn(e, "Failed to compute local difficulty_curves.json hash");
+        }
+
+        return DateTime.Today.ToString("yyyyMMdd");
+    }
 
     public static RecommendationDifficultyCatalog Empty { get; } = new([]);
 
@@ -72,6 +113,51 @@ public sealed class RecommendationDifficultyCatalog
 
         fittedDifficulty = chart.Constant + chart.Pooled.Value;
         return true;
+    }
+
+    public bool TryGetSummary(long songId, int levelIdx, out ChartDifficultySummary summary)
+    {
+        summary = null!;
+        if (!_songs.TryGetValue(songId, out var song)) return false;
+
+        var chart = song.Charts.FirstOrDefault(x => x.LevelIndex == levelIdx);
+        if (chart is null) return false;
+
+        summary = ToSummary(songId, chart);
+        return true;
+    }
+
+    public IEnumerable<ChartDifficultySummary> GetAllSummaries()
+    {
+        foreach (var (songId, song) in _songs)
+        {
+            foreach (var chart in song.Charts)
+            {
+                yield return ToSummary(songId, chart);
+            }
+        }
+    }
+
+    private static ChartDifficultySummary ToSummary(long songId, CurveChart chart)
+    {
+        double? fitted = chart is { Kind: "fitted_ds", Pooled: not null }
+            ? Math.Round(chart.Constant + chart.Pooled.Value, 3)
+            : null;
+
+        return new ChartDifficultySummary(
+            songId,
+            chart.LevelIndex,
+            chart.Constant,
+            chart.Kind,
+            chart.Pooled,
+            fitted,
+            chart.BandPercentile,
+            chart.ScoreRank?.Rank,
+            chart.ScoreRank?.Of,
+            chart.Badge?.ApRatePct,
+            chart.Badge?.Rank,
+            chart.Badge?.Of,
+            chart.SampleCount);
     }
 
     private static double Interpolate(IReadOnlyList<double[]> curve, int rating)
@@ -128,11 +214,17 @@ public sealed class RecommendationDifficultyCatalog
         [JsonProperty("score_rank")]
         public CurveRank? ScoreRank { get; set; }
 
+        [JsonProperty("badge")]
+        public CurveBadge? Badge { get; set; }
+
         [JsonProperty("pooled")]
         public double? Pooled { get; set; }
 
         [JsonProperty("band_pct")]
         public double? BandPercentile { get; set; }
+
+        [JsonProperty("n")]
+        public int? SampleCount { get; set; }
     }
 
     private sealed class CurveRank
@@ -142,5 +234,17 @@ public sealed class RecommendationDifficultyCatalog
 
         [JsonProperty("of")]
         public int Of { get; set; }
+    }
+
+    private sealed class CurveBadge
+    {
+        [JsonProperty("rank")]
+        public int Rank { get; set; }
+
+        [JsonProperty("of")]
+        public int Of { get; set; }
+
+        [JsonProperty("ap_rate_pct")]
+        public double? ApRatePct { get; set; }
     }
 }

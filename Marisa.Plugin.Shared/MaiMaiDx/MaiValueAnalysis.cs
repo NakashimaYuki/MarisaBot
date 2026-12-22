@@ -430,7 +430,7 @@ public sealed class MaiValueAnalysisEngine
             level,
             score.Achievement,
             MaiAchievementRanks.Label(MaiAchievementRanks.FromAchievement(score.Achievement)),
-            SongScore.Ra(score.Achievement, officialConstant),
+            SongScore.Ra(score.Achievement, officialConstant, score.Fc),
             score.DxScore,
             score.Fc ?? "",
             score.Fs ?? "",

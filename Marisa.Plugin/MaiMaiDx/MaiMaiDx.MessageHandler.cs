@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Flurl.Http;
@@ -39,27 +40,93 @@ public partial class MaiMaiDx
 
     #region 绑定
 
-    [MarisaPluginDoc("绑定某个查分器")]
+    private static bool TryParseBindServerSelection(string input, bool allowLegacyZero, out int serverIndex)
+    {
+        var normalized = input.Trim();
+        switch (normalized.ToLowerInvariant())
+        {
+            case "1" or "水鱼" or "水鱼查分器" or "divingfish" or "diving-fish" or "df":
+                serverIndex = 0;
+                return true;
+            case "0" when allowLegacyZero:
+                serverIndex = 0;
+                return true;
+            case "2" or "落雪" or "落雪查分器" or "lxns":
+                serverIndex = 1;
+                return true;
+            default:
+                serverIndex = -1;
+                return false;
+        }
+    }
+
+    private static bool IsTolerantDeviceConfirm(string input)
+    {
+        var normalized = input.Trim().TrimEnd('。', '！', '!', '.', '~', '～', '，', ',');
+        return normalized.ToLowerInvariant() is
+            "收到" or "好的" or "好了" or "好" or "确认" or "完成" or "已授权" or "已确认" or "ok" or "yes";
+    }
+
+    [MarisaPluginDoc("绑定查分器（水鱼/落雪），支持一步直达如「mai bind 水鱼」")]
     [MarisaPluginCommand("bind", "绑定")]
     [MarisaPluginTrigger(nameof(MarisaPluginTrigger.PlainTextTrigger))]
-    private Task<MarisaPluginTaskState> Bind(Message message, TimeProvider timeProvider)
+    private async Task<MarisaPluginTaskState> Bind(Message message, TimeProvider timeProvider, IServiceProvider serviceProvider)
     {
         var servers = new[]
         {
             "DivingFish", "lxns",
         };
-
-        message.Reply("请选择查分器（序号）：\n\n" + string.Join('\n', servers
-            .Select((x, i) => (x, i))
-            .Select(x => $"{x.i}. {x.x}"))
-        );
+        var dialogKey = (message.GroupInfo?.Id, message.Sender.Id);
 
         var stat = 0;
         string? oauthVerifier = null;
         DivingFishDeviceBindingSession? deviceBinding = null;
+        CancellationTokenSource? menuTimeoutCts = null;
+        var menuStartedAt = timeProvider.GetUtcNow();
 
-        DialogManager.TryAddDialog((message.GroupInfo?.Id, message.Sender.Id), HandleBindingMessage, this);
-        return Task.FromResult(MarisaPluginTaskState.CompletedTask);
+        var directArg = message.Command.Trim().ToString();
+        if (directArg.Length > 0)
+        {
+            if (!TryParseBindServerSelection(directArg, allowLegacyZero: true, out var directIdx))
+            {
+                message.Reply("未识别的查分器名称，请发送「mai bind 水鱼」「mai bind 落雪」或直接发送「mai bind」查看选项。");
+                return MarisaPluginTaskState.CompletedTask;
+            }
+
+            await StartServerBindingAsync(message, directIdx, registerDialog: true);
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        message.Reply(
+            "请选择查分器（回复序号或名称，或直接发送「mai bind 水鱼 / 落雪」）：\n\n" +
+            "1. 水鱼查分器（DivingFish）\n" +
+            "2. 落雪查分器（Lxns）");
+
+        if (DialogManager.TryAddDialog(dialogKey, HandleBindingMessage, this))
+        {
+            menuTimeoutCts = new CancellationTokenSource();
+            var menuToken = menuTimeoutCts.Token;
+            _ = Task.Delay(TimeSpan.FromMinutes(2), timeProvider, menuToken).ContinueWith(_ =>
+            {
+                if (stat == 0) DialogManager.RemoveDialog(dialogKey, HandleBindingMessage);
+            }, CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        }
+
+        return MarisaPluginTaskState.CompletedTask;
+
+        void CancelMenuTimeout()
+        {
+            if (menuTimeoutCts is null) return;
+            try
+            {
+                menuTimeoutCts.Cancel();
+            }
+            finally
+            {
+                menuTimeoutCts.Dispose();
+                menuTimeoutCts = null;
+            }
+        }
 
         MarisaPluginTaskState DoBind(Message msg, string srv)
         {
@@ -76,125 +143,215 @@ public partial class MaiMaiDx
             return MarisaPluginTaskState.CompletedTask;
         }
 
+        async Task<MarisaPluginTaskState> StartServerBindingAsync(Message replyTarget, int idx, bool registerDialog)
+        {
+            if (idx == 0 && DivingFishOAuth.IsConfigured)
+            {
+                try
+                {
+                    if (await GetDataFetcher(DataFetcherType.DivingFish).TestOAuthToken(replyTarget.Sender.Id))
+                    {
+                        replyTarget.Reply("水鱼（DivingFish）OAuth 绑定成功！（已有有效授权）");
+                        return DoBind(replyTarget, servers[idx]);
+                    }
+                }
+                catch (Exception e)
+                {
+                    replyTarget.Reply($"水鱼 OAuth 暂不可用：{UserFriendlyErrorFormatter.Format(e, "mai")}");
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                if (DivingFishOAuth.CanUseDeviceCode)
+                {
+                    var (canDeliver, viaFriendDm, sender) = await CheckSensitiveDeliveryAsync(replyTarget, serviceProvider);
+                    if (!canDeliver)
+                    {
+                        replyTarget.Reply(
+                            "为保护账号安全，群聊不直接发送水鱼 OAuth 授权链接。\n" +
+                            "请点击本 Bot 头像发起「群临时会话」（或添加好友后私聊），再发送「mai bind 水鱼」获取授权链接。");
+                        return MarisaPluginTaskState.CompletedTask;
+                    }
+
+                    var device = await DivingFishOAuth.StartDeviceAuthorization(
+                        "maimai",
+                        DeviceBindingLabel(replyTarget.Sender.Id));
+                    var sensitiveLink =
+                        $"请打开水鱼授权链接完成绑定（{device.ExpiresIn / 60} 分钟内有效）：\n{device.VerificationUriComplete}\n\n用户码：{device.UserCode}";
+
+                    if (viaFriendDm)
+                    {
+                        await sender!.Send(
+                            MessageChain.FromSensitiveText(sensitiveLink),
+                            MessageType.FriendMessage,
+                            replyTarget.Sender.Id,
+                            null);
+                        replyTarget.Reply("水鱼授权链接已私聊发送给你，请前往私聊打开链接并在授权后回复「收到」。");
+
+                        var privateContext = new Message(new MessageChain(new MessageDataId(0, 0), new MessageDataText("")), sender)
+                        {
+                            Type = MessageType.FriendMessage,
+                            Sender = replyTarget.Sender,
+                            GroupInfo = null
+                        };
+                        var privateKey = ((long?)null, (long?)replyTarget.Sender.Id);
+                        stat = 30;
+                        DialogManager.RemoveDialog(privateKey);
+                        DialogManager.TryAddDialog(privateKey, HandleBindingMessage, this);
+
+                        deviceBinding = new DivingFishDeviceBindingSession(privateContext, "maimai", HandleBindingMessage, timeProvider,
+                            qq => GetDataFetcher(DataFetcherType.DivingFish).TestOAuthToken(qq));
+                        _ = deviceBinding.RunAsync(device);
+                        return MarisaPluginTaskState.CompletedTask;
+                    }
+
+                    replyTarget.Reply(MessageChain.FromSensitiveText(sensitiveLink));
+                    stat = 30;
+                    if (registerDialog)
+                    {
+                        DialogManager.TryAddDialog(dialogKey, HandleBindingMessage, this);
+                    }
+
+                    deviceBinding = new DivingFishDeviceBindingSession(message, "maimai", HandleBindingMessage, timeProvider,
+                        qq => GetDataFetcher(DataFetcherType.DivingFish).TestOAuthToken(qq));
+                    _ = deviceBinding.RunAsync(device);
+                    return MarisaPluginTaskState.ToBeContinued;
+                }
+            }
+
+            if (idx == 1 && !string.IsNullOrWhiteSpace(ConfigurationManager.Configuration.Lxns.Oauth.ClientId))
+            {
+                // 已有有效 Token → 跳过 OAuth
+                try
+                {
+                    if (await GetDataFetcher(DataFetcherType.Lxns).TestOAuthToken(replyTarget.Sender.Id))
+                    {
+                        replyTarget.Reply("落雪（Lxns）OAuth 绑定成功！（已有有效授权，跳过认证）");
+                        return DoBind(replyTarget, servers[idx]);
+                    }
+                }
+                catch (Exception e)
+                {
+                    replyTarget.Reply($"落雪 OAuth 暂不可用：{UserFriendlyErrorFormatter.Format(e, "mai")}");
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                var (canDeliver, viaFriendDm, sender) = await CheckSensitiveDeliveryAsync(replyTarget, serviceProvider);
+                if (!canDeliver)
+                {
+                    replyTarget.Reply(
+                        "为保护账号安全，群聊不直接发送落雪 OAuth 授权链接。\n" +
+                        "请点击本 Bot 头像发起「群临时会话」（或添加好友后私聊），再发送「mai bind 落雪」获取授权链接。");
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                // lxns OAuth 流程：只做 token 获取，绑定写入通过状态机 fall through
+                var (verifier, challenge) = LxnsOAuth.GeneratePkcePair();
+                var state = Guid.NewGuid().ToString("N")[..8];
+                var url = LxnsOAuth.GetAuthorizationUrl(challenge, state);
+                var shortUrl = ShortUrlStore.CreateDisplayUrl(url);
+                var sensitiveLink =
+                    $"请打开以下落雪授权链接完成绑定：\n{shortUrl}\n\n授权成功后复制并发送显示的验证码（形如 XXXX-XXXX-XXXX）";
+
+                if (viaFriendDm)
+                {
+                    await sender!.Send(
+                        MessageChain.FromSensitiveText(sensitiveLink),
+                        MessageType.FriendMessage,
+                        replyTarget.Sender.Id,
+                        null);
+                    replyTarget.Reply("落雪授权链接已私聊发送给你，请前往私聊打开链接授权，完成后在私聊发送显示的验证码（形如 XXXX-XXXX-XXXX）。");
+
+                    var privateKey = ((long?)null, (long?)replyTarget.Sender.Id);
+                    oauthVerifier = verifier;
+                    stat = 10;
+                    DialogManager.RemoveDialog(privateKey);
+                    DialogManager.TryAddDialog(privateKey, HandleBindingMessage, this);
+
+                    _ = Task.Delay(TimeSpan.FromMinutes(10), timeProvider).ContinueWith(_ =>
+                        DialogManager.RemoveDialog(privateKey, HandleBindingMessage), TaskScheduler.Default);
+
+                    return MarisaPluginTaskState.CompletedTask;
+                }
+
+                replyTarget.Reply(MessageChain.FromSensitiveText(sensitiveLink));
+                oauthVerifier = verifier;
+                stat = 10;
+                if (registerDialog)
+                {
+                    DialogManager.TryAddDialog(dialogKey, HandleBindingMessage, this);
+                }
+
+                // 10 分钟超时仅清理当前会话 handler，避免误杀用户之后开启的新会话
+                _ = Task.Delay(TimeSpan.FromMinutes(10), timeProvider).ContinueWith(_ =>
+                    DialogManager.RemoveDialog(dialogKey, HandleBindingMessage), TaskScheduler.Default);
+
+                return MarisaPluginTaskState.ToBeContinued;
+            }
+
+            // 非 OAuth 绑定：统一经由 DoBind 写入
+            replyTarget.Reply("绑定成功！");
+            return DoBind(replyTarget, servers[idx]);
+        }
+
         async Task<MarisaPluginTaskState> HandleBindingMessage(Message next)
         {
             switch (stat)
             {
                 case 0:
                 {
-                    if (!int.TryParse(next.Command.Span, out var idx) || idx < 0 || idx >= servers.Length)
+                    CancelMenuTimeout();
+
+                    if (timeProvider.GetUtcNow() - menuStartedAt > TimeSpan.FromMinutes(2))
                     {
-                        next.Reply("错误的序号，会话已关闭");
+                        return MarisaPluginTaskState.Canceled;
+                    }
+
+                    if (!TryParseBindServerSelection(next.Command.ToString(), allowLegacyZero: true, out var idx))
+                    {
+                        next.Reply("错误的序号或名称，会话已关闭。可发送「mai bind 水鱼」或「mai bind 落雪」重新绑定。");
                         return MarisaPluginTaskState.CompletedTask;
                     }
 
-                    if (idx == 0 && DivingFishOAuth.IsConfigured)
-                    {
-                        try
-                        {
-                            if (await GetDataFetcher(DataFetcherType.DivingFish).TestOAuthToken(next.Sender.Id))
-                            {
-                                next.Reply("DivingFish OAuth 绑定成功！（已有有效授权）");
-                                return DoBind(next, servers[idx]);
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            next.Reply($"水鱼 OAuth 暂不可用：{e.Message}");
-                            return MarisaPluginTaskState.CompletedTask;
-                        }
-
-                        if (DivingFishOAuth.CanUseDeviceCode)
-                        {
-                            var device = await DivingFishOAuth.StartDeviceAuthorization(
-                                "maimai",
-                                DeviceBindingLabel(next.Sender.Id));
-                            next.Reply(MessageChain.FromSensitiveText(
-                                $"请打开水鱼授权链接完成绑定（{device.ExpiresIn / 60} 分钟内有效）：\n{device.VerificationUriComplete}\n\n用户码：{device.UserCode}"));
-
-                            stat = 30;
-                            deviceBinding = new DivingFishDeviceBindingSession(message, "maimai", HandleBindingMessage, timeProvider,
-                                qq => GetDataFetcher(DataFetcherType.DivingFish).TestOAuthToken(qq));
-                            _ = deviceBinding.RunAsync(device);
-                            return MarisaPluginTaskState.ToBeContinued;
-                        }
-                    }
-
-                    if (idx == 1 && !string.IsNullOrWhiteSpace(ConfigurationManager.Configuration.Lxns.Oauth.ClientId))
-                    {
-                        // 已有有效 Token → 跳过 OAuth
-                        try
-                        {
-                            if (await GetDataFetcher(DataFetcherType.Lxns).TestOAuthToken(next.Sender.Id))
-                            {
-                                message.Reply("Lxns OAuth 绑定成功！(已授权，跳过认证)");
-                                return DoBind(next, servers[idx]);
-                            }
-                        }
-                        catch (Exception e)
-                        {
-                            message.Reply($"Lxns OAuth 暂不可用：{e.Message}");
-                            return MarisaPluginTaskState.CompletedTask;
-                        }
-
-                        // lxns OAuth 流程：只做 token 获取，绑定写入通过状态机 fall through
-                        var (verifier, challenge) = LxnsOAuth.GeneratePkcePair();
-                        var state = Guid.NewGuid().ToString("N")[..8];
-                        var url = LxnsOAuth.GetAuthorizationUrl(challenge, state);
-                        var shortCode = ShortUrlStore.CreateShortUrl(url);
-                        var shortUrl = ShortUrlStore.GetShortUrl(shortCode);
-
-                        message.Reply(MessageChain.FromSensitiveText(
-                            $"请打开以下链接授权：\n{shortUrl}\n\n授权成功后复制并发送显示的验证码（形如XXXX-XXXX-XXXX）"));
-
-                        oauthVerifier = verifier;
-                        stat = 10;
-
-                        // 10 分钟超时自动清理 dialog
-                        var oauthKey = (message.GroupInfo?.Id, message.Sender.Id);
-                        _ = Task.Delay(TimeSpan.FromMinutes(10)).ContinueWith(_ =>
-                            DialogManager.RemoveDialog(oauthKey));
-
-                        return MarisaPluginTaskState.ToBeContinued;
-                    }
-
-                    // 非 OAuth 绑定：统一经由 DoBind 写入
-                    message.Reply("好了");
-                    return DoBind(next, servers[idx]);
+                    return await StartServerBindingAsync(next, idx, registerDialog: false);
                 }
                 case 10:
                 {
                     var codeInput = next.Command.Trim().ToString();
                     if (!Regex.IsMatch(codeInput, "^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$"))
                     {
-                        next.Reply("验证码格式错误，会话已关闭");
+                        next.Reply("验证码格式错误（应形如 XXXX-XXXX-XXXX），会话已关闭。可发送「mai bind 落雪」重试。");
                         return MarisaPluginTaskState.CompletedTask;
                     }
 
                     try
                     {
-                        var token = await LxnsOAuth.ExchangeCode(next.Command.Trim().ToString(), oauthVerifier!);
+                        var token = await LxnsOAuth.ExchangeCode(codeInput, oauthVerifier!);
                         LxnsTokenStore.SaveToken(next.Sender.Id, token.AccessToken, token.RefreshToken,
                             (int)(token.ExpiresAt - DateTime.UtcNow).TotalSeconds);
 
                         // 授权刚完成也要实测一次：令牌能被玩家接口接受才算绑定成功
                         if (!await GetDataFetcher(DataFetcherType.Lxns).TestOAuthToken(next.Sender.Id))
                         {
-                            next.Reply("Lxns OAuth 授权已完成，但令牌验证未通过，请重新授权");
+                            next.Reply("落雪 OAuth 授权已完成，但令牌验证未通过，请发送「mai bind 落雪」重新授权。");
                             return MarisaPluginTaskState.CompletedTask;
                         }
 
-                        message.Reply("Lxns OAuth 绑定成功！");
+                        next.Reply("落雪（Lxns）OAuth 绑定成功！");
                         return DoBind(next, "lxns");
                     }
                     catch (Exception e)
                     {
-                        next.Reply($"绑定失败: {e.Message}");
+                        next.Reply($"落雪绑定失败：{UserFriendlyErrorFormatter.Format(e, "mai")}");
                         return MarisaPluginTaskState.CompletedTask;
                     }
                 }
                 case 30:
-                    return await deviceBinding!.Confirm(next);
+                {
+                    var confirmMessage = IsTolerantDeviceConfirm(next.Command.ToString())
+                        ? next with { Command = "收到".AsMemory() }
+                        : next;
+                    return await deviceBinding!.Confirm(confirmMessage);
+                }
             }
 
             return MarisaPluginTaskState.CompletedTask;
@@ -234,6 +391,9 @@ public partial class MaiMaiDx
             "落雪：账号详情-个人API密钥\n\n" +
             "建议发送令牌后立即「撤回」消息。";
 
+        RegisterActiveInstance();
+        CurrentSyncPlugin.Value = this;
+
         var arg   = message.Command.Trim().ToString();
         var image = message.MessageChain!.Messages.OfType<MessageDataImage>().FirstOrDefault();
         if (MaiQrCode.IsMatch(arg) || (image != null && arg.Length == 0))
@@ -264,15 +424,15 @@ public partial class MaiMaiDx
         }
 
         // 已登录 MSH 时直接存令牌并导出现有成绩，不再走 NET 好友流程
-        if (fcArg == null && newTokens is { } tokens && MshJwt.TryGetValue(qq, out var jwt))
+        if (fcArg == null && newTokens is { } tokens && TryGetMshJwt(qq, out var jwt))
         {
             RunInBackground(message, async () =>
             {
                 var msh = new MaiScoreHubClient();
-                message.Reply("少女祈祷中...");
+                AckSyncStarted(message);
                 if (!string.IsNullOrWhiteSpace(tokens.Lxns)) await msh.SetTokenAsync(jwt, "lxns", tokens.Lxns);
                 if (!string.IsNullOrWhiteSpace(tokens.DivingFish)) await msh.SetTokenAsync(jwt, "diving-fish", tokens.DivingFish);
-                message.Reply(await ExportToProbers(msh, jwt));
+                await ReplyAfterExportAsync(message, msh, jwt, qq);
             });
             return MarisaPluginTaskState.CompletedTask;
         }
@@ -427,12 +587,21 @@ public partial class MaiMaiDx
         }
     }
 
+    private static void AckSyncStarted(Message message)
+    {
+        message.Reply("少女祈祷中...");
+    }
+
+    private static void ClearSyncAckOnFailure(Message message)
+    {
+    }
+
     [MarisaPluginDoc("把 MSH 中的成绩重新导出到查分器")]
     [MarisaPluginSubCommand(nameof(Sync))]
     [MarisaPluginCommand(true, "重导")]
     private static MarisaPluginTaskState ReExport(Message message)
     {
-        if (!MshJwt.TryGetValue(message.Sender.Id, out var jwt))
+        if (!TryGetMshJwt(message.Sender.Id, out var jwt))
         {
             message.Reply("尚未登录 MSH，请发送「mai 导」并附上二维码。");
             return MarisaPluginTaskState.CompletedTask;
@@ -440,8 +609,8 @@ public partial class MaiMaiDx
 
         RunInBackground(message, async () =>
         {
-            message.Reply("少女祈祷中...");
-            message.Reply(await ExportToProbers(new MaiScoreHubClient(), jwt));
+            AckSyncStarted(message);
+            await ReplyAfterExportAsync(message, new MaiScoreHubClient(), jwt, message.Sender.Id);
         });
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -464,7 +633,8 @@ public partial class MaiMaiDx
             }
             catch (Exception e)
             {
-                message.Reply($"同步失败：{e.Message}。{RetryHint(newTokens)}");
+                ClearSyncAckOnFailure(message);
+                message.Reply($"同步失败：{UserFriendlyErrorFormatter.Format(e, "mai")} {RetryHint(newTokens)}");
             }
             finally
             {
@@ -490,7 +660,7 @@ public partial class MaiMaiDx
 
         var retryHint = RetryHint(newTokens);
 
-        message.Reply("少女祈祷中...");
+        AckSyncStarted(message);
 
         var login = await CreateLoginRequest();
         var announced = false;
@@ -519,7 +689,8 @@ public partial class MaiMaiDx
             {
                 if (++pollFailures < 6) continue;
 
-                message.Reply($"同步中断：连续多次查询任务状态失败（{e.Message}）。稍后{retryHint}");
+                ClearSyncAckOnFailure(message);
+                message.Reply($"同步中断：连续多次查询任务状态失败（{UserFriendlyErrorFormatter.Format(e, "mai")}）。稍后{retryHint}");
                 return;
             }
 
@@ -529,6 +700,7 @@ public partial class MaiMaiDx
 
             if (status.Status is "failed" or "canceled")
             {
+                ClearSyncAckOnFailure(message);
                 if (status.DeadlineExceeded)
                 {
                     message.Reply(sawAcceptance
@@ -545,13 +717,12 @@ public partial class MaiMaiDx
 
             if (!announced && status.Stage == "wait_acceptance" && !string.IsNullOrEmpty(status.BotFriendCode))
             {
-                message.Reply($"已发出好友申请（好友码{login.BotFriendCode}），请尽快到 NET 同意");
+                message.Reply($"已发出好友申请（好友码{status.BotFriendCode}），请尽快到 NET 同意");
                 announced = true;
             }
 
-            // 老用户（已是好友）不会触发好友申请提示，任务也常卡在 send_request 排队；等待超过 30 秒仍无进展时
-            // 一次性告知请求已被受理，避免整段静默后只见超时
-            if (!announced && !queuedNotified && DateTime.UtcNow - waitStart > TimeSpan.FromSeconds(30))
+            // 老用户（已是好友）不会触发好友申请提示，任务也常卡在 send_request 排队；私聊场景等待超过 30 秒告知已受理，群聊不刷屏
+            if (message.Type != MessageType.GroupMessage && !announced && !queuedNotified && DateTime.UtcNow - waitStart > TimeSpan.FromSeconds(30))
             {
                 message.Reply("少女祈祷中...");
                 queuedNotified = true;
@@ -560,6 +731,7 @@ public partial class MaiMaiDx
 
         if (status == null || (!status.Done && string.IsNullOrEmpty(status.Token)))
         {
+            ClearSyncAckOnFailure(message);
             message.Reply(sawAcceptance
                 ? $"等待超时（可能未及时同意好友申请）。同意后{retryHint}"
                 : $"等待超时（服务繁忙，好友申请仍在排队、未能及时处理，与你是否同意无关）。稍后{retryHint}");
@@ -570,11 +742,12 @@ public partial class MaiMaiDx
         var jwt = !string.IsNullOrEmpty(status.Token) ? status.Token! : login.AuthToken;
         if (string.IsNullOrEmpty(jwt))
         {
+            ClearSyncAckOnFailure(message);
             message.Reply("登录完成，但未获取到登录凭据（MSH 的 token 下发方式可能已变更）。请向开发者反馈。");
             return;
         }
 
-        MshJwt[message.Sender.Id] = jwt;
+        SaveMshJwt(message.Sender.Id, jwt);
 
         // 一拿到 JWT 即把令牌存入 MSH：抓分等待可能超时，提前提交可避免本次令牌白费、被迫重发令牌
         if (newTokens is { } t)
@@ -594,7 +767,8 @@ public partial class MaiMaiDx
         }
         catch (Exception e)
         {
-            message.Reply($"同步失败：创建抓分任务未成功（{e.Message}）。{retryHint}");
+            ClearSyncAckOnFailure(message);
+            message.Reply($"同步失败：创建抓分任务未成功（{UserFriendlyErrorFormatter.Format(e, "mai")}）。{retryHint}");
             return;
         }
 
@@ -617,7 +791,8 @@ public partial class MaiMaiDx
             {
                 if (++pollFailures < 6) continue;
 
-                message.Reply($"同步中断：连续多次查询任务状态失败（{e.Message}）。稍后{retryHint}");
+                ClearSyncAckOnFailure(message);
+                message.Reply($"同步中断：连续多次查询任务状态失败（{UserFriendlyErrorFormatter.Format(e, "mai")}）。稍后{retryHint}");
                 return;
             }
 
@@ -629,6 +804,7 @@ public partial class MaiMaiDx
 
             if (job.Status is "failed" or "canceled")
             {
+                ClearSyncAckOnFailure(message);
                 message.Reply(job.DeadlineExceeded
                     ? $"同步失败：MSH 未能在服务端截止前完成成绩抓取，本次任务已结束。稍后{retryHint}"
                     : $"同步失败：{job.Error ?? job.Status}。{retryHint}");
@@ -638,11 +814,12 @@ public partial class MaiMaiDx
 
         if (!crawlDone)
         {
+            ClearSyncAckOnFailure(message);
             message.Reply($"等待超时（服务繁忙，成绩抓取未在限定时间内完成）。稍后{retryHint}");
             return;
         }
 
-        message.Reply(await ExportToProbers(msh, jwt));
+        await ReplyAfterExportAsync(message, msh, jwt, message.Sender.Id);
 
         async Task<MaiScoreHubClient.LoginRequestResult> CreateLoginRequest()
         {
@@ -676,12 +853,14 @@ public partial class MaiMaiDx
             }
             catch (FlurlHttpException e) when (e.StatusCode == 401)
             {
-                MshJwt.TryRemove(message.Sender.Id, out _);
+                ClearSyncAckOnFailure(message);
+                RemoveMshJwt(message.Sender.Id);
                 message.Reply("MSH 登录已失效，请重新发送指令。");
             }
             catch (Exception e)
             {
-                message.Reply($"同步失败：{e.Message}");
+                ClearSyncAckOnFailure(message);
+                message.Reply($"同步失败：{UserFriendlyErrorFormatter.Format(e, "mai")}");
             }
             finally
             {
@@ -695,7 +874,7 @@ public partial class MaiMaiDx
     {
         var qq  = message.Sender.Id;
         var msh = new MaiScoreHubClient();
-        MshJwt.TryGetValue(qq, out var jwt);
+        TryGetMshJwt(qq, out var jwt);
 
         var qr = image == null ? arg : DecodeQr(await image.Url!.GetBytesAsync());
         if (qr == null)
@@ -704,11 +883,11 @@ public partial class MaiMaiDx
             return;
         }
 
-        message.Reply("少女祈祷中...");
+        AckSyncStarted(message);
 
         if (jwt == null || await CreateJob(jwt) is not { } jobId)
         {
-            MshJwt[qq] = await QrLogin();
+            SaveMshJwt(qq, await QrLogin());
             message.Reply("MSH 登录成功。二维码只能使用一次，请生成新的二维码，再发送「mai 导」并附上二维码以同步成绩。");
             return;
         }
@@ -729,21 +908,23 @@ public partial class MaiMaiDx
             {
                 if (++failures < 6) continue;
 
-                message.Reply($"同步中断：连续多次查询任务状态失败（{e.Message}）。任务完成后可发送「mai 导 重导」导出成绩。");
+                ClearSyncAckOnFailure(message);
+                message.Reply($"同步中断：连续多次查询任务状态失败（{UserFriendlyErrorFormatter.Format(e, "mai")}）。任务完成后可发送「mai 导 重导」导出成绩。");
                 return;
             }
 
             if (job.Status == "completed")
             {
-                message.Reply(await ExportToProbers(msh, jwt));
+                await ReplyAfterExportAsync(message, msh, jwt, qq);
                 return;
             }
 
             if (job.Status != "failed") continue;
 
+            ClearSyncAckOnFailure(message);
             if (job.ErrorCode == "CABINET_USER_MISMATCH")
             {
-                MshJwt.TryRemove(qq, out _);
+                RemoveMshJwt(qq);
                 message.Reply($"同步失败：{job.Error}。已退出当前 MSH 账号，请生成新的二维码重新登录。");
             }
             else
@@ -754,6 +935,7 @@ public partial class MaiMaiDx
             return;
         }
 
+        ClearSyncAckOnFailure(message);
         message.Reply("等待超时（成绩抓取未在限定时间内完成）。任务完成后可发送「mai 导 重导」导出成绩。");
         return;
 
@@ -815,8 +997,11 @@ public partial class MaiMaiDx
         }
     }
 
-    /// <summary>把 MSH 当前成绩导出到已配置令牌的查分器，返回回执文本。</summary>
-    private static async Task<string> ExportToProbers(MaiScoreHubClient msh, string jwt)
+    /// <summary>把 MSH 当前成绩导出到已配置令牌的查分器，返回回执文本；成功后立即失效玩家成绩缓存。</summary>
+    private static async Task<string> ExportToProbers(MaiScoreHubClient msh, string jwt, long qq) =>
+        (await ExportToProbersCore(msh, jwt, qq)).Receipt;
+
+    private static async Task<(string Receipt, bool AnySucceeded)> ExportToProbersCore(MaiScoreHubClient msh, string jwt, long qq)
     {
         var profile = await msh.GetProfileAsync(jwt);
 
@@ -826,11 +1011,12 @@ public partial class MaiMaiDx
 
         if (targets.Count == 0)
         {
-            return "成绩已抓取，但尚未配置任何查分器令牌。发送「mai 导 落雪 xxx 水鱼 yyy」完成设置（可只填其中一个，建议发送令牌后立即「撤回」消息）。";
+            return ("成绩已抓取，但尚未配置任何查分器令牌。发送「mai 导 落雪 xxx 水鱼 yyy」完成设置（可只填其中一个，建议发送令牌后立即「撤回」消息）。", false);
         }
 
-        var sb     = new StringBuilder("同步完成：\n");
-        var failed = false;
+        var sb           = new StringBuilder("同步完成：\n");
+        var failed       = false;
+        var anySucceeded = false;
         foreach (var p in targets)
         {
             var name = p == "lxns" ? "落雪" : "水鱼";
@@ -840,18 +1026,36 @@ public partial class MaiMaiDx
                 var r = await msh.ExportAsync(jwt, p);
 
                 sb.AppendLine(r.Success ? $"{name} ✅ 导入 {r.Exported}/{r.Scores} 条" : $"{name} ❌ {r.Message ?? "失败"}");
+                anySucceeded |= r.Success;
                 failed |= !r.Success;
             }
             catch (Exception e)
             {
-                sb.AppendLine($"{name} ❌ {e.Message}");
+                sb.AppendLine($"{name} ❌ {UserFriendlyErrorFormatter.Format(e, "mai")}");
                 failed = true;
             }
         }
 
+        if (anySucceeded && qq > 0)
+        {
+            MaiMaiPlayerScoreCache.Default.Invalidate(qq);
+        }
+
         if (failed) sb.AppendLine("可稍后发送「mai 导 重导」重新导出。");
 
-        return sb.ToString().TrimEnd();
+        return (sb.ToString().TrimEnd(), anySucceeded);
+    }
+
+    private static async Task ReplyAfterExportAsync(Message message, MaiScoreHubClient msh, string jwt, long qq)
+    {
+        var (receipt, anySucceeded) = await ExportToProbersCore(msh, jwt, qq);
+        if (anySucceeded && ResolveActiveSyncInstance() is { } plugin)
+        {
+            await plugin.SendPostSyncSessionReportAsync(message, qq, receipt);
+            return;
+        }
+
+        message.Reply(receipt);
     }
 
     #endregion
@@ -865,6 +1069,7 @@ public partial class MaiMaiDx
     [MarisaPluginCommand("b35")]
     private async Task<MarisaPluginTaskState> B35(Message message)
     {
+        RegisterActiveInstance();
         var player = ResolvePlayer(message, allowUsername: true);
         var (nickname, all) = await player.Fetcher.GetScores(player);
 
@@ -882,7 +1087,9 @@ public partial class MaiMaiDx
             NewScores = scores.Skip(DivingFishDataFetcher.OldScoreLimit).Take(DivingFishDataFetcher.NewScoreLimit).ToList()
         };
 
-        message.Reply(await RenderBest(b35));
+        var theme = ThemeStore.GetUserTheme(player.Qq);
+        var sentId = await message.ReplyWithIdAsync(await RenderBest(b35, theme));
+        RecordBestSnapshot(message, sentId, player, b35, filterTitleOverride: "b35");
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -894,11 +1101,181 @@ public partial class MaiMaiDx
     [MarisaPluginCommand("best", "b50", "查分")]
     private async Task<MarisaPluginTaskState> B50(Message message)
     {
+        RegisterActiveInstance();
         var player = ResolvePlayer(message, allowUsername: true);
 
-        var b50 = await player.Fetcher.GetRating(player);
+        PlayerSnapshotDocument? prevSnapshot = null;
+        if (string.IsNullOrWhiteSpace(player.Username) && player.Qq > 0)
+        {
+            try
+            {
+                prevSnapshot = await SnapshotStore.TryLoadAsync("maimai", player.Qq);
+            }
+            catch
+            {
+                prevSnapshot = null;
+            }
+        }
 
-        message.Reply(await RenderBest(b50));
+        var fetchResult = await FallbackDataFetcher.GetRatingWithFallbackAsync(
+            player,
+            ResolveFallbackFetcher(player),
+            lastKnownRating: prevSnapshot?.Rating);
+        var b50 = fetchResult.Value;
+        var theme = ThemeStore.GetUserTheme(player.Qq);
+        var imgChain = await RenderBest(b50, theme);
+
+        string? footerLine = null;
+        if (fetchResult.UsedFallback)
+        {
+            // Redline: fallback data MUST NOT write PlayerSnapshotStore or trigger diff/Kadai clears.
+            footerLine = string.IsNullOrWhiteSpace(fetchResult.FallbackNotice)
+                ? null
+                : $"⚠ {fetchResult.FallbackNotice}";
+        }
+        else
+        {
+            footerLine = await TryBuildB50LightFooterAndSaveSnapshotAsync(
+                player,
+                b50,
+                prevSnapshot,
+                fetchResult.ActualSource,
+                usedFallback: false);
+        }
+
+        var replyChain = string.IsNullOrWhiteSpace(footerLine)
+            ? imgChain
+            : new MessageChain([.. imgChain.Messages, new MessageDataText($"\n{footerLine}")]);
+
+        var sentId = await message.ReplyWithIdAsync(replyChain);
+        RecordBestSnapshot(message, sentId, player, b50, filterTitleOverride: null,
+            sourceOverride: fetchResult.UsedFallback ? SourceKeyFromProber(fetchResult.ActualSource) : null);
+
+        return MarisaPluginTaskState.CompletedTask;
+    }
+
+    /// <summary>
+    ///     B50 背景主题查看与切换（mai 背景 / mai bg）
+    /// </summary>
+    [MarisaPluginDoc("查看或切换 B50 背景主题（支持 26 款主题与随机）", "[主题名 | 随机]")]
+    [MarisaPluginCommand("背景", "bg")]
+    [MarisaPluginTrigger(typeof(MaiMaiDx), nameof(B50ThemeTrigger))]
+    private async Task<MarisaPluginTaskState> B50Theme(Message message)
+    {
+        RegisterActiveInstance();
+        var qq = message.Sender.Id;
+        var arg = message.Command.Trim().ToString();
+
+        if (arg.Length == 0)
+        {
+            var currentTheme = ThemeStore.GetUserTheme(qq);
+            var sampleCovers = SongDb.SongList
+                .Where(s => s.Id < 100000 && !s.NoCover)
+                .Take(8)
+                .Select(s => s.Id)
+                .ToList();
+            var img = await MaiMaiDraw.DrawB50ThemeGallery(message.Sender.Name, currentTheme, sampleCovers);
+            var currentLabel = currentTheme is null
+                ? "随机主题"
+                : (B50ThemeStore.GetThemeById(currentTheme)?.DisplayName ?? currentTheme);
+            message.Reply(
+                MessageDataImage.FromBase64(img),
+                new MessageDataText(
+                    $"\n当前 B50 背景：{currentLabel}\n" +
+                    "发送「mai 背景 <主题名>」切换（如「mai 背景 CiRCLE」「mai 背景 极光」），发送「mai 背景 随机」恢复随机轮换。"));
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var resolved = B50ThemeStore.ResolveTheme(arg);
+        if (resolved is null)
+        {
+            var examples = string.Join("、", B50ThemeStore.AllThemes.Take(10).Select(t => t.DisplayName));
+            message.Reply(
+                $"未识别的 B50 背景主题「{arg}」。\n" +
+                $"常见主题：{examples} 等共 {B50ThemeStore.AllThemes.Count} 款（或「随机」）。\n" +
+                "发送「mai 背景」查看全部主题预览图。");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        if (resolved.Id == B50ThemeStore.RandomThemeId)
+        {
+            ThemeStore.SetUserTheme(qq, null);
+            message.Reply("已将你的 B50 背景恢复为默认「随机」，发送「mai b50」或任意 B50 指令将随机切换主题。");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        ThemeStore.SetUserTheme(qq, resolved.Id);
+        message.Reply(
+            $"已将你的 B50 背景切换为「{resolved.DisplayName}」（{resolved.Id}），发送「mai b50」或任意 B50 指令即可生效！\n" +
+            "如需恢复默认随机，请发送「mai 背景 随机」。");
+        return MarisaPluginTaskState.CompletedTask;
+    }
+
+    /// <summary>
+    ///     真绝赞 50（非宴谱 101.0000% 谱面按真绝赞数 Top 50）
+    /// </summary>
+    [MarisaPluginDoc("查询真绝赞 50（非宴谱 101.0000% 谱面按真绝赞数 Top 50）", "`查分器的账号名` 或 `@某人` 或 `留空`")]
+    [MarisaPluginCommand("真绝赞50", "真绝赞b50", "真绝赞 50", "真绝赞 b50")]
+    private async Task<MarisaPluginTaskState> TrueBreak50(Message message)
+    {
+        RegisterActiveInstance();
+        var player = ResolvePlayer(message, allowUsername: true);
+
+        PlayerSnapshotDocument? prevSnapshot = null;
+        if (string.IsNullOrWhiteSpace(player.Username) && player.Qq > 0)
+        {
+            try
+            {
+                prevSnapshot = await SnapshotStore.TryLoadAsync("maimai", player.Qq);
+            }
+            catch
+            {
+                prevSnapshot = null;
+            }
+        }
+
+        var fetchResult = await FallbackDataFetcher.GetScoresWithFallbackAsync(
+            player,
+            ResolveFallbackFetcher(player),
+            lastKnownRating: prevSnapshot?.Rating,
+            ratingSelector: data => CalculateB50RatingFromScores(data.Scores));
+
+        var (nickname, scores) = fetchResult.Value;
+        var displayName = !string.IsNullOrWhiteSpace(nickname)
+            ? nickname
+            : (!string.IsNullOrWhiteSpace(player.Username) ? player.Username : $"QQ {player.Qq}");
+        var result = TrueBreak50Calculator.Calculate(scores.Values, SongDb, Ma2CatalogOverride ?? Ma2ChartCatalog.Default);
+
+        if (result.Top50.Count == 0)
+        {
+            var emptyText = result.Total101ChartCount == 0
+                ? $"{displayName} 暂无 101.0000%（AP+）非宴谱成绩，快去拿下第一首理论值吧！"
+                : $"{displayName} 共有 {result.Total101ChartCount} 首 101.0000% 成绩，但暂缺对应 .ma2 谱面数据。";
+            if (fetchResult.UsedFallback && !string.IsNullOrWhiteSpace(fetchResult.FallbackNotice))
+            {
+                emptyText += $"\n⚠ {fetchResult.FallbackNotice}";
+            }
+
+            message.Reply(emptyText);
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var playerRating = CalculateB50RatingFromScores(scores);
+        var theme = ThemeStore.GetUserTheme(player.Qq);
+        var img = await MaiMaiDraw.DrawTrueBreak50(displayName, playerRating, result, theme);
+
+        var replyChain = fetchResult.UsedFallback && !string.IsNullOrWhiteSpace(fetchResult.FallbackNotice)
+            ? new MessageChain(MessageDataImage.FromBase64(img), new MessageDataText($"\n⚠ {fetchResult.FallbackNotice}"))
+            : MessageChain.FromImageB64(img);
+
+        var sentId = await message.ReplyWithIdAsync(replyChain);
+        RecordTrueBreak50Snapshot(
+            message,
+            sentId,
+            player,
+            displayName,
+            SourceKeyFromProber(fetchResult.ActualSource),
+            result);
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -912,6 +1289,7 @@ public partial class MaiMaiDx
             return MarisaPluginTaskState.NoResponse;
         }
 
+        RegisterActiveInstance();
         var charts = PlateData.SelectCharts(query, SongDb.SongList.Where(song => song.Id <= 100000));
 
         if (charts.Count == 0)
@@ -930,9 +1308,66 @@ public partial class MaiMaiDx
             return MarisaPluginTaskState.CompletedTask;
         }
 
-        message.Reply(await RenderBest(b50));
+        var theme = ThemeStore.GetUserTheme(player.Qq);
+        var sentId = await message.ReplyWithIdAsync(await RenderBest(b50, theme));
+        RecordBestSnapshot(message, sentId, player, b50, filterTitleOverride: b50.Title);
 
         return MarisaPluginTaskState.CompletedTask;
+    }
+
+    private void RecordBestSnapshot(
+        Message message,
+        long? sentMessageId,
+        ResolvedPlayer player,
+        DxRating b50,
+        string? filterTitleOverride,
+        string? sourceOverride = null)
+    {
+        if (sentMessageId is not { } msgId) return;
+
+        var source = !string.IsNullOrWhiteSpace(sourceOverride)
+            ? sourceOverride
+            : player.Fetcher switch
+            {
+                LxnsDataFetcher => "lxns",
+                AllNetDataFetcher => "Wahlap",
+                _ => "DivingFish"
+            };
+
+        var snapshot = MaiMaiB50Snapshot.FromDxRating(
+            message.Location,
+            msgId,
+            player.Qq,
+            player.Username,
+            source,
+            b50,
+            SongDb,
+            Stage2TimeProvider.GetUtcNow(),
+            filterTitleOverride);
+
+        MaiMaiPlayerScoreCache.Default.RecordB50Snapshot(snapshot);
+        CardSnapshotStore.Record(message.Location, msgId, snapshot.ToBotCardSnapshot());
+    }
+
+    /// <summary>
+    ///     供 MarisaChat 玩家成绩工具复用的最小玩家解析入口（只查本地绑定，不发网络请求）。
+    /// </summary>
+    internal (ResolvedPlayer Player, string Source) ResolvePlayerForChat(
+        long senderQq,
+        long? targetQq,
+        string? username)
+    {
+        if (!string.IsNullOrWhiteSpace(username))
+        {
+            return (
+                new ResolvedPlayer(senderQq, username.Trim(), false, GetDataFetcher(DataFetcherType.DivingFish)),
+                "DivingFish");
+        }
+
+        var qq = targetQq ?? senderQq;
+        var server = ServerOf(qq);
+        var source = string.IsNullOrWhiteSpace(server) ? "DivingFish" : server;
+        return (new ResolvedPlayer(qq, null, qq == senderQq, GetDataFetcher(qq)), source);
     }
 
     [MarisaPluginDoc("支持按评级、等级、谱面难度和官方定数筛选", "无筛选时分析 B50，如`鸟加 14+ 紫谱 14.8`")]
@@ -1077,7 +1512,7 @@ public partial class MaiMaiDx
     /// 数据随前端更新后旧文件名失效（同 MaiMaiSong.GetImage 的带哈希缓存惯例）。</summary>
     private static MarisaPluginTaskState ReplyDifficultyCurveRank(Message message, string kind, string value)
     {
-        var path = Path.Join(ResourceManager.TempPath, $"CurveRank.{kind}.{value}.{CurveDataHash.Value}.b64");
+        var path = Path.Join(ResourceManager.TempPath, $"CurveRank.{kind}.{value}.{CurveDataHashValue}.b64");
         message.Reply(MessageDataImage.FromBase64(new CacheableText(path,
             () => WebApi.MaiMaiDifficultyCurveRank(kind, value).Result).Value));
         return MarisaPluginTaskState.CompletedTask;
@@ -1349,8 +1784,16 @@ public partial class MaiMaiDx
             .Select((version, index) => $"{index}. {version}"))
         );
 
-        await DialogManager.AddDialogAsync((message.GroupInfo?.Id, message.Sender.Id), async next =>
+        var dialogKey = (message.GroupInfo?.Id, message.Sender.Id);
+        var startedAt = DateTime.UtcNow;
+        Marisa.Plugin.Shared.Dialog.Dialog.MessageHandler handler = null!;
+        handler = async next =>
         {
+            if (DateTime.UtcNow - startedAt > TimeSpan.FromMinutes(2))
+            {
+                return MarisaPluginTaskState.Canceled;
+            }
+
             var command = next.Command.Trim();
 
             if (!int.TryParse(command.Span, out var index) || index < 0 || index >= versions.Length)
@@ -1362,7 +1805,11 @@ public partial class MaiMaiDx
             await ReplyVersionSummary(next, [versions[index]], versions[index]);
 
             return MarisaPluginTaskState.CompletedTask;
-        }, this);
+        };
+
+        await DialogManager.AddDialogAsync(dialogKey, handler, this);
+        _ = Task.Delay(TimeSpan.FromMinutes(2)).ContinueWith(_ =>
+            DialogManager.RemoveDialog(dialogKey, handler), TaskScheduler.Default);
 
         return MarisaPluginTaskState.CompletedTask;
 
@@ -1414,7 +1861,7 @@ public partial class MaiMaiDx
         "范围、目标成绩、谱面难度的顺序不固定。\n" +
         "\n" +
         "范围必须填写；多个范围条件需同时满足，多个谱面难度满足任一即可。\n" +
-        "  · 版本代字：舞 / 真 / 超 / 橙 / 暁 / 熊 / 華 / 鏡 / 彩 等，可加“代”，如 熊代\n" +
+        "  · 版本代字：舞 / 真 / 超 / 橙 / 暁 / 熊 / 華 / 鏡 / 彩 / 丸 / 廻 等，可加“代”，如 熊代、丸代\n" +
         "  · 谱师：例如 翠楼屋。合作名义也会匹配，如 サファ太 vs 翠楼屋\n" +
         "  · 类别：术力口 / V家 / 东方 / 击中 / 流行 / 动漫 / 其他 / 宴会场 / 舞萌 / 复活曲\n" +
         "  · 作曲家：例如 HIMEHINA、DECO*27。合作名义也会匹配\n" +
@@ -1477,11 +1924,13 @@ public partial class MaiMaiDx
         }
 
         var player = ResolvePlayer(message);
-        var (_, scores) = await player.Fetcher.GetScores(player);
+        var (nickname, scores) = await player.Fetcher.GetScores(player);
 
         // 标题原样使用用户输入的命令文本（含"完成表"）。
-        var im = await MaiMaiDraw.DrawPlateProgress(query!, pairs, PlateData.NamePlateCharts(query!, SongDb.SongList), scores, raw.Trim());
-        message.Reply(MessageDataImage.FromBase64(im));
+        var title = raw.Trim();
+        var im = await MaiMaiDraw.DrawPlateProgress(query!, pairs, PlateData.NamePlateCharts(query!, SongDb.SongList), scores, title);
+        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(im));
+        RecordPlateSnapshot(message, sentId, player, nickname, title, query!, pairs, scores);
 
         return MarisaPluginTaskState.CompletedTask;
 
@@ -1599,7 +2048,8 @@ public partial class MaiMaiDx
         }
 
         var row = SaveKadai(player.Qq, goal, filter, picked.Charts, [], message.Sender.Id, message.Sender.Name);
-        message.Reply(await RenderKadai(player.Qq, nickname, scores, [row], picked.ColdStart));
+        var sentId = await message.ReplyWithIdAsync(await RenderKadai(player.Qq, nickname, scores, [row], picked.ColdStart));
+        RecordKadaiSnapshot(message, sentId, player.Qq, nickname, scores, [row]);
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -1609,7 +2059,7 @@ public partial class MaiMaiDx
     private async Task<MarisaPluginTaskState> KadaiShow(Message message)
     {
         var player = ResolvePlayer(message);
-        var rows = LoadKadai(player.Qq);
+        var rows = LoadKadaiForUser(player.Qq);
 
         if (rows.Count == 0)
         {
@@ -1618,7 +2068,8 @@ public partial class MaiMaiDx
         }
 
         var (nickname, scores) = await player.Fetcher.GetScores(player);
-        message.Reply(await RenderKadai(player.Qq, nickname, scores, rows, false));
+        var sentId = await message.ReplyWithIdAsync(await RenderKadai(player.Qq, nickname, scores, rows, false));
+        RecordKadaiSnapshot(message, sentId, player.Qq, nickname, scores, rows);
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -1640,7 +2091,7 @@ public partial class MaiMaiDx
             return MarisaPluginTaskState.CompletedTask;
         }
 
-        var old = LoadKadai(player.Qq).FirstOrDefault(x => x.Goal == goal);
+        var old = LoadKadaiForUser(player.Qq).FirstOrDefault(x => x.Goal == goal);
         if (old == null)
         {
             message.Reply($"没有进行中的{goal.Name()}课题");
@@ -1662,7 +2113,8 @@ public partial class MaiMaiDx
 
         var recent = old.Charts.Concat(old.Recent).Take(6).ToList();
         var saved = SaveKadai(player.Qq, goal, old.Filter, picked.Charts, recent, old.AssignerId, old.AssignerName);
-        message.Reply(await RenderKadai(player.Qq, nickname, scores, [saved], picked.ColdStart));
+        var sentId = await message.ReplyWithIdAsync(await RenderKadai(player.Qq, nickname, scores, [saved], picked.ColdStart));
+        RecordKadaiSnapshot(message, sentId, player.Qq, nickname, scores, [saved]);
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -1752,8 +2204,16 @@ public partial class MaiMaiDx
         }
 
         message.Reply("难度和预期达成率？");
-        await DialogManager.AddDialogAsync((message.GroupInfo?.Id, message.Sender.Id), next =>
+        var dialogKey = (message.GroupInfo?.Id, message.Sender.Id);
+        var startedAt = DateTime.UtcNow;
+        Marisa.Plugin.Shared.Dialog.Dialog.MessageHandler handler = null!;
+        handler = next =>
         {
+            if (DateTime.UtcNow - startedAt > TimeSpan.FromMinutes(2))
+            {
+                return Task.FromResult(MarisaPluginTaskState.Canceled);
+            }
+
             var command = next.Command.Trim();
 
             if (!PlateData.TryStripDifficultyPrefixLoose(command, out var levelIdx, out var rest))
@@ -1772,7 +2232,7 @@ public partial class MaiMaiDx
 
             if (achievement is > 101 or < 0)
             {
-                next.Reply("你查**呢");
+                next.Reply("达成率应在 0% ~ 101% 之间，会话已关闭");
                 return Task.FromResult(MarisaPluginTaskState.CompletedTask);
             }
 
@@ -1784,7 +2244,7 @@ public partial class MaiMaiDx
 
             var (x, y) = song.NoteScore(levelIdx);
 
-            var tolerance = (int)((101 - achievement) / (0.2 * x));
+            var tolerance = x > 0 ? (int)((101 - achievement) / (0.2 * x)) : 0;
             var dxScore = song.Charts[levelIdx].Notes.Sum() * 3;
 
             var dxScores = new[]
@@ -1794,10 +2254,14 @@ public partial class MaiMaiDx
                 .Select(mul => ((int)Math.Ceiling(dxScore * mul), dxScore - (int)Math.Ceiling(dxScore * mul)))
                 .ToArray();
 
+            var breakLine = y > 0 && x > 0
+                ? $"绝赞 50 落相当于粉 {0.25 * y / (0.2 * x):F4} 个 TAP，每 50 落减 {0.25 * y:F4}%\n"
+                : "该谱面不含绝赞（无绝赞加成）\n";
+
             next.Reply(
                 new MessageDataText($"[{MaiMaiSong.LevelNameAll[levelIdx]}] {song.Title} => {achievement:F4}\n"),
                 new MessageDataText($"至多粉 {tolerance} 个 TAP，每个减 {0.2 * x:F4}%\n"),
-                new MessageDataText($"绝赞 50 落相当于粉 {0.25 * y / (0.2 * x):F4} 个 TAP，每 50 落减 {0.25 * y:F4}%\n"),
+                new MessageDataText(breakLine),
                 new MessageDataText($"\nDX分：{dxScore}\n"),
                 new MessageDataText($"★ 最低 {dxScores[0].Item1}(-{dxScores[0].Item2})\n"),
                 new MessageDataText($"★★ 最低 {dxScores[1].Item1}(-{dxScores[1].Item2})\n"),
@@ -1808,8 +2272,11 @@ public partial class MaiMaiDx
                 MessageDataImage.FromBase64(MaiMaiDraw.DrawFaultTable(x, y).ToB64())
             );
             return Task.FromResult(MarisaPluginTaskState.CompletedTask);
-        }, this);
+        };
 
+        await DialogManager.AddDialogAsync(dialogKey, handler, this);
+        _ = Task.Delay(TimeSpan.FromMinutes(2)).ContinueWith(_ =>
+            DialogManager.RemoveDialog(dialogKey, handler), TaskScheduler.Default);
 
         return MarisaPluginTaskState.CompletedTask;
     }
@@ -1820,7 +2287,7 @@ public partial class MaiMaiDx
 
     [MarisaPluginDoc("舞萌 DX2026 版本总结（推荐绑定落雪）", "[编辑|重置]")]
     [MarisaPluginCommand("版本总结", "2026总结", "2026")]
-    private async Task<MarisaPluginTaskState> YearSummary(Message message)
+    private async Task<MarisaPluginTaskState> YearSummary(Message message, IServiceProvider serviceProvider)
     {
         var qq = message.Sender.Id;
         var arg = message.Command.Trim().ToString();
@@ -1840,8 +2307,22 @@ public partial class MaiMaiDx
                         arg.Equals("填表", StringComparison.OrdinalIgnoreCase) ||
                         arg.Equals("设置", StringComparison.OrdinalIgnoreCase);
 
-        var snapshot = await BuildYearSummarySnapshotAsync(qq);
         var hasSaved = YearSummaryStore.Default.TryLoadDraft(qq, out var savedDraft) && savedDraft != null;
+
+        // 需要下发含可写 ?token= 的编辑链接时，先做 P0-3 群聊安全检查（非好友群内引导临时会话，避免无谓建 session 或泄露 token）
+        if (forceEdit || !hasSaved)
+        {
+            var (canDeliver, _, _) = await CheckSensitiveDeliveryAsync(message, serviceProvider);
+            if (!canDeliver)
+            {
+                message.Reply(
+                    "为保护你的版本总结编辑权限，群聊不直接发送专属编辑链接。\n" +
+                    "请点击本 Bot 头像发起「群临时会话」（或添加好友后私聊），再发送「mai 版本总结」获取链接。");
+                return MarisaPluginTaskState.CompletedTask;
+            }
+        }
+
+        var snapshot = await BuildYearSummarySnapshotAsync(qq);
 
         if (!forceEdit && hasSaved)
         {
@@ -1879,11 +2360,19 @@ public partial class MaiMaiDx
         }
         else
         {
-            lines.Add("建议先发送「mai bind」绑定落雪查分器（推荐），可自动载入头像、姓名框、称号、段位与 Rating 走势；当前仍可在网页中手动完善。");
+            lines.Add("建议先发送「mai bind 落雪」绑定落雪查分器（推荐），可自动载入头像、姓名框、称号、段位与 Rating 走势；当前仍可在网页中手动完善。");
         }
 
         lines.Add("编辑完成后可在网页直接导出高清 PNG，或点保存后回群发送「mai 版本总结」出图。");
-        message.Reply(string.Join("\n", lines));
+
+        await DeliverSensitiveLinkAsync(
+            message,
+            serviceProvider,
+            string.Join("\n", lines),
+            groupSentNotice: "舞萌 DX2026 版本总结编辑链接已私聊发送给你，请查收（24 小时内有效）。",
+            groupTempChatGuide:
+                "为保护你的版本总结编辑权限，群聊不直接发送专属编辑链接。\n" +
+                "请点击本 Bot 头像发起「群临时会话」（或添加好友后私聊），再发送「mai 版本总结」获取链接。");
 
         return MarisaPluginTaskState.CompletedTask;
     }

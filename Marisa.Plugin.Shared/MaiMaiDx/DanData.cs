@@ -9,8 +9,8 @@ namespace Marisa.Plugin.Shared.MaiMaiDx;
 /// </summary>
 public static class DanData
 {
-    /// <summary>缺省版本 = 国服现行对应档（1.55 PRiSM PLUS）。</summary>
-    public const string DefaultVersion = "1.55";
+    /// <summary>缺省版本 = 国服现行对应档（1.60 CiRCLE / 舞萌DX 2027）。</summary>
+    public const string DefaultVersion = "1.60";
 
     /// <summary>渲染缓存键的数据指纹：dan_courses.json 内容 MD5，数据更新后旧缓存自然失效。</summary>
     public static string DataHash => DataHashLazy.Value;
@@ -36,8 +36,8 @@ public static class DanData
         ["buddies"]       = "1.40", ["双"]        = "1.40", ["bud"]          = "1.40",
         ["buddies plus"]  = "1.45", ["buddies+"]  = "1.45", ["buddiesplus"]  = "1.45", ["宴"] = "1.45", ["bud+"] = "1.45",
         ["prism"]         = "1.50", ["镜"]        = "1.50", ["鏡"]           = "1.50", ["pri"] = "1.50",
-        ["prism plus"]    = "1.55", ["prism+"]    = "1.55", ["prismplus"]    = "1.55", ["彩"] = "1.55", ["pri+"] = "1.55",
-        ["circle"]        = "1.60", ["丸"]        = "1.60", ["cir"]          = "1.60",
+        ["prism plus"]    = "1.55", ["prism+"]    = "1.55", ["prismplus"]    = "1.55", ["彩"] = "1.55", ["pri+"] = "1.55", ["2026"] = "1.55", ["dx2026"] = "1.55", ["舞萌dx 2026"] = "1.55", ["舞萌2026"] = "1.55",
+        ["circle"]        = "1.60", ["丸"]        = "1.60", ["cir"]          = "1.60", ["2027"] = "1.60", ["dx2027"] = "1.60", ["舞萌dx 2027"] = "1.60", ["舞萌2027"] = "1.60",
         ["circle plus"]   = "1.65", ["circle+"]   = "1.65", ["circleplus"]   = "1.65", ["廻"] = "1.65", ["cir+"] = "1.65",
         ["magical"]       = "1.70",
     };

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using Flurl.Http;
 
@@ -98,7 +99,7 @@ public class MaiScoreHubClient
         var json = await response.GetStringAsync();
         if (response.StatusCode >= 400) throw LoginRequestError(response.StatusCode, json);
 
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseJsonObjectOrThrow(json, response.StatusCode, "登录请求");
         var root  = doc.RootElement;
         var jobId = S(root, "jobId") ?? "";
         if (jobId.Length == 0) throw new InvalidOperationException("MSH 登录响应缺少任务编号");
@@ -163,7 +164,7 @@ public class MaiScoreHubClient
     {
         var json = await Req($"/auth/login-requests/{jobId}").GetStringAsync();
 
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseJsonObjectOrThrow(json, 200, "查询登录状态");
         var root = doc.RootElement;
 
         var status = S(root, "status") ?? "";
@@ -208,13 +209,13 @@ public class MaiScoreHubClient
             .PostJsonAsync(new { jobType = "update_score", friendshipJobId });
 
         var json = await resp.GetStringAsync();
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-
         if (resp.StatusCode >= 400)
         {
-            throw new InvalidOperationException(S(root, "message") ?? S(root, "error") ?? $"HTTP {resp.StatusCode}");
+            throw new InvalidOperationException(ReadErrorText(json, resp.StatusCode));
         }
+
+        using var doc = ParseJsonObjectOrThrow(json, resp.StatusCode, "创建抓分任务");
+        var root = doc.RootElement;
 
         var jobId = S(root, "jobId");
         if (string.IsNullOrEmpty(jobId)) throw new InvalidOperationException("创建抓分任务失败（响应中无任务号）");
@@ -230,7 +231,7 @@ public class MaiScoreHubClient
     {
         var json = await Authed($"/me/dxnet-jobs/{jobId}", jwt).GetStringAsync();
 
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseJsonObjectOrThrow(json, 200, "查询抓分状态");
         var root = doc.RootElement;
 
         return new JobResult(
@@ -251,9 +252,11 @@ public class MaiScoreHubClient
             .AllowHttpStatus("400-499")
             .PostJsonAsync(new { qrCode });
 
-        using var doc = JsonDocument.Parse(await resp.GetStringAsync());
+        var body = await resp.GetStringAsync();
+        if (resp.StatusCode >= 400) throw ApiErrorFromBody(resp.StatusCode, body);
+
+        using var doc = ParseJsonObjectOrThrow(body, resp.StatusCode, "二维码登录");
         var root = doc.RootElement;
-        if (resp.StatusCode >= 400) throw ApiError(resp.StatusCode, root);
 
         return new QrLoginResult(S(root, "token"), S(root, "attemptId"));
     }
@@ -263,7 +266,7 @@ public class MaiScoreHubClient
     {
         var json = await Req($"/auth/qr-login/{attemptId}").GetStringAsync();
 
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseJsonObjectOrThrow(json, 200, "查询二维码登录状态");
         var root = doc.RootElement;
 
         return new QrLoginStatusResult(S(root, "status") ?? "", S(root, "token"), S(root, "error"));
@@ -276,9 +279,11 @@ public class MaiScoreHubClient
             .AllowHttpStatus("400-499")
             .PostJsonAsync(new { qrCode });
 
-        using var doc = JsonDocument.Parse(await resp.GetStringAsync());
+        var body = await resp.GetStringAsync();
+        if (resp.StatusCode >= 400) throw ApiErrorFromBody(resp.StatusCode, body);
+
+        using var doc = ParseJsonObjectOrThrow(body, resp.StatusCode, "创建机台抓分任务");
         var root = doc.RootElement;
-        if (resp.StatusCode >= 400) throw ApiError(resp.StatusCode, root);
 
         return S(root, "jobId") ?? throw new InvalidOperationException("创建抓分任务失败（响应中无任务号）");
     }
@@ -288,7 +293,7 @@ public class MaiScoreHubClient
     {
         var json = await Authed($"/me/cabinet-score-jobs/{jobId}", jwt).GetStringAsync();
 
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseJsonObjectOrThrow(json, 200, "查询机台抓分状态");
         var root = doc.RootElement;
 
         return root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
@@ -301,7 +306,7 @@ public class MaiScoreHubClient
     {
         var json = await Authed("/me", jwt).GetStringAsync();
 
-        using var doc = JsonDocument.Parse(json);
+        using var doc = ParseJsonObjectOrThrow(json, 200, "读取账号配置");
         var root = doc.RootElement;
 
         bool B(string k) => root.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
@@ -340,13 +345,12 @@ public class MaiScoreHubClient
 
         if (resp.StatusCode >= 400)
         {
-            using var err = JsonDocument.Parse(json);
-            return new ExportResult(false, 0, 0, S(err.RootElement, "message") ?? S(err.RootElement, "error") ?? $"HTTP {resp.StatusCode}");
+            return new ExportResult(false, 0, 0, ReadErrorText(json, resp.StatusCode));
         }
 
         string exportJobId;
         {
-            using var doc = JsonDocument.Parse(json);
+            using var doc = ParseJsonObjectOrThrow(json, resp.StatusCode, "创建导出任务");
             var root = doc.RootElement;
             if (TryParseExportJob(root, prober, out var immediate)) return immediate;
             exportJobId = S(root, "exportJobId") ?? "";
@@ -364,17 +368,15 @@ public class MaiScoreHubClient
             string body;
             try
             {
-                body     = await Authed($"/me/sync/prober-export-jobs/{exportJobId}", jwt).GetStringAsync();
+                body = await Authed($"/me/sync/prober-export-jobs/{exportJobId}", jwt).GetStringAsync();
+                using var doc = ParseJsonObjectOrThrow(body, 200, "查询导出状态");
                 failures = 0;
+                if (TryParseExportJob(doc.RootElement, prober, out var result)) return result;
             }
             catch
             {
                 if (++failures >= 6) return new ExportResult(false, 0, 0, "查询导出任务状态失败");
-                continue;
             }
-
-            using var doc = JsonDocument.Parse(body);
-            if (TryParseExportJob(doc.RootElement, prober, out var result)) return result;
         }
 
         return new ExportResult(false, 0, 0, "导出任务等待超时");
@@ -405,6 +407,68 @@ public class MaiScoreHubClient
 
         result = new ExportResult(status == "completed", 0, 0, S(job, "error") ?? status);
         return true;
+    }
+
+    private static JsonDocument ParseJsonObjectOrThrow(string body, int statusCode, string operation)
+    {
+        try
+        {
+            var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                doc.Dispose();
+                throw new ProberFailureException(
+                    ProberSource.MaiScoreHub,
+                    ProberFailureKind.InvalidResponse,
+                    $"MSH {operation}返回了异常响应（非 JSON 对象，HTTP {statusCode}）",
+                    (HttpStatusCode)statusCode);
+            }
+
+            return doc;
+        }
+        catch (JsonException e)
+        {
+            throw new ProberFailureException(
+                ProberSource.MaiScoreHub,
+                ProberFailureKind.InvalidResponse,
+                $"MSH {operation}返回了非 JSON 响应（HTTP {statusCode}，服务可能正在维护）",
+                (HttpStatusCode)statusCode,
+                innerException: e);
+        }
+    }
+
+    private static string ReadErrorText(string body, int statusCode)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                return S(doc.RootElement, "message") ?? S(doc.RootElement, "error") ?? $"HTTP {statusCode}";
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return $"MSH 返回异常（HTTP {statusCode}）";
+    }
+
+    private static MaiScoreHubApiException ApiErrorFromBody(int statusCode, string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                return ApiError(statusCode, doc.RootElement);
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return new MaiScoreHubApiException(statusCode, null, $"MSH 返回异常（HTTP {statusCode}）");
     }
 
     private static MaiScoreHubApiException ApiError(int statusCode, JsonElement root) =>

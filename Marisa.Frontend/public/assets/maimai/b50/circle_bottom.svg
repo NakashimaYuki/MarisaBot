@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2200 520" width="2200" height="520" fill="none">
+  <defs>
+    <linearGradient id="botWave1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff5eb5" stop-opacity="0.5"/>
+      <stop offset="35%" stop-color="#ff8fd4" stop-opacity="0.42"/>
+      <stop offset="68%" stop-color="#7cdbff" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#ff62b8" stop-opacity="0.52"/>
+    </linearGradient>
+    <linearGradient id="botWave2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff49ab" stop-opacity="0.62"/>
+      <stop offset="50%" stop-color="#ff85ce" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#ff49ab" stop-opacity="0.62"/>
+    </linearGradient>
+    <linearGradient id="eqBarCyan" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6ce8ff" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#58b8ff" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="eqBarPink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff4da6" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ff99d6" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="eqBarYellow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe45c" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#ff9cd8" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Large festive CiRCLE concentric arcs rising from bottom corners -->
+  <g stroke-linecap="round">
+    <circle cx="180" cy="490" r="190" stroke="#ffffff" stroke-opacity="0.48" stroke-width="5"/>
+    <circle cx="180" cy="490" r="295" stroke="#ffffff" stroke-opacity="0.28" stroke-width="3"/>
+    <circle cx="180" cy="490" r="415" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2.5" stroke-dasharray="22 14"/>
+
+    <circle cx="2020" cy="480" r="180" stroke="#ffffff" stroke-opacity="0.48" stroke-width="5"/>
+    <circle cx="2020" cy="480" r="285" stroke="#ffffff" stroke-opacity="0.28" stroke-width="3"/>
+    <circle cx="2020" cy="480" r="405" stroke="#ffffff" stroke-opacity="0.18" stroke-width="2.5" stroke-dasharray="24 14"/>
+  </g>
+
+  <!-- Stylized pastel arcade pop-city / equalizer rhythm silhouette along the bottom -->
+  <g>
+    <rect x="290" y="340" width="44" height="180" rx="14" fill="url(#eqBarCyan)"/>
+    <rect x="352" y="304" width="54" height="216" rx="14" fill="url(#eqBarPink)"/>
+    <rect x="424" y="356" width="40" height="164" rx="14" fill="url(#eqBarYellow)"/>
+    <rect x="482" y="322" width="58" height="198" rx="14" fill="url(#eqBarCyan)"/>
+    <rect x="558" y="368" width="44" height="152" rx="14" fill="url(#eqBarPink)"/>
+
+    <rect x="920" y="362" width="46" height="158" rx="14" fill="url(#eqBarYellow)"/>
+    <rect x="984" y="326" width="58" height="194" rx="14" fill="url(#eqBarCyan)"/>
+    <rect x="1060" y="302" width="64" height="218" rx="16" fill="url(#eqBarPink)"/>
+    <rect x="1142" y="336" width="52" height="184" rx="14" fill="url(#eqBarCyan)"/>
+    <rect x="1212" y="366" width="44" height="154" rx="14" fill="url(#eqBarYellow)"/>
+
+    <rect x="1596" y="364" width="44" height="156" rx="14" fill="url(#eqBarPink)"/>
+    <rect x="1658" y="318" width="56" height="202" rx="14" fill="url(#eqBarCyan)"/>
+    <rect x="1732" y="348" width="42" height="172" rx="14" fill="url(#eqBarYellow)"/>
+    <rect x="1792" y="306" width="54" height="214" rx="14" fill="url(#eqBarPink)"/>
+    <rect x="1864" y="342" width="44" height="178" rx="14" fill="url(#eqBarCyan)"/>
+  </g>
+
+  <!-- Sweeping pastel wave ribbons -->
+  <path d="M0 412 Q360 356 740 402 T1480 392 T2200 406 L2200 520 L0 520 Z" fill="url(#botWave1)"/>
+  <path d="M0 452 Q440 412 880 448 T1760 438 T2200 454 L2200 520 L0 520 Z" fill="url(#botWave2)"/>
+  <path d="M0 452 Q440 412 880 448 T1760 438 T2200 454" stroke="#ffffff" stroke-opacity="0.72" stroke-width="4" fill="none"/>
+
+  <!-- Bottom playful confetti & sparkles -->
+  <g>
+    <circle cx="670" cy="404" r="10" fill="#ffffff" fill-opacity="0.75"/>
+    <circle cx="812" cy="436" r="8" fill="#ffe44d" fill-opacity="0.88"/>
+    <circle cx="1364" cy="422" r="9" fill="#63e6ff" fill-opacity="0.85"/>
+    <circle cx="1496" cy="396" r="7" fill="#ffffff" fill-opacity="0.8"/>
+    <path d="M120 352 L125 365 L138 370 L125 375 L120 388 L115 375 L102 370 L115 365 Z" fill="#ffffff" fill-opacity="0.85"/>
+    <path d="M2068 334 L2073 347 L2086 352 L2073 357 L2068 370 L2063 357 L2050 352 L2063 347 Z" fill="#ffffff" fill-opacity="0.85"/>
+  </g>
+</svg>

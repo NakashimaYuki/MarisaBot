@@ -119,8 +119,9 @@ public class MaiMaiDxPlateDataTest
     [TestCase("镜将完成表",   new[] { "maimai でらっくす PRiSM" })] // 简体镜
     [TestCase("鏡将完成表",   new[] { "maimai でらっくす PRiSM" })]
     [TestCase("彩将完成表",   new[] { "maimai でらっくす PRiSM PLUS" })]
-    [TestCase("丸将完成表",   new[] { "maimai でらっくす CiRCLE" })]
-    [TestCase("廻将完成表",   new[] { "maimai でらっくす CiRCLE PLUS" })]
+    [TestCase("丸将完成表",   new[] { "maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS" })]
+    [TestCase("廻将完成表",   new[] { "maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS" })]
+    [TestCase("回将完成表",   new[] { "maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS" })]
     [TestCase("辉将完成表",   new[] { "maimai FiNALE" })]    // 简体辉
     [TestCase("輝将完成表",   new[] { "maimai FiNALE" })]
     [TestCase("真将完成表",   new[] { "maimai", "maimai PLUS" })] // 真双 from
@@ -274,16 +275,21 @@ public class MaiMaiDxPlateDataTest
 
     [TestCase("丸将完成表",   "丸")]
     [TestCase("丸代神完成表", "丸")]
+    [TestCase("廻将完成表",   "廻")]
+    [TestCase("廻代神完成表", "廻")]
+    [TestCase("回将完成表",   "回")]
+    [TestCase("回代神完成表", "回")]
     public void ParsesCirclePlateWithOptionalDaiSuffix(string raw, string kanji)
     {
         var plate = MustParse(raw).Selectors.OfType<PlateData.Selector.Plate>().Single();
         Assert.That(plate.Kanji, Is.EqualTo(kanji));
-        Assert.That(plate.Versions, Is.EqualTo(new[] { "maimai でらっくす CiRCLE" }));
+        Assert.That(plate.Versions, Is.EqualTo(new[] { "maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS" }));
     }
 
-    [TestCase("丸", 90001L)]
-    [TestCase("廻", 90002L)]
-    public void CirclePlateAliasesDoNotSelectMagicalSongs(string kanji, long expectedId)
+    [TestCase("丸")]
+    [TestCase("廻")]
+    [TestCase("回")]
+    public void CirclePlateAliasesSelectCombinedDx2027AndExcludeMagicalSongs(string kanji)
     {
         var songs = new[]
         {
@@ -293,7 +299,7 @@ public class MaiMaiDxPlateDataTest
         };
         var query = MustParse($"{kanji}神完成表");
         Assert.That(PlateData.SelectCharts(query, songs).Select(x => (x.Song.Id, x.LevelIdx)),
-            Is.EqualTo(new[] { (expectedId, 3) }));
+            Is.EqualTo(new[] { (90001L, 3), (90002L, 3) }));
         Assert.That(PlateData.PlateVersionMap.Values.SelectMany(x => x),
             Does.Not.Contain("maimai でらっくす MAGiCAL"));
     }
@@ -1598,10 +1604,18 @@ public class MaiMaiDxPlateDataTest
     [TestCase("镜将完成表", "UI_Plate_559102.png")]
     [TestCase("彩将完成表", "UI_Plate_609102.png")]
     [TestCase("彩舞舞完成表", "UI_Plate_609104.png")]
+    [TestCase("丸极完成表", "UI_Plate_659101.png")]
+    [TestCase("丸将完成表", "UI_Plate_659102.png")]
+    [TestCase("丸神完成表", "UI_Plate_659103.png")]
+    [TestCase("丸舞舞完成表", "UI_Plate_659104.png")]
     [TestCase("廻极完成表", "UI_Plate_709101.png")]
     [TestCase("廻将完成表", "UI_Plate_709102.png")]
     [TestCase("廻神完成表", "UI_Plate_709103.png")]
     [TestCase("廻舞舞完成表", "UI_Plate_709104.png")]
+    [TestCase("回极完成表",   "UI_Plate_709101.png")]
+    [TestCase("回将完成表",   "UI_Plate_709102.png")]
+    [TestCase("回神完成表",   "UI_Plate_709103.png")]
+    [TestCase("回舞舞完成表", "UI_Plate_709104.png")]
     public void NamePlateImageResolves(string raw, string expected)
     {
         Assert.That(PlateData.NamePlateImage(MustParse(raw)), Is.EqualTo(expected));
@@ -1612,7 +1626,6 @@ public class MaiMaiDxPlateDataTest
     [TestCase("霸者神完成表")]    // 覆盖固有阈值后不再是「霸者」姓名框
     [TestCase("镜代V家将完成表")] // 多 selector 不出牌
     [TestCase("翠楼屋将完成表")]  // 非版本代字查询
-    [TestCase("丸将完成表")]      // 当前资源未收录 CiRCLE 姓名框。
     public void NamePlateImageAbsent(string raw)
     {
         Assert.That(PlateData.NamePlateImage(MustParse(raw)), Is.Null);

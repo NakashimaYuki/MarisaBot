@@ -73,9 +73,9 @@ public class MaiMaiSong : Song
         !File.Exists($"{ResourceManager.ResourcePath}/cover/{Id}.jpg") &&
         !File.Exists($"{ResourceManager.ResourcePath}/cover/{Id}.png");
 
-    public int Ra(int idx, double achievement)
+    public int Ra(int idx, double achievement, string? fc = null)
     {
-        return SongScore.Ra(achievement, Constants[idx]);
+        return SongScore.Ra(achievement, Constants[idx], fc);
     }
 
     public override string MaxLevel()
@@ -93,8 +93,9 @@ public class MaiMaiSong : Song
         var touch  = Type == "DX" ? notes[3] : 0;
         var @break = notes.Last();
 
-        var x = 100.0 / (tap + 2 * hold + 3 * slide + 5 * @break + touch);
-        var y = 1.0 / @break;
+        var totalWeight = tap + 2 * hold + 3 * slide + 5 * @break + touch;
+        var x = totalWeight > 0 ? 100.0 / totalWeight : 0.0;
+        var y = @break > 0 ? 1.0 / @break : 0.0;
         return (x, y);
     }
 

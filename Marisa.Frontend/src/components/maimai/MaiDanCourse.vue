@@ -17,17 +17,17 @@
 
         <!-- ── section divider ── -->
         <div class="flex items-center gap-4 mt-5 mb-3">
-            <span class="font-rodin text-[20px] tracking-[0.28em] text-white/70 whitespace-nowrap">DAN COURSE</span>
-            <div class="flex-1 h-[2px] rounded-full bg-white/20"></div>
+            <span class="font-rodin text-[20px] tracking-[0.28em] text-white/85 whitespace-nowrap">DAN COURSE</span>
+            <div class="flex-1 h-[2px] rounded-full bg-white/25"></div>
         </div>
 
         <!-- ── 判定规则行 ── -->
         <div class="flex items-center gap-2.5 mb-4">
-            <span class="rule-chip"><img :src="lifeIcon" alt="" class="h-[17px] inline-block align-[-3px] mr-[2px]">LIFE <b class="tabular-nums">{{ course.life }}</b></span>
+            <span class="rule-chip"><img :src="lifeIcon" alt="" class="h-[19px] inline-block align-[-3px] mr-[3px]">LIFE <b class="tabular-nums">{{ course.life }}</b></span>
             <span class="rule-chip">回复 <b class="tabular-nums">+{{ course.recover }}</b></span>
             <div class="flex-1"></div>
             <span v-for="d in damages" :key="d.label" class="dmg-box">
-                <img :src="d.box" :alt="d.label" class="h-[26px]">
+                <img :src="d.box" :alt="d.label" class="h-[30px]">
                 <b class="dmg-num tabular-nums">−{{ d.value }}</b>
             </span>
         </div>
@@ -94,12 +94,14 @@ const VER_META: Record<string, { name: string; code: number; trim: number }> = {
     '1.70': {name: 'MAGiCAL',       code: 270, trim: 40},
 }
 const LOGO_FALLBACK = '/assets/maimai/version/maimaidx.png'
-const FUTURE_VERSIONS = ['1.60', '1.65', '1.70']
+const FUTURE_VERSIONS = ['1.65', '1.70']
 const FUTURE_LABEL = '未来版本'
 
 const route = useRoute()
-const ver  = String(route.query.ver ?? '1.55')
-const dani = String(route.query.dani ?? '')
+const isDemo = route.query.demo !== undefined
+const demoMode = typeof route.query.demo === 'string' ? route.query.demo.trim() : ''
+const ver  = String(route.query.ver ?? (isDemo && demoMode === 'future' ? '1.65' : '1.60'))
+const dani = String(route.query.dani ?? (isDemo ? (demoMode && demoMode !== '1' && demoMode !== 'true' && demoMode !== 'future' ? demoMode : '真十段') : ''))
 
 const course = ref<DanCourse | null>(null)
 const loaded = ref(false)
@@ -143,22 +145,25 @@ function diffColor(s: DanSong) { return DIFF_COLORS[s.diffIdx] ?? '#999' }
 <style scoped lang="postcss" src="@/assets/css/maimai/song_card.pcss"/>
 
 <style scoped lang="postcss">
-.future-chip { font-family: 'Microsoft YaHei', sans-serif; font-weight: bold; font-size: 13px; padding: 3px 12px; border: 2px solid; border-radius: 9999px; background: rgba(8,8,16,0.4); white-space: nowrap; }
+.future-chip { font-family: 'Microsoft YaHei', sans-serif; font-weight: bold; font-size: 14px; padding: 4px 14px; border: 2px solid; border-radius: 9999px; background: rgba(8,8,16,0.58); white-space: nowrap; }
 
-.ver-name { font-family: 'SEGA NewRodin','LXGW WenKai',sans-serif; font-weight: 700; font-size: 26px; color: rgba(255,255,255,0.65); text-shadow: 0 2px 4px rgba(0,0,0,0.4); white-space: nowrap; }
+.ver-name { font-family: 'SEGA NewRodin','Microsoft YaHei','PingFang SC',sans-serif; font-weight: 700; font-size: 26px; color: rgba(255,255,255,0.85); text-shadow: 0 2px 4px rgba(0,0,0,0.45); white-space: nowrap; }
 
-.rule-chip { font-family: 'Torus','Microsoft YaHei',sans-serif; font-size: 13px; font-weight: bold; color: rgba(255,255,255,0.7); padding: 3px 11px; border-radius: 9999px; background: rgba(255,255,255,0.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); white-space: nowrap; }
+.rule-chip { font-family: 'Torus','Microsoft YaHei',sans-serif; font-size: 15px; font-weight: bold; color: rgba(255,255,255,0.88); padding: 4px 13px; border-radius: 9999px; background: rgba(255,255,255,0.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22); white-space: nowrap; }
 .rule-chip b { color: #fff; font-weight: 900; }
 
 /* 官方扣血胶囊（104×24）：数值叠加在右段心形侧 */
 .dmg-box { position: relative; display: inline-block; line-height: 0; }
-.dmg-num { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); font-family: 'Torus',sans-serif; font-size: 13px; font-weight: 900; color: #fff; line-height: 1; }
+.dmg-num { position: absolute; top: 50%; right: 11px; transform: translateY(-50%); font-family: 'Torus',sans-serif; font-size: 15px; font-weight: 900; color: #fff; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,0.45); }
 
-.track-row { display: flex; align-items: center; gap: 16px; padding: 10px 16px 10px 12px; border-radius: 18px; background: rgba(255,255,255,0.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.07); }
-.track-no { font-size: 26px; font-weight: 900; color: rgba(255,255,255,0.35); width: 24px; text-align: center; }
-.t-title { font-family: 'SEGA NewRodin','LXGW WenKai',sans-serif; font-weight: 700; font-size: 23px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t-artist { font-family: 'Torus','SEGA Maru Gothic','LXGW WenKai',sans-serif; font-weight: bold; font-size: 14px; color: rgba(255,255,255,0.55); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.diff-chip { display: inline-block; font-family: 'SEGA NewRodin','LXGW WenKai',sans-serif; font-size: 15px; font-weight: 900; padding: 2px 12px; border: 2px solid; border-radius: 9999px; background: rgba(8,8,16,0.4); white-space: nowrap; }
-.t-charter { font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 12.5px; color: rgba(255,255,255,0.45); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.track-row { display: flex; align-items: center; gap: 16px; padding: 10px 16px 10px 12px; border-radius: 18px; background: rgba(255,255,255,0.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.11); }
+.track-no { font-size: 26px; font-weight: 900; color: rgba(255,255,255,0.72); width: 24px; text-align: center; }
+.t-title { font-family: 'SEGA NewRodin','Microsoft YaHei','PingFang SC',sans-serif; font-weight: 700; font-size: 23px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-artist { font-family: 'Torus','SEGA Maru Gothic','Microsoft YaHei','PingFang SC',sans-serif; font-weight: bold; font-size: 15px; color: rgba(255,255,255,0.80); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diff-chip { display: inline-block; font-family: 'SEGA NewRodin','Microsoft YaHei','PingFang SC',sans-serif; font-size: 16px; font-weight: 900; padding: 3px 13px; border: 2px solid; border-radius: 9999px; background: rgba(8,8,16,0.58); white-space: nowrap; }
+.t-charter { font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 14px; color: rgba(255,255,255,0.78); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+
+.foot-note { font-size: 14px; color: rgba(255,255,255,0.74); letter-spacing: 0.02em; }
+.footer-text { font-size: 14px; color: rgba(255,255,255,0.74); letter-spacing: 0.28em; }
 
 </style>

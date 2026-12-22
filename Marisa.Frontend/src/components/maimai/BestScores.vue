@@ -2,19 +2,19 @@
     <template v-if="data_fetched">
         <div class="best-shell relative overflow-hidden" :class="`theme-${theme}`" v-if="err_msg === ''">
             <div v-if="theme === 'collage'" class="absolute inset-0 pointer-events-none bg-collage">
-                <img v-for="c in [...json.charts.dx, ...json.charts.sd].slice(0, 30)" :key="c.song_id + '-' + c.level_index" :src="`/assets/maimai/cover/${c.song_id}.png`" alt="">
+                <img v-for="c in collageCovers" :key="c.key" :src="`/assets/maimai/cover/${c.songId}.png`" alt="" @error="onCoverError">
             </div>
             <div class="absolute inset-0 pointer-events-none mai-deco-bg"></div>
 
             <div class="relative w-best px-card-x font-osu-web">
                 <header class="flex items-center gap-10 pt-12 pb-12">
-                    <img src="/assets/maimai/pic/logo_prism.png" alt="" class="logo"/>
+                    <img src="/assets/maimai/pic/logo_circle.png" alt="maimai DX CiRCLE" class="logo"/>
 
                     <div class="player-card">
                         <div class="eyebrow" :style="{ fontSize: subtitleFontSize }">{{ subtitle }}</div>
 
                         <div class="nick-cell">
-                            <div class="nick" :class="[`t${ratingTier}`, { rainbow: total_ra >= 15000, banded: total_ra >= 16000 }]" :style="{ fontSize: nicknameFontSize, ...NICK_SHADOWS }">
+                            <div class="nick" :class="[`t${ratingTier}`, { rainbow: displayRatingForTier >= 15000, banded: displayRatingForTier >= 16000 }]" :style="{ fontSize: nicknameFontSize, ...NICK_SHADOWS }">
                                 <span v-for="layer in ['sticker', 'outline', 'fill']" :key="layer" :class="`nick-${layer}`">
                                     <span v-for="(ch, i) in nicknameChars" :key="i" :class="`c${i % 6}`">{{ ch }}</span>
                                 </span>
@@ -22,33 +22,57 @@
                         </div>
 
                         <div class="rating-col">
-                            <div class="rating" :class="`r${ratingTier}`">
-                                <small>DX RATING<span v-if="ratingStars" class="stars"><i v-for="n in ratingStars" :key="n"></i></span></small>
-                                <b>{{ total_ra }}</b>
-                            </div>
-                            <div v-if="!json.merged" class="breakdown">
-                                <span class="tag old">B35</span><b>{{ ra_old }}</b>
-                                <span class="plus">+</span>
-                                <span class="tag new">B15</span><b>{{ ra_new }}</b>
-                            </div>
+                            <template v-if="isTrueBreakMode">
+                                <div class="rating tb-kpi">
+                                    <small class="tb-kpi-tag">真绝赞 50</small>
+                                    <b>{{ top50TrueBreakTotal }}</b>
+                                </div>
+                                <div class="tb-submeta">
+                                    <span class="tb-chip">全号 101%</span>
+                                    <span>共</span><b>{{ all101Count }}</b><span>谱</span>
+                                    <span class="tb-sep">·</span>
+                                    <span>总真绝赞</span><b>{{ all101Total }}</b>
+                                </div>
+                            </template>
+                            <template v-else>
+                                <div class="rating" :class="`r${ratingTier}`">
+                                    <small>DX RATING<span v-if="ratingStars" class="stars"><i v-for="n in ratingStars" :key="n"></i></span></small>
+                                    <b>{{ total_ra }}</b>
+                                </div>
+                                <div v-if="!json.merged" class="breakdown">
+                                    <span class="tag old">B35</span><b>{{ ra_old }}</b>
+                                    <span class="plus">+</span>
+                                    <span class="tag new">B15</span><b>{{ ra_new }}</b>
+                                </div>
+                            </template>
                         </div>
                     </div>
                 </header>
 
                 <section v-for="sec in sections" :key="sec.tag" class="pb-14">
                     <div class="sec-head">
-                        <span class="sec-tag" :style="{ background: sec.color }">{{ sec.tag }}</span>
+                        <span class="sec-tag" :class="{'sec-tag-zh': isTrueBreakMode}" :style="{ background: sec.color }">{{ sec.tag }}</span>
                         <span v-if="sec.label" class="sec-label">{{ sec.label }}</span>
                         <div class="sec-rule"></div>
                         <span class="sec-stat"><small>AVG</small>{{ sec.avg }}</span>
                         <span class="sec-stat total"><small>TOTAL</small>{{ sec.total }}</span>
                     </div>
                     <div class="grid grid-cols-5-maimai gap-card">
-                        <score-card v-for="(data, i) in sec.charts" :key="i" :score="data" :index="i + 1"/>
+                        <score-card
+                            v-for="(data, i) in sec.charts"
+                            :key="`${data.song_id}-${data.level_index}-${i}`"
+                            :score="data"
+                            :index="i + 1"
+                            :mode="isTrueBreakMode ? 'true_break' : 'best'"
+                        />
                     </div>
                 </section>
 
-                <footer class="pb-10 -mt-4 flex justify-end"><span class="footer-text">GENERATED BY MARISABOT</span></footer>
+                <footer class="pb-10 -mt-4 flex items-center justify-between gap-4">
+                    <span v-if="hasFallbackBreak" class="footer-text footer-note">* 未命中 .ma2 谱面，按总绝赞数回退计算</span>
+                    <span v-else></span>
+                    <span class="footer-text">GENERATED BY MARISABOT</span>
+                </footer>
             </div>
         </div>
         <div v-else class="w-[1000px] h-[700px] flex items-center justify-center bg-red-600">
@@ -66,15 +90,14 @@ import {useRoute} from "vue-router";
 
 import ScoreCard from "@/components/maimai/partial/ScoreCard.vue"
 import {context_get} from '@/GlobalVars'
-import {MaiMaiRating, Score as MaiScore} from "@/components/maimai/utils/best_t";
+import {B50_THEME_IDS, MaiMaiRating, normalizeB50Theme, Score as MaiScore} from "@/components/maimai/utils/best_t";
 
 const route = useRoute()
-// 每次渲染随机一种背景，样式见 b50_themes.pcss
-const THEMES = [
-    'dots', 'rainbow', 'prism', 'holo', 'candy', 'sakura', 'matcha', 'lemon', 'ocean', 'snow', 'sunset', 'maple', 'honey',
-    'watercolor', 'plaid', 'night', 'aurora', 'cyber', 'vapor', 'gold', 'seigaiha', 'bauhaus', 'collage', 'claude', 'chatgpt',
-]
-const theme = THEMES[Math.floor(Math.random() * THEMES.length)]
+
+// 每次未指定主题时从全部 26 款中随机抽取，为 DX 2027 新主题 CiRCLE 赋予更高权重
+const RANDOM_POOL = [...B50_THEME_IDS, 'circle', 'circle']
+const randomTheme = RANDOM_POOL[Math.floor(Math.random() * RANDOM_POOL.length)]
+
 let json    = ref({} as MaiMaiRating)
 let id      = ref(route.query.id)
 let err_msg = ref('')
@@ -85,6 +108,64 @@ let ra_old = ref(NaN)
 let ra_new = ref(NaN)
 
 const total_ra = computed(() => ra_old.value + ra_new.value)
+const isTrueBreakMode = computed(() => json.value?.mode === 'true_break')
+
+const theme = computed(() => {
+    const queryTheme = normalizeB50Theme(typeof route.query.theme === 'string' ? route.query.theme : null)
+    if (queryTheme) return queryTheme
+
+    const demoParam = typeof route.query.demo === 'string' ? route.query.demo.trim().toLowerCase() : ''
+    if (demoParam) {
+        const demoTheme = normalizeB50Theme(demoParam)
+        if (demoTheme) return demoTheme
+        if (demoParam === 'true_break' || demoParam === '1') return 'circle'
+    }
+
+    const payloadTheme = normalizeB50Theme(json.value?.theme)
+    if (payloadTheme) return payloadTheme
+
+    return randomTheme
+})
+
+const trueBreakCharts = computed(() => {
+    const sd = json.value?.charts?.sd ?? []
+    const dx = json.value?.charts?.dx ?? []
+    return dx.length ? [...sd, ...dx] : sd
+})
+
+const top50TrueBreakTotal = computed(() => {
+    const meta = json.value?.true_break_meta
+    if (meta && typeof meta.top50_total === 'number') return meta.top50_total
+    return trueBreakCharts.value.reduce((sum, cur) => sum + (cur.true_break_count ?? cur.ra ?? 0), 0)
+})
+
+const all101Count = computed(() => {
+    const meta = json.value?.true_break_meta
+    if (meta && typeof meta.all_101_count === 'number') return meta.all_101_count
+    return trueBreakCharts.value.length
+})
+
+const all101Total = computed(() => {
+    const meta = json.value?.true_break_meta
+    if (meta && typeof meta.all_101_total === 'number') return meta.all_101_total
+    return top50TrueBreakTotal.value
+})
+
+const hasFallbackBreak = computed(() =>
+    isTrueBreakMode.value && trueBreakCharts.value.some(c => Boolean(c.is_fallback_total_break))
+)
+
+const collageCovers = computed(() => {
+    const all = [...(json.value?.charts?.dx ?? []), ...(json.value?.charts?.sd ?? [])]
+    if (!all.length) return []
+    const targetCount = 48
+    const out: { key: string; songId: number }[] = []
+    for (let i = 0; i < targetCount; i++) {
+        const cur = all[i % all.length]
+        out.push({ key: `${i}-${cur.song_id}-${cur.level_index}`, songId: cur.song_id })
+    }
+    return out
+})
 
 // Append U+FE0E (VARIATION SELECTOR-15) to every char whose Unicode
 // `Emoji` property is `Yes` — i.e. every codepoint some rendering
@@ -122,7 +203,10 @@ function ring(r: number, n: number) {
     }).join(', ')
 }
 
-const subtitle = computed(() => `maimai DX · ${json.value?.title ?? 'best 50'}`)
+const subtitle = computed(() => {
+    const fallbackTitle = isTrueBreakMode.value ? '真绝赞 50' : 'best 50'
+    return `maimai DX · ${json.value?.title ?? fallbackTitle}`
+})
 
 // Long filter titles shrink to stay on one line.
 const subtitleFontSize = computed(() => {
@@ -142,10 +226,17 @@ const nicknameFontSize = computed(() => {
     return `${Math.min(112, 820 / (weight + 0.3))}px`
 })
 
+const displayRatingForTier = computed(() => {
+    if (isTrueBreakMode.value) {
+        return json.value?.rating > 0 ? json.value.rating : 15500
+    }
+    return total_ra.value
+})
+
 // 评分段位 01–12，与游戏评分牌底框一致。
 const ratingTier = computed(() => {
     const steps = [1000, 2000, 4000, 7000, 10000, 12000, 13000, 14000, 14500, 15000, 16000]
-    return String(steps.filter(x => total_ra.value >= x).length + 1).padStart(2, '0')
+    return String(steps.filter(x => displayRatingForTier.value >= x).length + 1).padStart(2, '0')
 })
 
 // CiRCLE PLUS 起 14000 以上的星数，见 https://info-maimai.sega.jp/8674/ ：每 250 分一颗，金/白金最多 2 颗，虹最多 4 颗。
@@ -157,6 +248,19 @@ const ratingStars = computed(() => {
 })
 
 const sections = computed(() => {
+    if (isTrueBreakMode.value) {
+        const charts = trueBreakCharts.value
+        const total = top50TrueBreakTotal.value
+        const avg = charts.length ? (total / charts.length).toFixed(1) : '0.0'
+        return [{
+            tag: '真绝赞50',
+            label: '101.0000% TOP 50',
+            color: 'linear-gradient(135deg, #ff3ea5, #ff962e)',
+            charts,
+            total,
+            avg,
+        }]
+    }
     if (json.value.merged) return [section('B50', '', '#f93eac', json.value.charts.sd)]
     return [
         section('B35', 'OLD', '#f93eac', json.value.charts.sd),
@@ -170,26 +274,138 @@ const sections = computed(() => {
     }
 })
 
-axios.get(context_get, {params: {id: id.value, name: 'b50'}}).then(data => {
-    json.value   = ParseMaiMaiRating(data.data)
-    ra_old.value = json.value.charts.sd.reduce((ra, cur) => ra + cur.ra, 0);
-    ra_new.value = json.value.charts.dx.reduce((ra, cur) => ra + cur.ra, 0);
-}).catch(err => {
-    if (axios.isAxiosError(err) && err.response) {
-        err_msg.value = `${err.response.status}: ${err.response.data?.message ?? err.message}`
-        return
+function buildDemoData(demoType: string): MaiMaiRating {
+    const coverIds = [
+        11400, 11401, 11402, 11404, 11405, 11407, 11408, 11410, 11411, 11412,
+        11413, 11415, 11418, 11419, 11420, 11421, 11422, 11423, 11424, 11425,
+        11426, 11427, 11428, 11429, 11430, 11431, 11432, 11433, 11434, 11435,
+        100, 10030, 10044, 10070, 10077, 11400, 11401, 11402, 11404, 11405,
+        11407, 11408, 11410, 11411, 11412, 11413, 11415, 11418, 11419, 11420,
+    ]
+    const titles = [
+        'PANDORA PARADOXXX', '系ぎて', 'QZKago Requiem', '系ぎて (CiRCLE Remix)', 'Grievous Lady',
+        'BREaK! BREaK! BREaK!', '系ぎて DX', 'sølips', '系ぎて Finale', 'TiamaT:F minor',
+        '系ぎて PRiSM', '系ぎて BUDDiES', '系ぎて UNiVERSE', 'Aegleseeker', '系ぎて Splash',
+        'Oshama Scramble!', '系ぎて FESTiVAL', 'Latent Kingdom', '系ぎて 2027', 'Regulus',
+        'Sage', 'Raputa', '계속', 'Virtus', '系ぎて Star',
+        'Calamity Fortune', 'World Vanquisher', '系ぎて Neo', 'MYTHOS', 'Apollo',
+        'METEOR BURST', '系ぎて Zero', '系ぎて Echo', '系ぎて Pulse', '系ぎて Spark',
+        'CiRCLE OVERDRIVE', '系ぎて Horizon', '系ぎて Prism', '系ぎて Nova', '系ぎて Glow',
+        '系ぎて Drift', '系ぎて Crest', '系ぎて Orbit', '系ぎて Ring', '系ぎて Arc',
+        '系ぎて Wave', '系ぎて Flux', '系ぎて Beam', '系ぎて Core', '系ぎて Halo',
+    ]
+    const makeChart = (idx: number, isTrueBreak: boolean): MaiScore => {
+        const songId = coverIds[idx % coverIds.length]
+        const levelIndex = idx % 7 === 0 ? 4 : (idx % 5 === 4 ? 2 : 3)
+        const ds = Number((14.9 - (idx % 16) * 0.1).toFixed(1))
+        const tb = Math.max(18, 98 - idx * 2 + (idx % 3))
+        const maxDx = 2400 + (idx % 8) * 180
+        const dxScore = Math.floor(maxDx * (isTrueBreak ? 0.985 : 0.96 - (idx % 4) * 0.015))
+        return {
+            achievements: isTrueBreak ? 101.0 : Number((100.92 - (idx % 12) * 0.04).toFixed(4)),
+            ds,
+            dxScore,
+            max_dx: maxDx,
+            fc: isTrueBreak ? 'app' : (idx % 3 === 0 ? 'app' : idx % 3 === 1 ? 'ap' : 'fcp'),
+            fs: idx % 4 === 0 ? 'fsdp' : idx % 4 === 1 ? 'fsd' : idx % 4 === 2 ? 'fsp' : '',
+            level: ds >= 14.6 ? '14+' : ds >= 14.0 ? '14' : '13+',
+            level_index: levelIndex,
+            level_label: levelIndex === 4 ? 'Re:MASTER' : levelIndex === 2 ? 'EXPERT' : 'MASTER',
+            ra: Math.round(ds * 22.512),
+            rate: 'sssp',
+            song_id: songId,
+            title: titles[idx % titles.length],
+            type: idx % 3 === 0 ? 'SD' : 'DX',
+            ...(isTrueBreak ? {
+                true_break_count: tb,
+                is_fallback_total_break: idx === 11 || idx === 28,
+            } : {}),
+        }
     }
 
-    err_msg.value = err instanceof Error ? err.message : '加载 b50 失败'
-}).finally(() => {
+    if (demoType === 'true_break') {
+        const charts = Array.from({length: 50}, (_, i) => makeChart(i, true))
+        const top50Total = charts.reduce((acc, c) => acc + (c.true_break_count ?? 0), 0)
+        return {
+            additional_rating: 0,
+            charts: { sd: charts, dx: [] },
+            nickname: 'Marisa ★',
+            plate: '',
+            rating: 15842,
+            user_data: null,
+            user_id: null,
+            username: 'marisa_demo',
+            title: '真绝赞 50',
+            merged: true,
+            mode: 'true_break',
+            theme: 'circle',
+            true_break_meta: {
+                top50_total: top50Total,
+                all_101_count: 142,
+                all_101_total: top50Total + 1680,
+            },
+        }
+    }
+
+    const sd = Array.from({length: 35}, (_, i) => makeChart(i, false))
+    const dx = Array.from({length: 15}, (_, i) => makeChart(35 + i, false))
+    const total = [...sd, ...dx].reduce((acc, c) => acc + c.ra, 0)
+    return {
+        additional_rating: 0,
+        charts: { sd, dx },
+        nickname: 'Marisa ★',
+        plate: '',
+        rating: total,
+        user_data: null,
+        user_id: null,
+        username: 'marisa_demo',
+        title: 'best 50',
+        merged: false,
+        mode: 'best',
+        theme: normalizeB50Theme(demoType) ?? 'circle',
+    }
+}
+
+const demoMode = typeof route.query.demo === 'string' ? route.query.demo.trim().toLowerCase() : ''
+
+if (demoMode) {
+    json.value = buildDemoData(demoMode)
+    ra_old.value = json.value.charts.sd.reduce((ra, cur) => ra + cur.ra, 0)
+    ra_new.value = json.value.charts.dx.reduce((ra, cur) => ra + cur.ra, 0)
     data_fetched.value = true
-})
+} else {
+    axios.get(context_get, {params: {id: id.value, name: 'b50'}}).then(data => {
+        json.value   = ParseMaiMaiRating(data.data)
+        ra_old.value = json.value.charts.sd.reduce((ra, cur) => ra + cur.ra, 0);
+        ra_new.value = json.value.charts.dx.reduce((ra, cur) => ra + cur.ra, 0);
+    }).catch(err => {
+        if (axios.isAxiosError(err) && err.response) {
+            err_msg.value = `${err.response.status}: ${err.response.data?.message ?? err.message}`
+            return
+        }
+
+        err_msg.value = err instanceof Error ? err.message : '加载 b50 失败'
+    }).finally(() => {
+        data_fetched.value = true
+    })
+}
+
+function onCoverError(e: Event) {
+    const img = e.target as HTMLImageElement | null
+    if (!img || img.dataset.fallbackApplied) return
+    img.dataset.fallbackApplied = '1'
+    img.src = '/assets/maimai/cover/0.png'
+}
 
 function ParseMaiMaiRating(payload: unknown): MaiMaiRating {
     const parsed = typeof payload === 'string' ? JSON.parse(payload) : payload
 
     if (!IsMaiMaiRating(parsed)) {
         throw new Error('b50 数据格式错误')
+    }
+
+    if (!Array.isArray(parsed.charts.dx)) {
+        parsed.charts.dx = []
     }
 
     return parsed
@@ -201,11 +417,12 @@ function IsMaiMaiRating(payload: unknown): payload is MaiMaiRating {
     }
 
     const rating = payload as Partial<MaiMaiRating>
+    const allowOmittedDx = Boolean(rating.merged) || rating.mode === 'true_break'
 
     return typeof rating.nickname === 'string'
         && rating.charts != null
         && Array.isArray(rating.charts.sd)
-        && Array.isArray(rating.charts.dx)
+        && (Array.isArray(rating.charts.dx) || (allowOmittedDx && rating.charts.dx == null))
 }
 </script>
 
@@ -220,7 +437,8 @@ function IsMaiMaiRating(payload: unknown): payload is MaiMaiRating {
 }
 
 .logo {
-    width: 520px;
+    width: 472px;
+    height: auto;
     flex-shrink: 0;
     filter: drop-shadow(0 8px 14px rgba(80, 30, 90, 0.35));
 }
@@ -301,6 +519,58 @@ function IsMaiMaiRating(payload: unknown): payload is MaiMaiRating {
     text-shadow: 4px 4px 0 rgba(43, 33, 71, 0.35);
 }
 
+/* 真绝赞50 模式主 KPI 牌 */
+.rating.tb-kpi {
+    --fill: linear-gradient(115deg, #271856 0%, #6d1d7b 52%, #e03582 100%);
+    --on: #ffffff;
+}
+
+.rating.tb-kpi .tb-kpi-tag {
+    font-family: 'Resource Han Rounded', 'Microsoft YaHei', sans-serif;
+    font-style: normal;
+    font-weight: 900;
+    font-size: 28px;
+    color: #ffe066;
+    letter-spacing: 0.06em;
+    text-shadow: 0 2px 6px rgba(20, 8, 42, 0.55);
+}
+
+.tb-submeta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-weight: 700;
+    font-size: 26px;
+    line-height: 1.1;
+    color: var(--ink);
+    white-space: nowrap;
+}
+
+.tb-submeta b {
+    font-family: 'Torus', sans-serif;
+    font-weight: 800;
+    font-size: 30px;
+    color: #b81d6c;
+    font-variant-numeric: tabular-nums;
+}
+
+.tb-chip {
+    padding: 4px 12px 3px;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #ff3ea5, #ff8f2e);
+    color: #fff;
+    font-family: 'Microsoft YaHei', 'Torus', sans-serif;
+    font-weight: 900;
+    font-size: 20px;
+    letter-spacing: 0.03em;
+}
+
+.tb-sep {
+    opacity: 0.4;
+    margin: 0 2px;
+}
+
 .stars {
     display: inline-flex;
     gap: 9px;
@@ -370,17 +640,25 @@ function IsMaiMaiRating(payload: unknown): payload is MaiMaiRating {
     box-shadow: 0 0 0 3px #fff, 0 6px 14px -4px rgba(0, 0, 0, 0.3);
 }
 
+.sec-tag.sec-tag-zh {
+    font-family: 'Resource Han Rounded', 'Microsoft YaHei', sans-serif;
+    font-weight: 900;
+    font-size: 28px;
+    padding: 6px 20px 5px;
+    letter-spacing: 0.06em;
+}
+
 .sec-label,
 .footer-text {
-    padding: 6px 8px 4px 14px;
+    padding: 6px 12px 4px 14px;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.72);
 }
 
 .sec-label {
     font-size: 24px;
     letter-spacing: 0.35em;
-    color: color-mix(in srgb, var(--ink) 70%, transparent);
+    color: color-mix(in srgb, var(--ink) 78%, transparent);
 }
 
 .sec-rule {
@@ -395,7 +673,7 @@ function IsMaiMaiRating(payload: unknown): payload is MaiMaiRating {
     line-height: 1;
     padding: 8px 18px 6px;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.6);
+    background: rgba(255, 255, 255, 0.74);
     box-shadow: inset 0 1.5px 0 #fff;
 }
 
@@ -403,7 +681,7 @@ function IsMaiMaiRating(payload: unknown): payload is MaiMaiRating {
     font-size: 17px;
     letter-spacing: 0.18em;
     margin-right: 8px;
-    opacity: 0.55;
+    opacity: 0.62;
     vertical-align: 4px;
 }
 
@@ -435,7 +713,13 @@ function IsMaiMaiRating(payload: unknown): payload is MaiMaiRating {
     font-weight: bold;
     font-size: 18px;
     letter-spacing: 0.4em;
-    color: color-mix(in srgb, var(--ink) 55%, transparent);
+    color: color-mix(in srgb, var(--ink) 70%, transparent);
+}
+
+.footer-note {
+    font-family: 'Microsoft YaHei', 'Torus', sans-serif;
+    letter-spacing: 0.04em;
+    font-size: 18px;
 }
 
 /* 昵称仿 maimai logo 字样：白色贴纸外框 + 藏青描边 + 彩色字身，三层同排版叠放。

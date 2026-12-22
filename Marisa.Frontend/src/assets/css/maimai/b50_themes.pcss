@@ -1,7 +1,66 @@
-/* b50 背景主题。外层加 theme-<key>，背景层 .mai-deco-bg 按主题铺底；主题列表见 BestScores.vue 的 THEMES。 */
+/* b50 背景主题。外层加 theme-<key>，背景层 .mai-deco-bg 按主题铺底；主题列表见 best_t.ts 的 B50_THEMES（共 26 款）。 */
 
 .mai-deco-bg {
     background-color: #ffd5cf;
+}
+
+/* CiRCLE（DX 2027）：官方粉彩圆环庆典风 — 明亮草莓粉 → 柔薰衣草粉渐变 + 彩带波点 + 同心白光环 + 底部街机音律波浪 */
+.theme-circle .mai-deco-bg {
+    background:
+        /* 顶部彩带、星芒与主同心光环（独立 SVG，高清不糊） */
+        url('/assets/maimai/b50/circle_top.svg') top center / 100% auto no-repeat,
+        /* 底部街机波浪与同心圆弧 */
+        url('/assets/maimai/b50/circle_bottom.svg') bottom center / 100% auto no-repeat,
+        /* 中段左右半透明同心光环 */
+        radial-gradient(circle at 88% 46%,
+            transparent 0 148px,
+            rgba(255, 255, 255, 0.34) 149px 153px,
+            transparent 154px 258px,
+            rgba(255, 255, 255, 0.22) 259px 262px,
+            transparent 263px 380px,
+            rgba(249, 62, 172, 0.12) 381px 384px,
+            transparent 385px),
+        radial-gradient(circle at 10% 64%,
+            transparent 0 132px,
+            rgba(255, 255, 255, 0.32) 133px 137px,
+            transparent 138px 240px,
+            rgba(108, 224, 255, 0.2) 241px 244px,
+            transparent 245px),
+        /* 柔和白波点纹理 */
+        radial-gradient(circle, rgba(255, 255, 255, 0.32) 2.2px, transparent 2.8px) 0 0 / 32px 32px,
+        /* 柔光粉青氛围 */
+        radial-gradient(1100px 620px at 14% 4%, rgba(255, 255, 255, 0.38), transparent 68%),
+        radial-gradient(960px 640px at 88% 36%, rgba(255, 198, 238, 0.42), transparent 70%),
+        radial-gradient(1000px 600px at 50% 72%, rgba(206, 232, 255, 0.42), transparent 72%),
+        /* 明亮粉彩 CiRCLE 天空主渐变 */
+        linear-gradient(180deg, #ff5fb5 0%, #ff85cc 16%, #ffb3e2 34%, #ffd6f2 50%, #ead8ff 68%, #e0e8ff 80%, #ffade0 93%, #ff79c6 100%);
+}
+
+.theme-circle .logo {
+    filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.55)) drop-shadow(0 8px 14px rgba(164, 30, 108, 0.38));
+}
+
+.theme-circle .player-card {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 245, 252, 0.92) 100%);
+    box-shadow:
+        0 0 0 2px #ffffff,
+        0 0 0 5px rgba(249, 62, 172, 0.22),
+        0 20px 44px -18px rgba(154, 32, 106, 0.42);
+}
+
+.theme-circle .sec-rule {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(249, 62, 172, 0.58) 55%, rgba(96, 206, 255, 0.45));
+}
+
+.theme-circle :is(.sec-label, .sec-stat:not(.total), .footer-text) {
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--ink);
+}
+
+.theme-circle .sec-stat.total {
+    background: linear-gradient(135deg, #4f1d62, #d42a8e);
+    color: #ffffff;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 6px 16px -4px rgba(154, 24, 102, 0.45);
 }
 
 /* 彩虹：PRiSM PLUS 粉彩纵向渐变（原版） */
@@ -29,7 +88,7 @@
         radial-gradient(1.4px 1.4px at 22px 30px, #fff, transparent) 0 0 / 170px 150px,
         radial-gradient(1px 1px at 90px 110px, rgba(255, 255, 255, 0.8), transparent) 0 0 / 230px 190px,
         radial-gradient(1.8px 1.8px at 140px 60px, rgba(255, 240, 200, 0.9), transparent) 0 0 / 310px 270px,
-        radial-gradient(1200px 760px at 18% 0%, rgba(120, 80, 220, 0.55), transparent 70%),
+        radial-gradient(1200px 760px at 18% 0%, rgba(120, 80, 220, 0.52), transparent 70%),
         radial-gradient(1000px 820px at 92% 38%, rgba(40, 120, 220, 0.35), transparent 70%),
         radial-gradient(1000px 820px at 8% 78%, rgba(200, 60, 160, 0.3), transparent 70%),
         linear-gradient(180deg, #141034 0%, #22184e 50%, #1a1240 100%);
@@ -45,22 +104,30 @@
         linear-gradient(180deg, #ebe6fb 0%, #f3ecfa 50%, #e9eefb 100%);
 }
 
-/* 拼贴：曲绘铺满后重度模糊，再罩一层白纱（曲绘层由页面放在背景层之下） */
+/* 拼贴：清爽网格曲绘砖墙 + 柔白磨砂覆层，避免重度模糊糊成色块，保证卡片清晰可读 */
 .theme-collage .mai-deco-bg {
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.5));
+    background:
+        radial-gradient(1100px 560px at 14% 0%, rgba(255, 255, 255, 0.58), transparent 72%),
+        linear-gradient(180deg, rgba(244, 242, 252, 0.66) 0%, rgba(238, 240, 250, 0.72) 52%, rgba(241, 243, 252, 0.78) 100%);
 }
 
 .bg-collage {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    filter: blur(40px) saturate(1.5);
-    transform: scale(1.1);
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+    padding: 10px;
+    align-content: start;
+    background: #e6e4f2;
+    filter: blur(2px) saturate(1.06) brightness(0.97);
+    opacity: 0.74;
 }
 
 .bg-collage img {
     width: 100%;
     aspect-ratio: 1;
     object-fit: cover;
+    border-radius: 12px;
+    display: block;
 }
 
 /* 全息：珠光锥形渐变 + 细斜纹 */
@@ -99,9 +166,9 @@
 .theme-sunset .mai-deco-bg {
     background:
         radial-gradient(1.4px 1.4px at 30px 20px, rgba(255, 255, 255, 0.85), transparent) 0 0 / 200px 160px,
-        radial-gradient(1400px 500px at 80% 100%, rgba(255, 220, 140, 0.7), transparent 70%),
+        radial-gradient(1400px 500px at 80% 100%, rgba(255, 220, 140, 0.65), transparent 70%),
         radial-gradient(1200px 600px at 10% 40%, rgba(255, 140, 180, 0.35), transparent 70%),
-        linear-gradient(180deg, #5b4bb0 0%, #9a62c9 28%, #e07aa8 58%, #ff9f8a 80%, #ffc37a 100%);
+        linear-gradient(180deg, #5242a6 0%, #8e58c2 28%, #dc74a4 58%, #ff9b86 80%, #ffc37a 100%);
 }
 
 /* 极光：深海军蓝夜空 + 绿青紫极光带 */
@@ -117,24 +184,24 @@
         linear-gradient(180deg, #08172e 0%, #0d2440 50%, #0a1a33 100%);
 }
 
-/* Claude：泛黄纸白底 + 深陶土橙色块与光晕 + 细纸纹 */
+/* Claude：泛黄纸白底 + 柔和陶土橙光晕 + 细纸纹 */
 .theme-claude .mai-deco-bg {
     background:
-        repeating-linear-gradient(0deg, rgba(110, 80, 40, 0.035) 0 1px, transparent 1px 3px),
-        radial-gradient(900px 520px at 0% 0%, rgba(193, 95, 60, 0.85), rgba(217, 119, 87, 0.45) 45%, transparent 75%),
-        radial-gradient(1000px 640px at 100% 100%, rgba(193, 95, 60, 0.75), rgba(217, 119, 87, 0.35) 45%, transparent 75%),
-        radial-gradient(800px 600px at 100% 30%, rgba(217, 119, 87, 0.22), transparent 70%),
-        radial-gradient(800px 600px at 0% 65%, rgba(217, 119, 87, 0.2), transparent 70%),
-        linear-gradient(180deg, #f2ecdc 0%, #efe7d4 50%, #ece3cd 100%);
+        repeating-linear-gradient(0deg, rgba(110, 80, 40, 0.03) 0 1px, transparent 1px 3px),
+        radial-gradient(900px 520px at 0% 0%, rgba(193, 95, 60, 0.56), rgba(217, 119, 87, 0.28) 46%, transparent 75%),
+        radial-gradient(1000px 640px at 100% 100%, rgba(193, 95, 60, 0.52), rgba(217, 119, 87, 0.26) 46%, transparent 75%),
+        radial-gradient(800px 600px at 100% 30%, rgba(217, 119, 87, 0.18), transparent 70%),
+        radial-gradient(800px 600px at 0% 65%, rgba(217, 119, 87, 0.16), transparent 70%),
+        linear-gradient(180deg, #f3ede0 0%, #efe7d5 50%, #ece3ce 100%);
 }
 
-/* ChatGPT：OpenAI 2025 品牌的灰蓝「天空 / 地平线」柔焦渐变，点缀经典绿 #10a37f */
+/* ChatGPT：灰蓝天空/地平线柔焦渐变 + 经典绿点缀 */
 .theme-chatgpt .mai-deco-bg {
     background:
         radial-gradient(1400px 520px at 30% 0%, rgba(255, 255, 255, 0.75), transparent 70%),
         radial-gradient(1100px 700px at 100% 18%, rgba(118, 160, 214, 0.45), transparent 70%),
         radial-gradient(1300px 420px at 50% 52%, rgba(255, 236, 214, 0.75), transparent 72%),
-        radial-gradient(900px 600px at 0% 72%, rgba(16, 163, 127, 0.16), transparent 70%),
+        radial-gradient(900px 600px at 0% 72%, rgba(16, 163, 127, 0.18), transparent 70%),
         radial-gradient(1200px 700px at 90% 100%, rgba(78, 108, 156, 0.4), transparent 72%),
         linear-gradient(180deg, #c9d8ea 0%, #dfe6ee 30%, #eceae6 52%, #d3dbe5 75%, #a9b9cf 100%);
 }
@@ -158,20 +225,20 @@
         linear-gradient(180deg, #fff59d 0%, #fff3c4 45%, #d6f6cf 100%);
 }
 
-/* 糖果：粉白薄荷斜条纹，罩一层白纱 */
+/* 糖果：粉白薄荷斜条纹，柔和白纱降噪 */
 .theme-candy .mai-deco-bg {
     background:
-        linear-gradient(rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.3)),
+        linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)),
         repeating-linear-gradient(135deg, #ffd3e6 0 26px, #fff6fa 26px 52px, #d3f5ea 52px 78px, #fff6fa 78px 104px);
 }
 
 /* 红叶：暖橙渐变 + 散落枫叶色斑 */
 .theme-maple .mai-deco-bg {
     background:
-        radial-gradient(26px 16px at 50px 60px, rgba(214, 64, 36, 0.65), transparent) 0 0 / 230px 210px,
-        radial-gradient(18px 26px at 160px 130px, rgba(238, 132, 34, 0.65), transparent) 0 0 / 280px 250px,
-        radial-gradient(22px 14px at 100px 220px, rgba(190, 50, 40, 0.55), transparent) 0 0 / 330px 290px,
-        radial-gradient(1100px 700px at 0% 0%, rgba(255, 255, 255, 0.6), transparent 70%),
+        radial-gradient(26px 16px at 50px 60px, rgba(214, 64, 36, 0.55), transparent) 0 0 / 230px 210px,
+        radial-gradient(18px 26px at 160px 130px, rgba(238, 132, 34, 0.55), transparent) 0 0 / 280px 250px,
+        radial-gradient(22px 14px at 100px 220px, rgba(190, 50, 40, 0.48), transparent) 0 0 / 330px 290px,
+        radial-gradient(1100px 700px at 0% 0%, rgba(255, 255, 255, 0.62), transparent 70%),
         linear-gradient(180deg, #ffe4c6 0%, #ffcb9e 50%, #ffa47e 100%);
 }
 
@@ -190,7 +257,7 @@
     --w: #3d64a8;
     --b: #22417a;
     background:
-        radial-gradient(1200px 600px at 20% 0%, rgba(255, 255, 255, 0.18), transparent 70%),
+        radial-gradient(1200px 600px at 20% 0%, rgba(255, 255, 255, 0.16), transparent 70%),
         radial-gradient(circle at 100% 150%, var(--b) 24%, var(--w) 24% 28%, var(--b) 28% 36%, var(--w) 36% 40%, transparent 40%) 0 0 / 80px 40px,
         radial-gradient(circle at 0 150%, var(--b) 24%, var(--w) 24% 28%, var(--b) 28% 36%, var(--w) 36% 40%, transparent 40%) 0 0 / 80px 40px,
         radial-gradient(circle at 50% 100%, var(--w) 10%, var(--b) 10% 23%, var(--w) 23% 30%, var(--b) 30% 43%, var(--w) 43% 50%, var(--b) 50% 63%, var(--w) 63% 71%, transparent 71%) 0 0 / 80px 40px,
@@ -199,11 +266,11 @@
         var(--b);
 }
 
-/* 格纹：米白底红绿苏格兰格 */
+/* 格纹：米白底红绿苏格兰格（略降不透明度以保卡片清晰度） */
 .theme-plaid .mai-deco-bg {
     background:
-        repeating-linear-gradient(0deg, rgba(196, 40, 52, 0.22) 0 26px, transparent 26px 52px, rgba(30, 90, 64, 0.2) 52px 60px, transparent 60px 104px),
-        repeating-linear-gradient(90deg, rgba(196, 40, 52, 0.22) 0 26px, transparent 26px 52px, rgba(30, 90, 64, 0.2) 52px 60px, transparent 60px 104px),
+        repeating-linear-gradient(0deg, rgba(196, 40, 52, 0.16) 0 26px, transparent 26px 52px, rgba(30, 90, 64, 0.15) 52px 60px, transparent 60px 104px),
+        repeating-linear-gradient(90deg, rgba(196, 40, 52, 0.16) 0 26px, transparent 26px 52px, rgba(30, 90, 64, 0.15) 52px 60px, transparent 60px 104px),
         #f6efe2;
 }
 
@@ -211,51 +278,47 @@
 .theme-watercolor .mai-deco-bg {
     background:
         repeating-linear-gradient(0deg, rgba(120, 100, 80, 0.025) 0 1px, transparent 1px 3px),
-        radial-gradient(260px 200px at 120px 110px, rgba(255, 140, 170, 0.38), transparent 70%) 0 0 / 1000px 900px,
-        radial-gradient(320px 230px at 520px 80px, rgba(130, 185, 255, 0.36), transparent 70%) 0 0 / 1000px 900px,
-        radial-gradient(300px 260px at 360px 330px, rgba(160, 225, 170, 0.38), transparent 70%) 0 0 / 1000px 900px,
-        radial-gradient(280px 220px at 820px 420px, rgba(255, 205, 110, 0.38), transparent 70%) 0 0 / 1000px 900px,
-        radial-gradient(300px 240px at 150px 640px, rgba(190, 150, 255, 0.36), transparent 70%) 0 0 / 1000px 900px,
-        radial-gradient(260px 220px at 640px 720px, rgba(255, 160, 130, 0.34), transparent 70%) 0 0 / 1000px 900px,
+        radial-gradient(260px 200px at 120px 110px, rgba(255, 140, 170, 0.36), transparent 70%) 0 0 / 1000px 900px,
+        radial-gradient(320px 230px at 520px 80px, rgba(130, 185, 255, 0.34), transparent 70%) 0 0 / 1000px 900px,
+        radial-gradient(300px 260px at 360px 330px, rgba(160, 225, 170, 0.36), transparent 70%) 0 0 / 1000px 900px,
+        radial-gradient(280px 220px at 820px 420px, rgba(255, 205, 110, 0.36), transparent 70%) 0 0 / 1000px 900px,
+        radial-gradient(300px 240px at 150px 640px, rgba(190, 150, 255, 0.34), transparent 70%) 0 0 / 1000px 900px,
+        radial-gradient(260px 220px at 640px 720px, rgba(255, 160, 130, 0.32), transparent 70%) 0 0 / 1000px 900px,
         #fbf8f2;
 }
 
-/* 包豪斯：米色底 + 红三角、蓝方块、黄四分圆与黑色短条 */
+/* 包豪斯：米色底 + 红三角、蓝方块、黄四分圆与黑色短条（优化构图避免与左上 Logo 冲突） */
 .theme-bauhaus .mai-deco-bg {
     background:
-        linear-gradient(135deg, #e2453a 50%, transparent 50.2%) 0 0 / 420px 340px no-repeat,
-        linear-gradient(#2c5aa6, #2c5aa6) right 0 top 0 / 260px 130px no-repeat,
-        radial-gradient(circle 340px at 0 100%, #f2c230 98%, transparent 100%) left bottom / 340px 340px no-repeat,
+        linear-gradient(135deg, rgba(226, 69, 58, 0.85) 50%, transparent 50.2%) 0 0 / 320px 260px no-repeat,
+        linear-gradient(rgba(44, 90, 166, 0.88), rgba(44, 90, 166, 0.88)) right 0 top 0 / 240px 116px no-repeat,
+        radial-gradient(circle 340px at 0 100%, rgba(242, 194, 48, 0.92) 98%, transparent 100%) left bottom / 340px 340px no-repeat,
         linear-gradient(#1d1d1d, #1d1d1d) right 0 bottom 0 / 420px 14px no-repeat,
-        #f3ead6;
+        #f4ecda;
 }
 
-/* 蒸汽波：暮紫天空、网格，logo 换成横纹落日 */
+/* 蒸汽波：深紫暮空 + 落日光轮氛围 + 霓虹网格（保持原生 Logo 清晰可见，不隐藏不洗白） */
 .theme-vapor .mai-deco-bg {
     background:
-        linear-gradient(rgba(255, 255, 255, 0.16) 2px, transparent 2px) 0 0 / 100% 60px,
-        linear-gradient(90deg, rgba(255, 255, 255, 0.16) 2px, transparent 2px) 0 0 / 80px 100%,
-        linear-gradient(180deg, #2a1052 0%, #6a24c9 35%, #e057c0 70%, #ffae96 100%);
+        /* 柔和落日光轮氛围融入背景右上，不遮挡头栏 Logo */
+        radial-gradient(420px 420px at 86% 10%, rgba(255, 211, 110, 0.48) 0%, rgba(255, 110, 199, 0.28) 46%, transparent 72%),
+        /* 霓虹透视网格 */
+        linear-gradient(rgba(255, 255, 255, 0.14) 1.5px, transparent 1.5px) 0 0 / 100% 58px,
+        linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1.5px, transparent 1.5px) 0 0 / 78px 100%,
+        /* 顶部深紫压稳对比度，往下渐变至洋红落日橙 */
+        linear-gradient(180deg, #1d0a3d 0%, #4c1b9e 30%, #bd3ea8 66%, #f08a7a 100%);
 }
 
 .theme-vapor .logo {
-    height: 340px;
-    margin-block: -35px;
-    object-position: -9999px 0;
-    filter: none;
-    background: linear-gradient(180deg, #ffd36e 0%, #ff9a8b 55%, #ff6ec7 100%);
-    -webkit-mask:
-        radial-gradient(circle closest-side, #000 99.5%, transparent 100%),
-        linear-gradient(180deg, #000 0 50%, transparent 50% 54%, #000 54% 62%, transparent 62% 67%, #000 67% 75%, transparent 75% 81%, #000 81% 88%, transparent 88% 95%, #000 95%);
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
+    filter: drop-shadow(0 0 18px rgba(255, 110, 199, 0.58)) drop-shadow(0 8px 16px rgba(20, 6, 44, 0.78));
 }
 
-/* 蜂巢：蜂蜜色六边形格 */
+/* 蜂巢：蜂蜜色六边形格（轻加柔光以保持卡片和文字高可读） */
 .theme-honey .mai-deco-bg {
-    --c1: #e9a62a;
-    --c2: #f6c75a;
+    --c1: #e4a127;
+    --c2: #f5c85c;
     background:
+        linear-gradient(180deg, rgba(255, 250, 232, 0.26), rgba(255, 245, 214, 0.18)),
         radial-gradient(1100px 700px at 10% 0%, rgba(255, 255, 255, 0.55), transparent 70%),
         linear-gradient(30deg, var(--c1) 12%, transparent 12.5% 87%, var(--c1) 87.5%) 0 0 / 80px 140px,
         linear-gradient(150deg, var(--c1) 12%, transparent 12.5% 87%, var(--c1) 87.5%) 0 0 / 80px 140px,
@@ -263,7 +326,7 @@
         linear-gradient(150deg, var(--c1) 12%, transparent 12.5% 87%, var(--c1) 87.5%) 40px 70px / 80px 140px,
         linear-gradient(60deg, var(--c2) 25%, transparent 25.5% 75%, var(--c2) 75%) 0 0 / 80px 140px,
         linear-gradient(60deg, var(--c2) 25%, transparent 25.5% 75%, var(--c2) 75%) 40px 70px / 80px 140px,
-        #f3bb44;
+        #f2bc48;
 }
 
 /* 金箔：拉丝金属金渐变 + 斜向高光带 + 亮/暗金碎箔 */
@@ -271,9 +334,9 @@
     background:
         radial-gradient(circle at 30px 40px, rgba(255, 250, 220, 0.95) 1.6px, transparent 2.6px) 0 0 / 150px 140px,
         radial-gradient(7px 4px at 120px 100px, rgba(255, 244, 196, 0.85), transparent) 0 0 / 230px 210px,
-        radial-gradient(4px 7px at 70px 170px, rgba(150, 100, 10, 0.45), transparent) 0 0 / 290px 250px,
+        radial-gradient(4px 7px at 70px 170px, rgba(150, 100, 10, 0.42), transparent) 0 0 / 290px 250px,
         repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 4px),
-        linear-gradient(115deg, transparent 8%, rgba(255, 248, 210, 0.55) 18%, transparent 30%, transparent 46%, rgba(255, 248, 210, 0.45) 58%, transparent 70%, transparent 82%, rgba(255, 248, 210, 0.4) 90%, transparent 98%),
+        linear-gradient(115deg, transparent 8%, rgba(255, 248, 210, 0.52) 18%, transparent 30%, transparent 46%, rgba(255, 248, 210, 0.42) 58%, transparent 70%, transparent 82%, rgba(255, 248, 210, 0.38) 90%, transparent 98%),
         linear-gradient(180deg, #e6b93a 0%, #f7d774 18%, #d4a72c 38%, #f3cf63 58%, #c99a22 78%, #f0c95a 100%);
 }
 
@@ -282,24 +345,64 @@
     background:
         linear-gradient(rgba(0, 255, 240, 0.14) 1px, transparent 1px) 0 0 / 48px 48px,
         linear-gradient(90deg, rgba(255, 0, 200, 0.12) 1px, transparent 1px) 0 0 / 48px 48px,
-        radial-gradient(1200px 600px at 20% 0%, rgba(255, 0, 200, 0.38), transparent 70%),
-        radial-gradient(1200px 700px at 90% 60%, rgba(0, 230, 255, 0.3), transparent 70%),
+        radial-gradient(1200px 600px at 20% 0%, rgba(255, 0, 200, 0.36), transparent 70%),
+        radial-gradient(1200px 700px at 90% 60%, rgba(0, 230, 255, 0.28), transparent 70%),
         linear-gradient(180deg, #0b0820 0%, #120a2e 50%, #070615 100%);
 }
 
-/* 深色主题：玩家卡与分区头的半透明白在深底上会发灰，改不透明。 */
+/* ── 深色主题统一对比度加固 ────────────────────────────────────────────────
+   深底上玩家卡、分区头、AVG/TOTAL 统计与页脚必须保持高不透明度与亮边，防灰暗融底。 */
 .theme-night .player-card,
 .theme-aurora .player-card,
 .theme-cyber .player-card,
 .theme-vapor .player-card,
 .theme-seigaiha .player-card {
-    background: linear-gradient(135deg, #ffffff, #f1eef8);
+    background: linear-gradient(135deg, #ffffff, #f2effa);
 }
 
-.theme-night :is(.sec-label, .footer-text),
-.theme-aurora :is(.sec-label, .footer-text),
-.theme-cyber :is(.sec-label, .footer-text),
-.theme-vapor :is(.sec-label, .footer-text),
-.theme-seigaiha :is(.sec-label, .footer-text) {
-    background: rgba(255, 255, 255, 0.9);
+.theme-night :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-aurora :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-cyber :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-vapor :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-seigaiha :is(.sec-label, .sec-stat:not(.total), .footer-text) {
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--ink);
+}
+
+.theme-night .sec-stat.total,
+.theme-aurora .sec-stat.total,
+.theme-cyber .sec-stat.total,
+.theme-vapor .sec-stat.total,
+.theme-seigaiha .sec-stat.total,
+.theme-sunset .sec-stat.total {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 8px 18px -6px rgba(0, 0, 0, 0.5);
+}
+
+.theme-night .logo,
+.theme-aurora .logo,
+.theme-cyber .logo,
+.theme-seigaiha .logo {
+    filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.24)) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.58));
+}
+
+/* ── 高饱和 / 几何纹理主题对比度加固 ─────────────────────────────────────── */
+.theme-sunset .player-card,
+.theme-gold .player-card,
+.theme-bauhaus .player-card,
+.theme-collage .player-card {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(250, 248, 255, 0.92));
+}
+
+.theme-sunset :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-ocean :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-gold :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-honey :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-plaid :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-bauhaus :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-collage :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-claude :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-candy :is(.sec-label, .sec-stat:not(.total), .footer-text),
+.theme-maple :is(.sec-label, .sec-stat:not(.total), .footer-text) {
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--ink);
 }

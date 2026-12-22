@@ -1,4 +1,5 @@
-﻿using Newtonsoft.Json;
+﻿using Marisa.Configuration;
+using Newtonsoft.Json;
 
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
 
@@ -41,7 +42,7 @@ public class SongScore
     [JsonProperty("ra")]
     public int Rating
     {
-        get => Ra(Achievement, Constant);
+        get => Ra(Achievement, Constant, Fc);
         // ReSharper disable once ValueParameterNotUsed
         set {}
     }
@@ -94,6 +95,25 @@ public class SongScore
         (100m, 21.6m), (100.4999m, 22.2m), (100.5m, 22.4m),
     ];
 
+    /// <summary>
+    ///     可选的进程内覆盖开关（默认 null，按 config.yaml 的 maimai.enableApRatingBonus 决定）。
+    ///     供单元测试无副作用切换新旧评级算法。
+    /// </summary>
+    public static bool? ApRatingBonusOverride { get; set; }
+
+    public static bool IsApRatingBonusEnabled =>
+        ApRatingBonusOverride ?? ConfigurationManager.TryGetConfiguration()?.MaiMai?.EnableApRatingBonus ?? false;
+
+    public static bool IsApFc(string? fc)
+    {
+        if (string.IsNullOrWhiteSpace(fc)) return false;
+
+        var normalized = fc.Trim();
+        return normalized.Equals("ap", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("app", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("ap+", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static int B50Ra(decimal achievement, decimal constant)
     {
         var coefficient = RatingCoefficientTable[0].Coefficient;
@@ -105,19 +125,33 @@ public class SongScore
         return (int)Math.Floor(constant * (Math.Min(100.5m, achievement) / 100) * coefficient);
     }
 
+    public static int B50Ra(decimal achievement, decimal constant, string? fc, bool? enableApBonus = null)
+    {
+        var baseRa = B50Ra(achievement, constant);
+        if (baseRa <= 0) return baseRa;
+
+        var applyBonus = enableApBonus ?? IsApRatingBonusEnabled;
+        return applyBonus && IsApFc(fc) ? baseRa + 1 : baseRa;
+    }
+
     public int B50Ra()
     {
-        return B50Ra((decimal)Achievement, (decimal)Constant);
+        return B50Ra((decimal)Achievement, (decimal)Constant, Fc);
     }
 
     public int Ra()
     {
-        return Ra(Achievement, Constant);
+        return Ra(Achievement, Constant, Fc);
     }
 
     public static int Ra(double achievement, double constant)
     {
         return B50Ra((decimal)achievement, (decimal)constant);
+    }
+
+    public static int Ra(double achievement, double constant, string? fc, bool? enableApBonus = null)
+    {
+        return B50Ra((decimal)achievement, (decimal)constant, fc, enableApBonus);
     }
 
     public static string CalcRank(double achievement)

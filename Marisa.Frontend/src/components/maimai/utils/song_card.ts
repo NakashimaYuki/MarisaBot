@@ -49,6 +49,8 @@ export const VERSION_CODE: Record<string, number> = {
     'maimai でらっくす UNiVERSE': 220, 'maimai でらっくす FESTiVAL': 230,
     'maimai でらっくす BUDDiES': 240, 'maimai でらっくす PRiSM': 250,
     'maimai でらっくす PRiSM PLUS': 255,
+    'maimai でらっくす CiRCLE': 260, 'maimai でらっくす CiRCLE PLUS': 260,
+    '舞萌DX 2027': 260,
     'maimai でらっくす MAGiCAL': 270,
 }
 
@@ -58,7 +60,7 @@ export const LOGO_BBOX_LEFT: Record<number, number> = {
     100: 22, 110: 21, 120: 20, 130: 20, 140: 20, 150: 14, 160: 21, 170: 21,
     180: 28, 185: 19, 190: 21, 195: 32, 199: 24, 200: 49, 210: 15, 214: 54,
     215: 10, 220: 55, 225: 24, 230: 50, 235: 78, 240: 78, 245: 46, 250: 79, 255: 50,
-    270: 50,
+    260: 70, 270: 50,
 }
 
 export function versionLogoSrc(from: string | undefined) {

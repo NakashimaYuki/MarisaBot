@@ -95,7 +95,7 @@ public sealed class MaiVersusBatch
             State.Played,
             score.Achievement,
             SongScore.CalcRank(score.Achievement),
-            SongScore.Ra(score.Achievement, song.Constants[levelIdx]),
+            SongScore.Ra(score.Achievement, song.Constants[levelIdx], score.Fc),
             score.DxScore,
             score.Fc ?? string.Empty,
             score.Fs ?? string.Empty);

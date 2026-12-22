@@ -1,10 +1,318 @@
-﻿using SixLabors.Fonts;
+﻿using Newtonsoft.Json.Linq;
+using SixLabors.Fonts;
 using SixLabors.ImageSharp;
 
 namespace Marisa.Plugin.Shared.MaiMaiDx;
 
+public sealed record SessionReportClearedSong(
+    long SongId,
+    string Title,
+    int LevelIdx,
+    double Achievement);
+
+public sealed record SessionReportClearedKadai(
+    string KadaiTitle,
+    string AssignerName,
+    long AssignerQq,
+    IReadOnlyList<SessionReportClearedSong> ClearedSongs);
+
 public static class MaiMaiDraw
 {
+    public static JObject BuildBestScoresPayload(DxRating b50, string? theme = null)
+    {
+        var payload = JObject.FromObject(b50);
+        if (!string.IsNullOrWhiteSpace(theme) &&
+            !theme.Trim().Equals(B50ThemeStore.RandomThemeId, StringComparison.OrdinalIgnoreCase))
+        {
+            payload["theme"] = theme.Trim().ToLowerInvariant();
+        }
+
+        return payload;
+    }
+
+    public static Task<string> DrawBestScores(DxRating b50, string? theme = null)
+    {
+        var context = new WebContext(new { b50 = BuildBestScoresPayload(b50, theme) });
+        return WebApi.MaiMaiBest(context.Id);
+    }
+
+    public static JObject BuildTrueBreak50Payload(
+        string nickname,
+        int playerRating,
+        TrueBreak50Result result,
+        string? theme = null)
+    {
+        var sdScores = new JArray();
+        foreach (var entry in result.Top50)
+        {
+            var score = entry.Score;
+            var song = entry.Song;
+            var maxDx = score.MaxDx > 0
+                ? score.MaxDx
+                : (entry.Chart.Notes.Count > 0 ? entry.Chart.Notes.Sum() * 3L : 0L);
+            var level = !string.IsNullOrWhiteSpace(score.Level)
+                ? score.Level
+                : (score.LevelIdx >= 0 && score.LevelIdx < song.Levels.Count ? song.Levels[score.LevelIdx] : "");
+
+            sdScores.Add(new JObject
+            {
+                ["achievements"] = score.Achievement,
+                ["ds"] = entry.Constant,
+                ["dxScore"] = score.DxScore,
+                ["max_dx"] = maxDx,
+                ["fc"] = score.Fc ?? "",
+                ["fs"] = score.Fs ?? "",
+                ["level"] = level,
+                ["level_index"] = score.LevelIdx,
+                ["level_label"] = score.LevelIdx >= 0 && score.LevelIdx < MaiMaiSong.LevelNameAll.Count
+                    ? MaiMaiSong.LevelNameAll[score.LevelIdx]
+                    : "",
+                ["ra"] = entry.TrueBreakCount,
+                ["rate"] = SongScore.CalcRank(score.Achievement),
+                ["id"] = song.Id,
+                ["song_id"] = song.Id,
+                ["title"] = !string.IsNullOrWhiteSpace(score.Title) ? score.Title : song.Title,
+                ["type"] = !string.IsNullOrWhiteSpace(score.Type) ? score.Type : song.Type,
+                ["true_break_count"] = entry.TrueBreakCount,
+                ["is_fallback_total_break"] = entry.IsFallbackTotalBreak
+            });
+        }
+
+        var payload = new JObject
+        {
+            ["nickname"] = nickname ?? "",
+            ["rating"] = playerRating,
+            ["title"] = "真绝赞 50",
+            ["merged"] = true,
+            ["mode"] = "true_break",
+            ["true_break_meta"] = new JObject
+            {
+                ["top50_total"] = result.Top50TrueBreakTotal,
+                ["all_101_count"] = result.Total101ChartCount,
+                ["all_101_total"] = result.All101TrueBreakTotal
+            },
+            ["charts"] = new JObject
+            {
+                ["dx"] = new JArray(),
+                ["sd"] = sdScores
+            }
+        };
+
+        if (!string.IsNullOrWhiteSpace(theme) &&
+            !theme.Trim().Equals(B50ThemeStore.RandomThemeId, StringComparison.OrdinalIgnoreCase))
+        {
+            payload["theme"] = theme.Trim().ToLowerInvariant();
+        }
+
+        return payload;
+    }
+
+    public static Task<string> DrawTrueBreak50(
+        string nickname,
+        int playerRating,
+        TrueBreak50Result result,
+        string? theme = null)
+    {
+        var context = new WebContext(new { b50 = BuildTrueBreak50Payload(nickname, playerRating, result, theme) });
+        return WebApi.MaiMaiBest(context.Id);
+    }
+
+    public static JObject BuildB50ThemeGalleryPayload(
+        string? nickname,
+        string? currentThemeId,
+        IReadOnlyList<long>? sampleCovers = null)
+    {
+        var normalizedCurrent = string.IsNullOrWhiteSpace(currentThemeId) ||
+                                currentThemeId.Trim().Equals(B50ThemeStore.RandomThemeId, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : currentThemeId.Trim().ToLowerInvariant();
+
+        var payload = new JObject
+        {
+            ["nickname"] = nickname ?? "",
+            ["current_theme"] = normalizedCurrent is null ? JValue.CreateNull() : new JValue(normalizedCurrent)
+        };
+
+        if (sampleCovers is { Count: > 0 })
+        {
+            payload["sample_covers"] = new JArray(sampleCovers);
+        }
+
+        return payload;
+    }
+
+    public static Task<string> DrawB50ThemeGallery(
+        string? nickname,
+        string? currentThemeId,
+        IReadOnlyList<long>? sampleCovers = null)
+    {
+        var context = new WebContext(new { b50Themes = BuildB50ThemeGalleryPayload(nickname, currentThemeId, sampleCovers) });
+        return WebApi.MaiMaiB50Themes(context.Id);
+    }
+
+    public static JObject BuildSessionReportPayload(
+        string nickname,
+        long qq,
+        string sourceDisplayName,
+        MaiMaiSessionDiff diff,
+        IReadOnlyList<SessionReportClearedKadai>? clearedKadais = null,
+        IReadOnlyDictionary<long, MaiMaiSong>? songsById = null,
+        bool usedFallback = false,
+        string? fallbackNotice = null,
+        string? avatarUrl = null)
+    {
+        const int maxHighlightItems = 6;
+
+        var b50Entries = new JArray();
+        foreach (var entry in diff.NewB50Entries.Concat(diff.ImprovedB50Entries))
+        {
+            b50Entries.Add(new JObject
+            {
+                ["songId"] = entry.SongId,
+                ["title"] = entry.Title,
+                ["levelIdx"] = entry.LevelIdx,
+                ["ds"] = entry.Constant,
+                ["isNewEntry"] = entry.IsNewEntry,
+                ["prevAch"] = entry.PreviousAchievement.HasValue ? new JValue(entry.PreviousAchievement.Value) : JValue.CreateNull(),
+                ["currAch"] = entry.CurrentAchievement,
+                ["prevRa"] = entry.PreviousRating.HasValue ? new JValue(entry.PreviousRating.Value) : JValue.CreateNull(),
+                ["currRa"] = entry.CurrentRating,
+                ["deltaRa"] = entry.DeltaRating,
+                ["fc"] = entry.Fc ?? "",
+                ["fs"] = entry.Fs ?? "",
+                ["dxStar"] = entry.DxStar,
+                ["isNewB15"] = entry.IsNewB15
+            });
+        }
+
+        var allHighlights = diff.OtherHighlightImprovements ?? [];
+        var otherHighlights = new JArray();
+        foreach (var h in allHighlights.Take(maxHighlightItems))
+        {
+            var dxStar = 0;
+            if (songsById is not null &&
+                songsById.TryGetValue(h.SongId, out var song) &&
+                h.LevelIdx >= 0 && h.LevelIdx < song.Charts.Count)
+            {
+                var maxDx = song.Charts[h.LevelIdx].Notes.Sum() * 3L;
+                dxStar = PlateData.DxScoreStar(h.CurrentDxScore, maxDx);
+            }
+
+            var (badge, badgeKind) = MapHighlightBadge(h.Reason);
+            otherHighlights.Add(new JObject
+            {
+                ["songId"] = h.SongId,
+                ["title"] = h.Title,
+                ["levelIdx"] = h.LevelIdx,
+                ["ds"] = h.Constant,
+                ["prevAch"] = h.PreviousAchievement.HasValue ? new JValue(h.PreviousAchievement.Value) : JValue.CreateNull(),
+                ["currAch"] = h.CurrentAchievement,
+                ["fc"] = h.CurrentFc ?? "",
+                ["fs"] = h.CurrentFs ?? "",
+                ["dxStar"] = dxStar,
+                ["badge"] = badge,
+                ["badgeKind"] = badgeKind
+            });
+        }
+
+        var moreHighlightCount = Math.Max(0, allHighlights.Count - maxHighlightItems);
+
+        var kadaisArray = new JArray();
+        if (clearedKadais is { Count: > 0 })
+        {
+            foreach (var k in clearedKadais)
+            {
+                var songsArr = new JArray();
+                foreach (var s in k.ClearedSongs)
+                {
+                    songsArr.Add(new JObject
+                    {
+                        ["songId"] = s.SongId,
+                        ["title"] = s.Title,
+                        ["levelIdx"] = s.LevelIdx,
+                        ["ach"] = Math.Round(s.Achievement, 4)
+                    });
+                }
+
+                kadaisArray.Add(new JObject
+                {
+                    ["kadaiTitle"] = k.KadaiTitle,
+                    ["assignerName"] = k.AssignerName ?? "",
+                    ["assignerQq"] = k.AssignerQq.ToString(),
+                    ["clearedSongs"] = songsArr
+                });
+            }
+        }
+
+        var syncedLocal = diff.CurrentCapturedAtUtc.ToLocalTime();
+        var prevLocal = diff.PreviousCapturedAtUtc?.ToLocalTime();
+
+        return new JObject
+        {
+            ["nickname"] = nickname ?? "",
+            ["qq"] = qq.ToString(),
+            ["avatarUrl"] = string.IsNullOrWhiteSpace(avatarUrl) ? JValue.CreateNull() : new JValue(avatarUrl),
+            ["source"] = sourceDisplayName ?? "",
+            ["syncedAtText"] = syncedLocal.ToString("yyyy-MM-dd HH:mm"),
+            ["usedFallback"] = usedFallback,
+            ["fallbackNotice"] = string.IsNullOrWhiteSpace(fallbackNotice) ? JValue.CreateNull() : new JValue(fallbackNotice),
+            ["prevRating"] = diff.PreviousRating,
+            ["currRating"] = diff.CurrentRating,
+            ["deltaRating"] = diff.DeltaRating,
+            ["b35Rating"] = diff.B35Rating,
+            ["b15Rating"] = diff.B15Rating,
+            ["changedChartCount"] = diff.ChangedChartCount,
+            ["isBaseline"] = diff.IsBaseline,
+            ["isCircuitBroken"] = diff.IsCircuitBroken,
+            ["circuitBreakReason"] = string.IsNullOrWhiteSpace(diff.CircuitBreakReason) ? JValue.CreateNull() : new JValue(diff.CircuitBreakReason),
+            ["prevSyncedAtText"] = prevLocal.HasValue ? new JValue(prevLocal.Value.ToString("MM-dd HH:mm")) : JValue.CreateNull(),
+            ["b50Entries"] = b50Entries,
+            ["otherHighlights"] = otherHighlights,
+            ["moreHighlightCount"] = moreHighlightCount,
+            ["clearedKadais"] = kadaisArray
+        };
+    }
+
+    public static Task<string> DrawSessionReport(
+        string nickname,
+        long qq,
+        string sourceDisplayName,
+        MaiMaiSessionDiff diff,
+        IReadOnlyList<SessionReportClearedKadai>? clearedKadais = null,
+        IReadOnlyDictionary<long, MaiMaiSong>? songsById = null,
+        bool usedFallback = false,
+        string? fallbackNotice = null,
+        string? avatarUrl = null)
+    {
+        var payload = BuildSessionReportPayload(
+            nickname,
+            qq,
+            sourceDisplayName,
+            diff,
+            clearedKadais,
+            songsById,
+            usedFallback,
+            fallbackNotice,
+            avatarUrl);
+        var context = new WebContext(new { sessionReport = payload });
+        return WebApi.MaiMaiSessionReport(context.Id);
+    }
+
+    private static (string Badge, string BadgeKind) MapHighlightBadge(string? reason) =>
+        (reason ?? "").Trim().ToUpperInvariant() switch
+        {
+            "AP+" => ("NEW AP+", "app"),
+            "AP" => ("NEW AP", "ap"),
+            "SSS+" => ("NEW SSS+", "sssp"),
+            "SSS" => ("NEW SSS", "sss"),
+            "FDX+" => ("NEW FDX+", "dx"),
+            "FDX" => ("NEW FDX", "dx"),
+            "FC+" => ("NEW FC+", "fcp"),
+            "FC" => ("NEW FC", "fc"),
+            var r when !string.IsNullOrWhiteSpace(r) => (r, "pb"),
+            _ => ("PB", "pb")
+        };
+
     public static Task<string> DrawVersusBatch(MaiVersusBatch batch, int page)
     {
         var context = new WebContext(new { versusBatch = batch.GetPage(page) });

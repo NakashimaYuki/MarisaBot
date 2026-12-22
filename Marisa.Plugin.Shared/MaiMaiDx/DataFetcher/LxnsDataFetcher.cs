@@ -4,15 +4,17 @@ using Flurl.Http;
 using Marisa.Configuration;
 using Marisa.Plugin.Shared.Lxns;
 using Marisa.Plugin.Shared.Util.SongDb;
+using NLog;
 
 namespace Marisa.Plugin.Shared.MaiMaiDx.DataFetcher;
 
 public class LxnsDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
 {
+    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private const string BaseUrl = "https://maimai.lxns.net/api/v0/maimai";
 
     /// <summary>没有可用 OAuth 授权时的提示。vs 的本地预检也用这句，保证预检与取数失败时口径一致。</summary>
-    public const string NotBoundHint = "[Lxns] 请先使用 bind → 选择 lxns 完成 OAuth 授权后再试";
+    public const string NotBoundHint = "未绑定落雪查分器，请先发送「mai bind 落雪」完成 OAuth 授权后再试";
 
     /// <summary>
     ///     B50：本人用本人 OAuth 票据，他人用 bot 的 dev token 查公开数据（落雪没有按账号名的接口）。
@@ -21,9 +23,8 @@ public class LxnsDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
     {
         if (player.IsSelf)
         {
-            var token    = await GetRequiredOAuthToken(player.Qq);
-            var scores   = await GetScoresViaOAuth(token, player.Qq);
-            var nickname = await GetNicknameViaOAuth(token, player.Qq);
+            var scores   = await GetScoresViaOAuth(player.Qq);
+            var nickname = await GetNicknameViaOAuth(player.Qq);
             return BuildRating(scores, nickname);
         }
 
@@ -37,39 +38,38 @@ public class LxnsDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
     public override async Task<(string? Nickname, Dictionary<(long Id, int LevelIdx), SongScore> Scores)>
         GetScores(ResolvedPlayer player)
     {
-        var token    = await GetRequiredOAuthToken(player.Qq);
-        var scores   = await GetScoresViaOAuth(token, player.Qq);
-        var nickname = await GetNicknameViaOAuth(token, player.Qq);
+        var scores   = await GetScoresViaOAuth(player.Qq);
+        var nickname = await GetNicknameViaOAuth(player.Qq);
 
         return (nickname, scores);
     }
 
-    private async Task<Dictionary<(long Id, int LevelIdx), SongScore>> GetScoresViaOAuth(LxnsToken oauthToken, long qq)
+    private async Task<Dictionary<(long Id, int LevelIdx), SongScore>> GetScoresViaOAuth(long qq)
     {
-        var response = await "https://maimai.lxns.net/api/v0/user/maimai/player/scores"
-            .WithOAuthBearerToken(oauthToken.AccessToken)
-            .AllowHttpStatus("400,401,403,404")
-            .GetAsync();
+        using var response = await SendOAuthGetWithOneRetryAsync(qq, oauthToken =>
+            "https://maimai.lxns.net/api/v0/user/maimai/player/scores"
+                .WithOAuthBearerToken(oauthToken.AccessToken)
+                .AllowAnyHttpStatus()
+                .GetAsync());
 
-        if (response.StatusCode is 400 or 401 or 403 or 404)
-        {
-            if (response.StatusCode is 401 or 403)
-                LxnsTokenStore.RemoveToken(qq);
-
-            var errorJson = await response.GetStringAsync();
-            using var errorDoc = JsonDocument.Parse(errorJson);
-            var errorMessage = errorDoc.RootElement.TryGetProperty("message", out var msg)
-                ? msg.GetString() ?? "Unknown error"
-                : "Unknown error";
-            throw new HttpRequestException($"[Lxns OAuth] {response.StatusCode}: {errorMessage}");
-        }
+        await EnsureOAuthSuccessAsync(response);
 
         var jsonString = await response.GetStringAsync();
-        using var doc = JsonDocument.Parse(jsonString);
+        using var doc = ParseJsonOrThrow(jsonString, (HttpStatusCode)response.StatusCode, isOAuth: true);
         var root = doc.RootElement.TryGetProperty("data", out var data) ? data : doc.RootElement;
 
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("scores", out var scArr))
             root = scArr;
+
+        if (root.ValueKind != JsonValueKind.Array)
+        {
+            throw new ProberFailureException(
+                ProberSource.Lxns,
+                ProberFailureKind.InvalidResponse,
+                "[Lxns OAuth] 落雪返回了异常成绩结构，请稍后重试",
+                (HttpStatusCode)response.StatusCode,
+                isOAuth: true);
+        }
 
         var result = new Dictionary<(long Id, int LevelIdx), SongScore>();
         foreach (var s in root.EnumerateArray())
@@ -113,52 +113,222 @@ public class LxnsDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
     /// </summary>
     public override async Task<(string? Nickname, Dictionary<int, SongScore> Scores)> GetSongScore(ResolvedPlayer player, MaiMaiSong song)
     {
-        var token       = await GetRequiredOAuthToken(player.Qq);
-        var oauthScores = await GetScoresViaOAuth(token, player.Qq);
-        var nickname    = await GetNicknameViaOAuth(token, player.Qq);
+        var oauthScores = await GetScoresViaOAuth(player.Qq);
+        var nickname    = await GetNicknameViaOAuth(player.Qq);
 
         return (nickname, oauthScores
             .Where(x => x.Key.Id == song.Id)
             .ToDictionary(x => x.Key.LevelIdx, x => x.Value));
     }
 
-    private async Task<LxnsToken> GetRequiredOAuthToken(long qq)
+    private static async Task<LxnsToken> GetRequiredOAuthToken(long qq)
     {
+        LxnsToken? token;
         try
         {
-            return await LxnsTokenStore.GetValidToken(qq)
-                   ?? throw new HttpRequestException(NotBoundHint);
+            token = await LxnsTokenStore.GetValidToken(qq);
         }
-        catch (HttpRequestException e) when (e.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
+        catch (LxnsOAuthException e) when (e.IsPermanentTokenRejection)
         {
-            throw new HttpRequestException("[Lxns] OAuth 授权已失效，请重新使用 bind → 选择 lxns 完成授权");
+            throw new ProberFailureException(
+                ProberSource.Lxns,
+                ProberFailureKind.AuthExpired,
+                "[Lxns] OAuth 授权已失效，请重新发送「mai bind 落雪」完成授权",
+                e.StatusCode,
+                isOAuth: true,
+                innerException: e);
         }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            throw new ProberFailureException(
+                ProberSource.Lxns,
+                ProberFailureKind.AuthExpired,
+                "[Lxns] OAuth 授权已失效，请重新发送「mai bind 落雪」完成授权",
+                e.StatusCode,
+                isOAuth: true,
+                innerException: e);
+        }
+        catch (HttpRequestException e)
+        {
+            var kind = e.StatusCode == HttpStatusCode.TooManyRequests
+                ? ProberFailureKind.RateLimited
+                : ProberFailureKind.ServiceUnavailable;
+            throw new ProberFailureException(
+                ProberSource.Lxns,
+                kind,
+                "[Lxns] 落雪服务暂不可用，请稍后再试",
+                e.StatusCode,
+                isOAuth: true,
+                innerException: e);
+        }
+        catch (FlurlHttpException e)
+        {
+            var code = e.StatusCode is int status ? (HttpStatusCode)status : (HttpStatusCode?)null;
+            var kind = e is FlurlHttpTimeoutException
+                ? ProberFailureKind.Timeout
+                : code == HttpStatusCode.TooManyRequests
+                    ? ProberFailureKind.RateLimited
+                    : ProberFailureKind.ServiceUnavailable;
+            throw new ProberFailureException(
+                ProberSource.Lxns,
+                kind,
+                "[Lxns] 落雪服务暂不可用，请稍后再试",
+                code,
+                isOAuth: true,
+                innerException: e);
+        }
+
+        return token ?? throw new ProberFailureException(
+            ProberSource.Lxns,
+            ProberFailureKind.NotBound,
+            NotBoundHint,
+            isOAuth: true);
+    }
+
+    private static async Task<IFlurlResponse> SendOAuthGetWithOneRetryAsync(
+        long qq,
+        Func<LxnsToken, Task<IFlurlResponse>> send)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var token = await GetRequiredOAuthToken(qq);
+            var response = await send(token);
+            if (response.StatusCode != (int)HttpStatusCode.Unauthorized) return response;
+
+            LxnsTokenStore.RemoveToken(qq);
+            if (attempt == 0)
+            {
+                Logger.Info(
+                    "Lxns MaiMai OAuth request returned 401 for qq={0}; cleared cached access token and retrying once.",
+                    LxnsTokenStore.MaskQq(qq));
+                response.Dispose();
+                continue;
+            }
+
+            return response;
+        }
+
+        throw new InvalidOperationException("Lxns OAuth retry loop exited unexpectedly");
+    }
+
+    private static async Task EnsureOAuthSuccessAsync(IFlurlResponse response)
+    {
+        if (response.StatusCode is >= 200 and < 300) return;
+
+        var statusCode = (HttpStatusCode)response.StatusCode;
+        if (response.StatusCode is 429 or >= 500)
+        {
+            throw new ProberFailureException(
+                ProberSource.Lxns,
+                response.StatusCode == 429 ? ProberFailureKind.RateLimited : ProberFailureKind.ServiceUnavailable,
+                $"[Lxns OAuth] 落雪服务暂不可用（HTTP {response.StatusCode}）",
+                statusCode,
+                isOAuth: true);
+        }
+
+        var errorBody = await response.GetStringAsync();
+        var detail = ReadErrorMessage(errorBody);
+        var kind = response.StatusCode switch
+        {
+            400 => ProberFailureKind.BadRequest,
+            401 => ProberFailureKind.AuthExpired,
+            403 => ProberFailureKind.ForbiddenOrPrivate,
+            404 => ProberFailureKind.NotFound,
+            _   => ProberFailureKind.Unknown
+        };
+        throw new ProberFailureException(
+            ProberSource.Lxns,
+            kind,
+            $"[Lxns OAuth] {response.StatusCode}: {detail}",
+            statusCode,
+            isOAuth: true,
+            rawDetail: detail);
     }
 
     /// <summary>
     ///     bind 时实测令牌是否可读：本地存有票据不代表服务端仍接受它（可能已被撤销），
-    ///     只有玩家接口返回 401/403 之外的状态才算授权有效；401/403 时丢票重拉一次。
+    ///     只有玩家接口返回 2xx/404 才算授权有效；401 时丢票重拉一次，403 不清票直接返回 false。
     /// </summary>
     public override async Task<bool> TestOAuthToken(long qq)
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var token = await LxnsTokenStore.GetValidToken(qq);
+            LxnsToken? token;
+            try
+            {
+                token = await LxnsTokenStore.GetValidToken(qq);
+            }
+            catch (LxnsOAuthException e) when (e.IsPermanentTokenRejection)
+            {
+                return false;
+            }
+            catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return false;
+            }
+            catch (HttpRequestException e)
+            {
+                throw new ProberFailureException(
+                    ProberSource.Lxns,
+                    e.StatusCode == HttpStatusCode.TooManyRequests ? ProberFailureKind.RateLimited : ProberFailureKind.ServiceUnavailable,
+                    "落雪服务器繁忙，请稍后再试",
+                    e.StatusCode,
+                    isOAuth: true,
+                    innerException: e);
+            }
+            catch (FlurlHttpException e)
+            {
+                var code = e.StatusCode is int status ? (HttpStatusCode)status : (HttpStatusCode?)null;
+                throw new ProberFailureException(
+                    ProberSource.Lxns,
+                    e is FlurlHttpTimeoutException ? ProberFailureKind.Timeout : ProberFailureKind.ServiceUnavailable,
+                    "落雪服务器繁忙，请稍后再试",
+                    code,
+                    isOAuth: true,
+                    innerException: e);
+            }
+
             if (token == null) return false;
 
-            var response = await "https://maimai.lxns.net/api/v0/user/maimai/player"
+            using var response = await "https://maimai.lxns.net/api/v0/user/maimai/player"
                 .WithOAuthBearerToken(token.AccessToken)
-                .AllowHttpStatus("400,401,403,404,429,503")
+                .AllowAnyHttpStatus()
                 .GetAsync();
 
-            if (response.StatusCode is 401 or 403)
+            if (response.StatusCode == (int)HttpStatusCode.Unauthorized)
             {
                 LxnsTokenStore.RemoveToken(qq);
+                if (attempt == 0)
+                {
+                    Logger.Info(
+                        "Lxns MaiMai TestOAuthToken returned 401 for qq={0}; cleared cached access token and retrying once.",
+                        LxnsTokenStore.MaskQq(qq));
+                }
                 continue;
             }
 
-            if (response.StatusCode is 429 or 503) throw new HttpRequestException("落雪服务器繁忙，请稍后再试");
-            if (response.StatusCode is 400) throw new HttpRequestException("落雪授权验证失败（HTTP 400）");
+            if (response.StatusCode == (int)HttpStatusCode.Forbidden) return false;
+            if (response.StatusCode is 429 or >= 500)
+                throw new ProberFailureException(
+                    ProberSource.Lxns,
+                    response.StatusCode == 429 ? ProberFailureKind.RateLimited : ProberFailureKind.ServiceUnavailable,
+                    "落雪服务器繁忙，请稍后再试",
+                    (HttpStatusCode)response.StatusCode,
+                    isOAuth: true);
+            if (response.StatusCode is 400)
+                throw new ProberFailureException(
+                    ProberSource.Lxns,
+                    ProberFailureKind.BadRequest,
+                    "落雪授权验证失败（HTTP 400）",
+                    HttpStatusCode.BadRequest,
+                    isOAuth: true);
+            if (response.StatusCode is >= 400 and not 404)
+                throw new ProberFailureException(
+                    ProberSource.Lxns,
+                    ProberFailureKind.Unknown,
+                    $"落雪授权验证失败（HTTP {response.StatusCode}）",
+                    (HttpStatusCode)response.StatusCode,
+                    isOAuth: true);
 
             // 2xx；404 表示授权有效，只是尚未在落雪绑定该游戏账号
             return true;
@@ -167,23 +337,17 @@ public class LxnsDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
         return false;
     }
 
-    private async Task<string> GetNicknameViaOAuth(LxnsToken token, long qq)
+    private async Task<string> GetNicknameViaOAuth(long qq)
     {
-        var response = await "https://maimai.lxns.net/api/v0/user/maimai/player"
-            .WithOAuthBearerToken(token.AccessToken)
-            .AllowHttpStatus("400,401,403,404")
-            .GetAsync();
+        using var response = await SendOAuthGetWithOneRetryAsync(qq, token =>
+            "https://maimai.lxns.net/api/v0/user/maimai/player"
+                .WithOAuthBearerToken(token.AccessToken)
+                .AllowAnyHttpStatus()
+                .GetAsync());
 
-        if (response.StatusCode is 400 or 401 or 403 or 404)
-        {
-            if (response.StatusCode is 401 or 403)
-                LxnsTokenStore.RemoveToken(qq);
+        await EnsureOAuthSuccessAsync(response);
 
-            var body = await response.GetStringAsync();
-            throw new HttpRequestException($"[Lxns OAuth] {response.StatusCode}: {ReadErrorMessage(body)}");
-        }
-
-        using var doc = JsonDocument.Parse(await response.GetStringAsync());
+        using var doc = ParseJsonOrThrow(await response.GetStringAsync(), (HttpStatusCode)response.StatusCode, isOAuth: true);
         var root = doc.RootElement.TryGetProperty("data", out var data) ? data : doc.RootElement;
         return root.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String
             ? name.GetString() ?? ""
@@ -215,10 +379,14 @@ public class LxnsDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
 
     private static string ReadErrorMessage(string body)
     {
+        if (string.IsNullOrWhiteSpace(body)) return "Unknown error";
+
         try
         {
             using var doc = JsonDocument.Parse(body);
-            return doc.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                   && doc.RootElement.TryGetProperty("message", out var message)
+                   && message.ValueKind == JsonValueKind.String
                 ? message.GetString() ?? "Unknown error"
                 : "Unknown error";
         }
@@ -232,43 +400,63 @@ public class LxnsDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
     {
         var playerResponse = await $"{BaseUrl}/player/qq/{qq}"
             .WithHeader("Authorization", ConfigurationManager.Configuration.Lxns.DevToken)
-            .AllowHttpStatus("400,401,403,404")
+            .AllowAnyHttpStatus()
             .GetAsync();
 
-        if (playerResponse.StatusCode is 400 or 401 or 403 or 404)
+        if (playerResponse.StatusCode >= 400)
         {
             var body = await playerResponse.GetStringAsync();
-            throw new HttpRequestException(HttpRequestError.Unknown, ProberError.Lxns(playerResponse.StatusCode, body));
+            throw BuildPublicFailure(playerResponse.StatusCode, body);
         }
 
         var playerJson = await playerResponse.GetStringAsync();
-        using var playerDoc = JsonDocument.Parse(playerJson);
-        var data = playerDoc.RootElement.GetProperty("data");
-        var friendCode = data.GetProperty("friend_code").GetInt64().ToString();
-        var playerName = data.GetProperty("name").GetString() ?? "";
+        using var playerDoc = ParseJsonOrThrow(playerJson, (HttpStatusCode)playerResponse.StatusCode, isOAuth: false);
+        if (!playerDoc.RootElement.TryGetProperty("data", out var data) ||
+            data.ValueKind != JsonValueKind.Object ||
+            !data.TryGetProperty("friend_code", out var friendCodeEl) ||
+            !friendCodeEl.TryGetInt64(out var friendCodeNum))
+        {
+            throw new ProberFailureException(
+                ProberSource.Lxns,
+                ProberFailureKind.InvalidResponse,
+                "[Lxns] 落雪返回的玩家数据结构异常，请稍后重试",
+                (HttpStatusCode)playerResponse.StatusCode,
+                isOAuth: false);
+        }
+
+        var friendCode = friendCodeNum.ToString();
+        var playerName = data.TryGetProperty("name", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+            ? nameEl.GetString() ?? ""
+            : "";
 
         var response = await $"{BaseUrl}/player/{friendCode}/bests"
             .WithHeader("Authorization", ConfigurationManager.Configuration.Lxns.DevToken)
-            .AllowHttpStatus("400,401,403,404")
+            .AllowAnyHttpStatus()
             .GetAsync();
 
-        if (response.StatusCode is 400 or 401 or 403 or 404)
+        if (response.StatusCode >= 400)
         {
             var body = await response.GetStringAsync();
-            throw new HttpRequestException(HttpRequestError.Unknown, ProberError.Lxns(response.StatusCode, body));
+            throw BuildPublicFailure(response.StatusCode, body);
         }
 
         var jsonString = await response.GetStringAsync();
-        using var doc = JsonDocument.Parse(jsonString);
+        using var doc = ParseJsonOrThrow(jsonString, (HttpStatusCode)response.StatusCode, isOAuth: false);
         var root = doc.RootElement;
 
         var responseData = root.TryGetProperty("data", out var dataElement) ? dataElement : root;
 
-        var standardScores = responseData.TryGetProperty("standard", out var standard)
+        var standardScores = responseData.TryGetProperty("standard", out var standard) && standard.ValueKind == JsonValueKind.Array
             ? ParseScores(standard, SongDb)
+                .OrderByDescending(x => x.Rating)
+                .ThenByDescending(x => x.Id)
+                .ToList()
             : new List<SongScore>();
-        var dxScores = responseData.TryGetProperty("dx", out var dx)
+        var dxScores = responseData.TryGetProperty("dx", out var dx) && dx.ValueKind == JsonValueKind.Array
             ? ParseScores(dx, SongDb)
+                .OrderByDescending(x => x.Rating)
+                .ThenByDescending(x => x.Id)
+                .ToList()
             : new List<SongScore>();
 
         return new DxRating
@@ -277,6 +465,46 @@ public class LxnsDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
             OldScores = standardScores,
             NewScores = dxScores
         };
+    }
+
+    private static ProberFailureException BuildPublicFailure(int statusCode, string body)
+    {
+        var message = ProberError.Lxns(statusCode, body);
+        var kind = statusCode switch
+        {
+            400    => ProberFailureKind.BadRequest,
+            401    => ProberFailureKind.DevTokenInvalid,
+            403    => ProberFailureKind.ForbiddenOrPrivate,
+            404    => ProberFailureKind.NotFound,
+            429    => ProberFailureKind.RateLimited,
+            >= 500 => ProberFailureKind.ServiceUnavailable,
+            _      => ProberFailureKind.Unknown
+        };
+        return new ProberFailureException(
+            ProberSource.Lxns,
+            kind,
+            message,
+            (HttpStatusCode)statusCode,
+            isOAuth: false,
+            rawDetail: ReadErrorMessage(body));
+    }
+
+    private static JsonDocument ParseJsonOrThrow(string body, HttpStatusCode statusCode, bool isOAuth)
+    {
+        try
+        {
+            return JsonDocument.Parse(body);
+        }
+        catch (JsonException e)
+        {
+            throw new ProberFailureException(
+                ProberSource.Lxns,
+                ProberFailureKind.InvalidResponse,
+                "[Lxns] 落雪返回了非 JSON 响应，请稍后重试",
+                statusCode,
+                isOAuth: isOAuth,
+                innerException: e);
+        }
     }
 
     private static List<SongScore> ParseScores(JsonElement scoresElement, SongDb<MaiMaiSong> songDb)

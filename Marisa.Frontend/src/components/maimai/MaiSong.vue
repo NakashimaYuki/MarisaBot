@@ -44,7 +44,7 @@
                     <div v-if="starInfos.length" class="flex flex-col gap-3 w-full">
                         <div v-for="info in starInfos" :key="info.name" class="star-block mai-accent-rail" :style="starBlockStyle(info.idx)">
                             <!-- 头部定宽：MASTER / Re:MASTER 两栏的星星列对齐 -->
-                            <div class="shrink-0 w-[118px]">
+                            <div class="shrink-0 w-[126px]">
                                 <div class="star-head-title">DX SCORE</div>
                                 <div class="star-head-sub">{{ info.name }} 谱面</div>
                                 <div class="star-head-max tabular-nums">MAX {{ info.maxDx }}</div>
@@ -64,9 +64,9 @@
                 <div class="flex items-center gap-4 h-[44px] mb-[14px]">
                     <span class="section-tag shrink-0 whitespace-nowrap"
                           :style="{ background: theme.main, color: theme.onMain }">谱面信息</span>
-                    <span class="font-rodin text-[20px] tracking-[0.25em] shrink-0 whitespace-nowrap text-white/75">CHART DATA</span>
-                    <div class="flex-1 h-[2px] rounded-full bg-white/20"></div>
-                    <span class="font-torus font-bold text-[18px] tracking-[0.2em] shrink-0 whitespace-nowrap text-white/55">
+                    <span class="font-rodin text-[20px] tracking-[0.25em] shrink-0 whitespace-nowrap text-white/85">CHART DATA</span>
+                    <div class="flex-1 h-[2px] rounded-full bg-white/25"></div>
+                    <span class="font-torus font-bold text-[18px] tracking-[0.2em] shrink-0 whitespace-nowrap text-white/80">
                         {{ isUtage ? 'U·TA·GE' : song.Charts.length + ' CHARTS' }}
                     </span>
                 </div>
@@ -87,9 +87,9 @@
                             </div>
                             <!-- 谱师名义：行右上角；无谱师（- / N/A / 空，常见于 BASIC/ADVANCED）统一显示淡化的 N/A -->
                             <div class="flex items-center ml-auto pr-[14px] mt-[-2px] min-w-0">
-                                <div class="font-rodin leading-tight whitespace-nowrap"
-                                     :class="hasCharter(chart.Charter) ? 'text-white' : 'text-white/40'"
-                                     :style="charterStyle(charterText(chart.Charter), 300, 22, 13)">
+                                <div class="font-rodin leading-tight whitespace-nowrap truncate max-w-[360px]"
+                                     :class="hasCharter(chart.Charter) ? 'text-white' : 'text-white/70'"
+                                     :style="charterStyle(charterText(chart.Charter), 320, 22, 14)">
                                     {{ charterText(chart.Charter) }}
                                 </div>
                             </div>
@@ -97,25 +97,26 @@
                         <!-- 定数徽章：行右下，难度色描边 + 霓虹光晕（宴谱无定数则显示等级） -->
                         <div class="lv-badge" :style="lvBadgeStyle(i)">{{ isUtage ? chart.Level : chart.Constant.toFixed(1) }}</div>
                         <!-- 物量区：在行头横条下界到行下界之间垂直居中 -->
-                        <div class="absolute left-[12px] right-[10px] top-[38px] bottom-0 flex items-center pr-[124px] pl-[6px]">
+                        <div class="absolute left-[12px] right-[10px] top-[38px] bottom-0 flex items-center pr-[106px] pl-[4px]">
                         <div class="flex items-end w-full">
-                            <div v-for="(label, k) in noteLabels(chart)" :key="label" class="note-cell">
+                            <div v-for="(label, k) in noteLabels(chart)" :key="label"
+                                 class="note-cell" :class="{ 'note-cell--break': label === 'BREAK' }">
                                 <div class="note-label" :style="{ color: noteColors[label] }">{{ label }}</div>
                                 <div class="note-value">{{ chart.Notes[k] }}</div>
                                 <div v-if="label === 'BREAK'" class="note-loss tabular-nums">
-                                    50<span class="label-cjk">落</span> -{{ break50Loss(chart) }}
+                                    50<span class="label-cjk">落</span>-{{ break50Loss(chart) }}
                                 </div>
                                 <div v-else class="note-loss tabular-nums">-{{ noteLoss(chart, label) }}</div>
                             </div>
                             <div class="sep-line"></div>
                             <div class="note-cell">
-                                <div class="note-label text-white/80">COMBO</div>
+                                <div class="note-label text-white/90">COMBO</div>
                                 <div class="note-value">{{ totalCombo(chart) }}</div>
                                 <div class="note-loss opacity-0">-</div>
                             </div>
                             <div class="sep-line"></div>
                             <div class="note-cell">
-                                <div class="note-label text-white/80">MAX DX</div>
+                                <div class="note-label text-white/90">MAX DX</div>
                                 <div class="note-value">{{ chart.MaxDx }}</div>
                                 <div class="note-loss opacity-0">-</div>
                             </div>
@@ -172,9 +173,33 @@ const DIFF = DIFF_NAMES.map((name, i) => ({name, main: DIFF_COLORS[i], deep: DIF
 const route = useRoute()
 const song  = ref<Song | null>(null)
 
-axios.get(context_get, {params: {id: route.query.id, name: 'SongData'}}).then(res => {
-    song.value = res.data
-})
+function buildDemoSong(): Song {
+    return {
+        Id: 11102,
+        Title: '封焔の135秒',
+        Type: 'DX',
+        Artist: '大国奏音',
+        Genre: '舞萌',
+        Bpm: 200,
+        From: 'maimai でらっくす CiRCLE',
+        IsNew: true,
+        Charts: [
+            {Level: '6',   Constant: 6.0,  Charter: '-',                 Notes: [215, 28, 16, 12, 8],   MaxDx: 837},
+            {Level: '9',   Constant: 9.2,  Charter: '-',                 Notes: [342, 44, 38, 22, 14],  MaxDx: 1380},
+            {Level: '12+', Constant: 12.8, Charter: '小鳥遊さん',         Notes: [524, 62, 74, 48, 28],  MaxDx: 2208},
+            {Level: '14+', Constant: 14.8, Charter: '7.3GHz vs Phoenix', Notes: [748, 86, 124, 72, 54], MaxDx: 3252},
+            {Level: '14+', Constant: 14.9, Charter: 'PANDORA BOXXX',     Notes: [812, 92, 138, 88, 66], MaxDx: 3588},
+        ],
+    }
+}
+
+if (route.query.demo !== undefined) {
+    song.value = buildDemoSong()
+} else {
+    axios.get(context_get, {params: {id: route.query.id, name: 'SongData'}}).then(res => {
+        song.value = res.data
+    })
+}
 
 const isUtage = computed(() => isUtageId(song.value?.Id ?? 0))
 const topIdx  = computed(() => (song.value?.Charts.length ?? 1) - 1)
@@ -211,7 +236,7 @@ async function FitHeader() {
     genreFs.value = 17
     await nextTick()
     try { await document.fonts.ready } catch { /* 测量兜底 */ }
-    for (let i = 0; i < 6 && h.scrollWidth > h.clientWidth && genreFs.value > 12; i++) {
+    for (let i = 0; i < 4 && h.scrollWidth > h.clientWidth && genreFs.value > 14; i++) {
         genreFs.value--
         await nextTick()
     }
@@ -242,7 +267,7 @@ async function FitTitle() {
     try {
         await Promise.all([
             document.fonts.load(`700 ${TITLE_MAX}px 'SEGA NewRodin'`, song.value.Title),
-            document.fonts.load(`700 ${TITLE_MAX}px 'LXGW WenKai'`, song.value.Title),
+            document.fonts.ready,
         ])
     } catch { /* 测量兜底 */ }
     await nextTick()
@@ -328,11 +353,12 @@ async function FitColumns() {
 
 // 串行执行：缩放定稿之后再做数值光学居中（避免量测时序竞争）
 watch(() => song.value?.Title, async () => {
+    if (!song.value) return
     await FitTitle()
     await FitHeader()
     await FitColumns()
     await OpticalCenterValues()
-}, {flush: 'post'})
+}, {flush: 'post', immediate: true})
 
 // DX 分星线（ordinal.ts dxScoreStar 同口径）。
 // 有 Re:MASTER（5 谱）时出 MASTER + Re:MASTER 上下两栏，否则只出最高难度一栏
@@ -552,7 +578,7 @@ function break50Loss(chart: Chart): string {
 }
 
 .meta-chip {
-    font-family: 'SEGA NewRodin', 'LXGW WenKai', sans-serif;
+    font-family: 'SEGA NewRodin', 'Microsoft YaHei', 'PingFang SC', sans-serif;
     font-weight: bold;
     font-size: 17px;
     letter-spacing: 0.05em;
@@ -567,7 +593,7 @@ function break50Loss(chart: Chart): string {
 
 /* ── 标题 / 曲师 ── */
 .mai-song-title {
-    font-family: 'SEGA NewRodin', 'LXGW WenKai', sans-serif;
+    font-family: 'SEGA NewRodin', 'Microsoft YaHei', 'PingFang SC', sans-serif;
     font-weight: 700;
     /* 整数行高：小数行高会把下方布局推到小数像素，条底边抗锯齿在分割线缺口处发亮 */
     line-height: 1;
@@ -582,11 +608,11 @@ function break50Loss(chart: Chart): string {
 }
 
 .artist-line {
-    font-family: 'Torus', 'SEGA Maru Gothic', 'LXGW WenKai', sans-serif;
+    font-family: 'Torus', 'SEGA Maru Gothic', 'Microsoft YaHei', 'PingFang SC', sans-serif;
     font-size: 23px;
     font-weight: bold;
     line-height: 33px;
-    color: rgba(255, 255, 255, 0.82);
+    color: rgba(255, 255, 255, 0.88);
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -621,7 +647,7 @@ function break50Loss(chart: Chart): string {
     justify-content: center;
     width: 132px;
     padding: 9px 10px 10px 8px;
-    font-family: 'SEGA NewRodin', 'LXGW WenKai', sans-serif;
+    font-family: 'SEGA NewRodin', 'Microsoft YaHei', 'PingFang SC', sans-serif;
     font-weight: 900;
     font-size: 15px;
     letter-spacing: 0.04em;
@@ -675,38 +701,44 @@ function break50Loss(chart: Chart): string {
     min-width: 0;
 }
 
+.note-cell--break {
+    flex: 1.32 1 0;
+}
+
 /* 独立分隔线：COMBO 居中于两线之间，MAX DX 与左线间距对称 */
 .sep-line {
     width: 2px;
     align-self: stretch;
-    background: rgba(255, 255, 255, 0.16);
-    margin: 0 10px;
+    background: rgba(255, 255, 255, 0.22);
+    margin: 0 6px;
 }
 
-/* 单 note MISS 达成率损失（字号同 DX SCORE 栏的差值小字） */
+/* 单 note MISS 达成率损失（防糊底线 >= 14px，高对比度） */
 .note-loss {
     font-family: 'Torus', sans-serif;
     font-weight: bold;
-    font-size: 11px;
-    line-height: 1.1;
+    font-size: 14px;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
     margin-top: 3px;
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, 0.80);
     white-space: nowrap;
 }
 
 .note-label {
     font-family: 'Torus', sans-serif;
     font-weight: bold;
-    font-size: 12px;
-    letter-spacing: 0.1em;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
 /* 居中数字不用 tabular-nums："1" 的等宽位空白会造成墨迹偏右的视觉错位 */
 .note-value {
     font-family: 'Torus', sans-serif;
     font-weight: bold;
-    font-size: 32px;
+    font-size: 30px;
     line-height: 1.1;
     color: #fff;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
@@ -716,9 +748,9 @@ function break50Loss(chart: Chart): string {
 .footer-text {
     font-family: 'Torus', sans-serif;
     font-weight: bold;
-    font-size: 13px;
-    letter-spacing: 0.4em;
-    color: rgba(255, 255, 255, 0.5);
+    font-size: 14px;
+    letter-spacing: 0.32em;
+    color: rgba(255, 255, 255, 0.74);
 }
 
 /* ── 左列 DX 分星线（两栏 w-full 自动等宽，总宽贴住封面 452px） ── */
@@ -735,25 +767,25 @@ function break50Loss(chart: Chart): string {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 4px;
     width: 100%;
-    padding: 10px 14px 9px 18px;
+    padding: 10px 10px 10px 16px;
     border-radius: 10px;
 }
 
 .star-head-title {
     font-family: 'Torus', sans-serif;
     font-weight: bold;
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    color: rgba(255, 255, 255, 0.6);
+    font-size: 14px;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.80);
 }
 
 .star-head-sub {
     font-family: 'Torus', 'Microsoft YaHei', sans-serif;
     font-weight: bold;
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.92);
+    font-size: 14px;
+    color: #fff;
     margin-top: 2px;
     white-space: nowrap;
 }
@@ -761,9 +793,9 @@ function break50Loss(chart: Chart): string {
 .star-head-max {
     font-family: 'Torus', sans-serif;
     font-weight: bold;
-    font-size: 11px;
-    color: rgba(255, 255, 255, 0.55);
-    margin-top: 1px;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.82);
+    margin-top: 2px;
 }
 
 .star-cell {
@@ -773,8 +805,8 @@ function break50Loss(chart: Chart): string {
 
 .star-icon {
     display: block;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     margin: 0 auto;
     object-fit: contain;
 }
@@ -782,7 +814,7 @@ function break50Loss(chart: Chart): string {
 .star-thresh {
     font-family: 'Torus', sans-serif;
     font-weight: bold;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.2;
     color: #fff;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
@@ -792,8 +824,8 @@ function break50Loss(chart: Chart): string {
 .star-delta {
     font-family: 'Torus', sans-serif;
     font-weight: bold;
-    font-size: 11px;
-    line-height: 1.1;
-    color: rgba(255, 255, 255, 0.55);
+    font-size: 14px;
+    line-height: 1.15;
+    color: rgba(255, 255, 255, 0.78);
 }
 </style>

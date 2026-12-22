@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Flurl.Http;
 using Marisa.Configuration;
 using Marisa.Plugin.Shared.Lxns;
+using NLog;
 
 namespace Marisa.Plugin.Shared.MaiMaiDx;
 
@@ -168,7 +170,7 @@ public static class YearSummary2026
             if (song == null || string.IsNullOrWhiteSpace(song.Title)) return null;
             var ach = Math.Clamp(song.Achievement, 0, 101.0);
             var constant = Math.Clamp(song.Constant, 0, 16.0);
-            var rating = song.Rating > 0 ? Math.Clamp(song.Rating, 0, 400) : SongScore.Ra(ach, constant);
+            var rating = song.Rating > 0 ? Math.Clamp(song.Rating, 0, 400) : SongScore.Ra(ach, constant, song.Fc);
             return new YearSummaryHighlightSong
             {
                 SongId = song.SongId,
@@ -820,23 +822,20 @@ public sealed class YearSummaryStore
 
 public static class LxnsYearSummaryFetcher
 {
+    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private const string BaseUrl = "https://maimai.lxns.net/api/v0/maimai";
     private const string UserBaseUrl = "https://maimai.lxns.net/api/v0/user/maimai";
     private const int Dx2026Version = 25500;
 
     public static async Task<(YearSummaryPlayerProfile? Profile, YearSummaryTimeline Timeline)> TryFetchForQqAsync(long qq)
     {
-        var oauth = await LxnsTokenStore.GetValidToken(qq);
-        if (oauth != null)
+        var oauthProfile = await TryGetOAuthJsonWithOneRetryAsync(qq, $"{UserBaseUrl}/player");
+        if (oauthProfile != null)
         {
-            var profile = await TryGetJsonAsync($"{UserBaseUrl}/player", bearer: oauth.AccessToken);
-            if (profile != null)
-            {
-                var parsed = ParseProfile(profile.Value);
-                var trendDoc = await TryGetJsonAsync($"{UserBaseUrl}/player/trend?version={Dx2026Version}", bearer: oauth.AccessToken);
-                var timeline = BuildTimeline(trendDoc, parsed.CurrentRating);
-                return (parsed, timeline);
-            }
+            var parsed = ParseProfile(oauthProfile.Value);
+            var trendDoc = await TryGetOAuthJsonWithOneRetryAsync(qq, $"{UserBaseUrl}/player/trend?version={Dx2026Version}");
+            var timeline = BuildTimeline(trendDoc, parsed.CurrentRating);
+            return (parsed, timeline);
         }
 
         var devToken = ConfigurationManager.Configuration.Lxns?.DevToken;
@@ -882,6 +881,65 @@ public static class LxnsYearSummaryFetcher
         return BuildTimeline(root, currentRating);
     }
 
+    private static async Task<JsonElement?> TryGetOAuthJsonWithOneRetryAsync(long qq, string url)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            LxnsToken? token;
+            try
+            {
+                token = await LxnsTokenStore.GetValidToken(qq);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Logger.Warn(
+                    "Lxns YearSummary OAuth token fetch failed for qq={0} ({1}); falling back.",
+                    LxnsTokenStore.MaskQq(qq),
+                    e.GetType().Name);
+                return null;
+            }
+
+            if (token == null) return null;
+
+            try
+            {
+                using var resp = await url
+                    .WithTimeout(12)
+                    .AllowAnyHttpStatus()
+                    .WithOAuthBearerToken(token.AccessToken)
+                    .GetAsync();
+
+                if (resp.StatusCode == (int)HttpStatusCode.Unauthorized)
+                {
+                    LxnsTokenStore.RemoveToken(qq);
+                    if (attempt == 0)
+                    {
+                        Logger.Info(
+                            "Lxns YearSummary OAuth request returned 401 for qq={0}; cleared cached access token and retrying once.",
+                            LxnsTokenStore.MaskQq(qq));
+                        continue;
+                    }
+
+                    return null;
+                }
+
+                // 403 及其他非 2xx 不清票、不重试
+                if (resp.StatusCode is < 200 or >= 300) return null;
+
+                var body = await resp.GetStringAsync();
+                using var doc = JsonDocument.Parse(body);
+                var root = doc.RootElement.TryGetProperty("data", out var data) ? data : doc.RootElement;
+                return root.Clone();
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     private static async Task<JsonElement?> TryGetJsonAsync(string url, string? bearer = null, string? devToken = null)
     {
         try
@@ -890,7 +948,7 @@ public static class LxnsYearSummaryFetcher
             if (!string.IsNullOrWhiteSpace(bearer)) req = req.WithOAuthBearerToken(bearer);
             else if (!string.IsNullOrWhiteSpace(devToken)) req = req.WithHeader("Authorization", devToken);
 
-            var resp = await req.GetAsync();
+            using var resp = await req.GetAsync();
             if (resp.StatusCode is < 200 or >= 300) return null;
             var body = await resp.GetStringAsync();
             using var doc = JsonDocument.Parse(body);

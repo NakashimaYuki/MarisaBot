@@ -51,6 +51,8 @@ public partial class MaiMaiDx :
     public void Reset()
     {
         ResetCaches();
+        RecommendationDifficultyCatalog.Reset();
+        Ma2ChartCatalog.Default.Reset();
         SongDb.Reset();
         _dataFetchers.Clear();
     }
@@ -63,34 +65,17 @@ public partial class MaiMaiDx :
 
     public override Task ExceptionHandler(Exception exception, Message message)
     {
+        if (UserFriendlyErrorFormatter.TryFormat(exception, "mai", out var friendlyMessage))
+        {
+            message.Reply(friendlyMessage);
+            return Task.CompletedTask;
+        }
+
         if (CommonExceptionHandler.TryHandleCommonException(exception, message))
         {
             return Task.CompletedTask;
         }
 
-        switch (CommonExceptionHandler.UnwrapCommonException(exception))
-        {
-            case FlurlHttpException { StatusCode: 400 }:
-                message.Reply("“查无此人”");
-                break;
-            case (FlurlHttpException { StatusCode: 403 }):
-                message.Reply("“403 forbidden”");
-                break;
-            case (FlurlHttpException { StatusCode: 404 }):
-                message.Reply("404 Not Found（如果你邦的是Wahlap，那有可能是它的网烂了）");
-                break;
-            case FlurlHttpTimeoutException:
-                message.Reply("Timeout");
-                break;
-            case FlurlHttpException e:
-                message.Reply(e.Message);
-                break;
-            case HttpRequestException { HttpRequestError: HttpRequestError.Unknown } e:
-                message.Reply(e.Message);
-                break;
-            default:
-                return base.ExceptionHandler(exception, message);
-        }
-        return Task.CompletedTask;
+        return base.ExceptionHandler(exception, message);
     }
 }

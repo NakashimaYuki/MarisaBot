@@ -14,8 +14,8 @@
             <!-- ── section tag ── -->
             <div class="flex items-center gap-4 mt-8 mb-4">
                 <span class="section-tag">乐曲成绩</span>
-                <span class="font-rodin text-[18px] tracking-[0.28em] text-white/70 whitespace-nowrap">SONG INFO</span>
-                <div class="flex-1 h-[2px] rounded-full bg-white/20"></div>
+                <span class="font-rodin text-[18px] tracking-[0.28em] text-white/85 whitespace-nowrap">SONG INFO</span>
+                <div class="flex-1 h-[2px] rounded-full bg-white/25"></div>
             </div>
 
             <!-- ── 乐曲成绩表：左难度块 + 右侧单行平铺(列对齐) ── -->
@@ -90,9 +90,36 @@ const player = computed(() => data.value?.Player ?? {Nickname: ''})
 const charts = computed(() => data.value?.Charts ?? [])
 const isUtage = computed(() => isUtageId(song.value?.Id ?? 0))
 
-axios.get(context_get, {params: {id: route.query.id, name: 'SongScore'}}).then(res => {
-    data.value = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
-})
+function buildDemoScore(): ScoreData {
+    return {
+        Song: {
+            Id: 834,
+            Title: 'PANDORA PARADOXXX',
+            Type: 'SD',
+            Artist: '削除',
+            Genre: '舞萌',
+            Bpm: 150,
+            From: 'maimai FiNALE',
+            IsNew: true,
+        },
+        Player: {Nickname: 'Marisa ★'},
+        Charts: [
+            {LevelIndex: 0, Level: '7',   Constant: 7.0,  Charter: '-',             MaxDx: 906,  Played: false, Achievement: null,     Rank: null,   Ra: null, Fc: null,  Fs: null,   DxScore: null},
+            {LevelIndex: 1, Level: '11',  Constant: 11.4, Charter: '-',             MaxDx: 1560, Played: true,  Achievement: 100.8421, Rank: 'sssp', Ra: 256,  Fc: 'app', Fs: 'fdxp', DxScore: 1528},
+            {LevelIndex: 2, Level: '13+', Constant: 13.8, Charter: 'PANDORA BOXXX', MaxDx: 2496, Played: true,  Achievement: 100.5123, Rank: 'sssp', Ra: 310,  Fc: 'ap',  Fs: 'fdx',  DxScore: 2398},
+            {LevelIndex: 3, Level: '14+', Constant: 14.9, Charter: 'PANDORA BOXXX', MaxDx: 3255, Played: true,  Achievement: 100.1456, Rank: 'sss',  Ra: 322,  Fc: 'fcp', Fs: 'fsp',  DxScore: 3042},
+            {LevelIndex: 4, Level: '15',  Constant: 15.0, Charter: 'PANDORA BOXXX', MaxDx: 3828, Played: true,  Achievement: 99.6234,  Rank: 'ssp',  Ra: 316,  Fc: 'fc',  Fs: 'fs',   DxScore: 3488},
+        ],
+    }
+}
+
+if (route.query.demo !== undefined) {
+    data.value = buildDemoScore()
+} else {
+    axios.get(context_get, {params: {id: route.query.id, name: 'SongScore'}}).then(res => {
+        data.value = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+    })
+}
 
 function diffName(i: number) { return isUtage.value ? '宴' : DIFF_NAMES[Math.min(i, 4)] }
 function diffColor(i: number) { return isUtage.value ? UTAGE.main : DIFF_COLORS[Math.min(i, 4)] }
@@ -121,7 +148,7 @@ const themeMain = computed(() => themeMainOf(topIdx.value, isUtage.value))
 function rowStyle(i: number) {
     const c = diffColor(i)
     return {
-        border: '1px solid rgba(255,255,255,0.08)',
+        border: '1px solid rgba(255,255,255,0.11)',
         '--rail-color': c,
         background: `linear-gradient(90deg, ${c}24 0%, rgba(0,0,0,0.34) 26%, rgba(0,0,0,0.34) 100%)`,
     }
@@ -134,6 +161,10 @@ function rowStyle(i: number) {
 <style scoped lang="postcss">
 .section-tag { font-family: 'Microsoft YaHei',sans-serif; font-weight: bold; font-size: 21px; letter-spacing: 0.1em; border-radius: 9999px; padding: 4px 20px; background: #c64fe4; color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.8); white-space: nowrap; }
 
+/* 子组件防糊底线：不修改共享子组件文件，仅在成绩卡内覆盖 <14px 淡灰标签 */
+.mai-score :deep(.new-chip) { font-size: 14px; letter-spacing: 0.14em; padding: 3px 12px; }
+.mai-score :deep(.player-label) { font-size: 14px; letter-spacing: 0.14em; color: rgba(255,255,255,0.75); }
+
 /* shared row text */
 .tabular-nums { font-variant-numeric: tabular-nums; }
 .num { font-family: 'Torus',sans-serif; font-weight: bold; }
@@ -141,31 +172,32 @@ function rowStyle(i: number) {
 /* ───── 乐曲成绩表：左侧难度块 + 右侧单行平铺（列对齐 + 图标按内容高归一） ───── */
 .vc-tbl { display: flex; flex-direction: column; gap: 9px; }
 .vc-head { display: flex; align-items: flex-end; padding-bottom: 2px; }
-.vc-head .vc-h-diff { width: 116px; flex-shrink: 0; }
-.vc-h { font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 13px; letter-spacing: 0.04em; color: rgba(255,255,255,0.5); }
+.vc-head .vc-h-diff { width: 122px; flex-shrink: 0; }
+.vc-h { font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 14px; letter-spacing: 0.04em; color: rgba(255,255,255,0.80); white-space: nowrap; }
 .vc-h-c { text-align: center; }
 .vc-row { --rail-width: 4px; --rail-top: 10px; --rail-bottom: 10px; display: flex; align-items: stretch; height: 54px; border-radius: 10px; overflow: hidden; }
-.vc-chip { width: 116px; flex-shrink: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-left: 8px; background: rgba(8,8,16,0.34); }
-.vc-chip::after { content: ''; position: absolute; right: 0; top: 10px; bottom: 10px; width: 1px; background: currentColor; opacity: .48; }
-.vc-chip-name { font-family: 'SEGA NewRodin',sans-serif; font-weight: 900; font-size: 13px; }
-.vc-chip-ds { font-family: 'Torus',sans-serif; font-weight: bold; font-size: 25px; line-height: 1; margin-top: -5px; }
-.vc-cells { flex: 1; min-width: 0; display: grid; grid-template-columns: 110px 94px 32px 88px 54px 44px 76px; justify-content: space-between; align-items: center; padding-left: 16px; padding-right: 18px; }
+.vc-chip { width: 122px; flex-shrink: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-left: 8px; background: rgba(8,8,16,0.34); }
+.vc-chip::after { content: ''; position: absolute; right: 0; top: 10px; bottom: 10px; width: 1px; background: currentColor; opacity: .55; }
+.vc-chip-name { font-family: 'SEGA NewRodin',sans-serif; font-weight: 900; font-size: 14px; line-height: 1.1; white-space: nowrap; }
+.vc-chip-ds { font-family: 'Torus',sans-serif; font-weight: bold; font-size: 25px; line-height: 1; margin-top: 1px; }
+.vc-cells { flex: 1; min-width: 0; display: grid; grid-template-columns: 110px 94px 32px 88px 54px 54px 76px; justify-content: space-between; align-items: center; padding-left: 16px; padding-right: 18px; }
 /* 宴会场谱面无定数、Ra 无意义，去掉 Ra 列（表头与单元格均不渲染），列模板同步收成 6 列 */
-.vc-cells--utg { grid-template-columns: 110px 94px 88px 54px 44px 76px; }
+.vc-cells--utg { grid-template-columns: 110px 94px 88px 54px 54px 76px; }
 /* top: -2.5px = QingQiz 调节台手调值：几何居中后 Torus 大数字字形在 em 盒内偏下，上提回正 */
 .vc-ach { display: flex; align-items: baseline; justify-content: flex-start; font-family: 'Torus',sans-serif; font-weight: bold; font-size: 19px; line-height: 1; position: relative; top: -2.5px; }
 .vc-ach-int { font-weight: 900; font-size: 31px; }
-.vc-ach-pct { font-size: 14px; opacity: 0.62; margin-left: 1px; }
+.vc-ach-pct { font-size: 14px; opacity: 0.80; margin-left: 1px; }
 .vc-cell { display: flex; align-items: center; }
 .vc-cell-c { justify-content: center; }
 .vc-cell-ra { font-family: 'Torus',sans-serif; font-weight: 800; font-size: 19px; }
-.vc-cell-dx { font-family: 'Torus',sans-serif; font-weight: 800; font-size: 19px; color: rgba(255,255,255,0.9); }
-.vc-cell-rate { font-family: 'Torus',sans-serif; font-weight: 800; font-size: 19px; color: rgba(255,255,255,0.65); }
+.vc-cell-dx { font-family: 'Torus',sans-serif; font-weight: 800; font-size: 19px; color: rgba(255,255,255,0.95); }
+.vc-cell-rate { font-family: 'Torus',sans-serif; font-weight: 800; font-size: 19px; color: rgba(255,255,255,0.85); }
 /* FC / FS 两个标记各占一个等宽槽位、在槽内左对齐：带「+」的图标更宽时只向右延伸，圆章左缘逐行对齐 */
 .vc-cell-mark { gap: 0; transform: translateX(5px); }
 .vc-mslot { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-start; }
 .vc-rank { display: block; }
 .vc-star { height: 28px; display: block; }
 .vc-mark { display: block; }
-.vc-unplayed { flex: 1; display: flex; align-items: center; padding-left: 20px; font-family: 'SEGA NewRodin', sans-serif; font-weight: bold; font-size: 20px; color: rgba(255,255,255,0.3); letter-spacing: 0.22em; }
+.vc-unplayed { flex: 1; display: flex; align-items: center; padding-left: 20px; font-family: 'SEGA NewRodin', sans-serif; font-weight: bold; font-size: 20px; color: rgba(255,255,255,0.65); letter-spacing: 0.22em; }
+.footer-text { font-size: 14px; letter-spacing: 0.32em; color: rgba(255,255,255,0.74); }
 </style>

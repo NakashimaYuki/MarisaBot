@@ -171,9 +171,9 @@ public sealed class MaiMaiRecommendationEngine
             .Select(x =>
             {
                 var song = _songById[x.Id];
-                var ra   = SongScore.Ra(x.Achievement, song.Constants[x.LevelIdx]);
+                var ra   = SongScore.Ra(x.Achievement, song.Constants[x.LevelIdx], x.Fc);
                 var origin = new SlotOrigin(song, x.LevelIdx, x.Achievement, ra);
-                return new ScoreState(song, x.LevelIdx, x.Achievement, ra, origin, null);
+                return new ScoreState(song, x.LevelIdx, x.Achievement, ra, x.Fc ?? "", origin, null);
             })
             .ToList();
     }
@@ -242,7 +242,7 @@ public sealed class MaiMaiRecommendationEngine
     {
         if (targetAchievement is < 0 or > 100.5) return null;
 
-        var targetRating = SongScore.Ra(targetAchievement, song.Constants[levelIndex]);
+        var targetRating = SongScore.Ra(targetAchievement, song.Constants[levelIndex], current?.Fc);
         if (targetRating <= baselineRating) return null;
 
         _difficultyCatalog.TryEvaluate(song.Id, levelIndex, playerRating, out var difficulty);
@@ -326,6 +326,7 @@ public sealed class MaiMaiRecommendationEngine
             candidate.LevelIndex,
             candidate.TargetAchievement,
             candidate.TargetRating,
+            "",
             origin,
             actionStep ?? ++step));
     }
@@ -426,6 +427,7 @@ public sealed class MaiMaiRecommendationEngine
         int LevelIndex,
         double Achievement,
         int Rating,
+        string Fc,
         SlotOrigin? Origin,
         int? Step)
     {

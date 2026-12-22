@@ -309,11 +309,14 @@ public static class PlateData
 
     /// <summary>
     ///     代字 → diving-fish 版本字符串集合。
-    ///     繁简体差异（暁/晓 櫻/樱 菫/堇 輝/辉 華/华 鏡/镜）双向都收录指向同一个版本集合。
+    ///     繁简体/异体差异（暁/晓 櫻/樱 菫/堇 輝/辉 華/华 鏡/镜 廻/回）双向都收录指向同一个版本集合。
     ///     真：两个 from 字段都查（旧版 PLUS 在 diving-fish 是独立条目）。
     ///     熊/華、爽/煌、宙/星、祭/祝、双/宴：DX 时代 PLUS 已被 diving-fish 合并到主版本下，
     ///     所以两个代字都映射到同一个 from 字符串。
-    ///     鏡(PRiSM)/彩(PRiSM PLUS)：国服分作两个年份(2025/2026)，是各自独立的 from 条目。
+    ///     特例：国服 舞萌DX 2025 为 BUDDiES PLUS + PRiSM，但全曲打完仅给鏡/镜牌（from="maimai でらっくす PRiSM"）；
+    ///     舞萌DX 2026 为仅含 PRiSM PLUS 的短版本，打完仅给彩牌（from="maimai でらっくす PRiSM PLUS"）。
+    ///     丸/廻(回)：国服 舞萌DX 2027 为 CiRCLE + CiRCLE PLUS 合并版本，打完同时获得丸、廻两枚牌子，
+    ///     两代字均映射到 CiRCLE / CiRCLE PLUS 同一版本集合。
     /// </summary>
     public static readonly Dictionary<string, string[]> PlateVersionMap = new()
     {
@@ -349,8 +352,9 @@ public static class PlateData
         ["鏡"] = ["maimai でらっくす PRiSM"],
         ["镜"] = ["maimai でらっくす PRiSM"],
         ["彩"] = ["maimai でらっくす PRiSM PLUS"],
-        ["丸"] = ["maimai でらっくす CiRCLE"],
-        ["廻"] = ["maimai でらっくす CiRCLE PLUS"],
+        ["丸"] = ["maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS"],
+        ["廻"] = ["maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS"],
+        ["回"] = ["maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS"],
     };
 
     /// <summary>
@@ -374,7 +378,7 @@ public static class PlateData
         ["熊"] = 55101, ["華"] = 109101, ["华"] = 109101, ["爽"] = 159101, ["煌"] = 209101,
         ["宙"] = 259101, ["星"] = 309101, ["祭"] = 359101, ["祝"] = 409101,
         ["双"] = 459101, ["宴"] = 509101, ["鏡"] = 559101, ["镜"] = 559101, ["彩"] = 609101,
-        ["廻"] = 709101,
+        ["丸"] = 659101, ["廻"] = 709101, ["回"] = 709101,
     };
 
     /// <summary>
@@ -430,9 +434,38 @@ public static class PlateData
         return SelectCharts(query with { LevelIdxes = levelIdxes }, songs.Where(song => song.Id < 100000));
     }
 
+    /// <summary>
+    ///     国服中文版本名 → diving-fish 标准版本名别名映射。
+    ///     用于兼容部分曲库/数据源将 basic_info.from 写作「舞萌DX 2026」「舞萌DX 2027」的情况，
+    ///     同时保持 <see cref="PlateVersionMap" /> 的既有标准值集合不变。
+    /// </summary>
+    public static readonly Dictionary<string, string> VersionFromAliasMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["舞萌DX 2026"] = "maimai でらっくす PRiSM PLUS",
+        ["舞萌DX2026"]  = "maimai でらっくす PRiSM PLUS",
+        ["舞萌DX 2027"] = "maimai でらっくす CiRCLE",
+        ["舞萌DX2027"]  = "maimai でらっくす CiRCLE",
+    };
+
+    public static string NormalizeVersionFrom(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return string.Empty;
+        var trimmed = version.Trim();
+        return VersionFromAliasMap.TryGetValue(trimmed, out var canonical) ? canonical : trimmed;
+    }
+
+    public static bool VersionMatches(string expectedVersion, string? candidateVersion)
+    {
+        if (string.IsNullOrWhiteSpace(candidateVersion)) return false;
+        return string.Equals(
+            NormalizeVersionFrom(expectedVersion),
+            NormalizeVersionFrom(candidateVersion),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool MatchPlate(Selector.Plate plate, MaiMaiSong song, int levelIdx, bool includeRevival = false)
     {
-        if (!plate.Versions.Any(v => string.Equals(v, song.Version, StringComparison.OrdinalIgnoreCase)))
+        if (!plate.Versions.Any(v => VersionMatches(v, song.Version)))
         {
             return false;
         }
