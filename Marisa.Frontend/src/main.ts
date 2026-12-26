@@ -13,6 +13,7 @@ const routes = [
     {path: '/maimai/best', component: () => import('@/components/maimai/BestScores.vue')},
     {path: '/maimai/b50-themes', component: () => import('@/components/maimai/B50ThemeGallery.vue')},
     {path: '/maimai/session-report', component: () => import('@/components/maimai/SessionReport.vue')},
+    {path: '/maimai/group-rank', component: () => import('@/components/maimai/MaiGroupRank.vue')},
     {path: '/maimai/recommend', component: () => import('@/components/maimai/Recommend.vue')},
     {path: '/maimai/summary', component: () => import('@/components/maimai/Summary.vue')},
     {path: '/maimai/kadai', component: () => import('@/components/maimai/MaiKadai.vue')},

@@ -518,6 +518,9 @@ public static class WebApi
     public static Task<string> MaiMaiB50Themes(Guid contextId) =>
         RenderUrlJpegBase64("/maimai/b50-themes?id=" + contextId, 1200, 1.5, 92);
 
+    public static Task<string> MaiMaiGroupRank(Guid contextId) =>
+        RenderUrlJpegBase64("/maimai/group-rank?id=" + contextId, 960, 1.5, 92);
+
     public static async Task<string> MaiMaiRank(Guid guid)
     {
         return await RenderUrl("/maimai/rank?id=" + guid);

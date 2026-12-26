@@ -1141,6 +1141,11 @@ public partial class MaiMaiDx
                 prevSnapshot,
                 fetchResult.ActualSource,
                 usedFallback: false);
+
+            if (string.IsNullOrWhiteSpace(player.Username) && player.IsSelf && player.Qq > 0)
+            {
+                await TryTouchGroupRankNicknameAsync(message, player.Qq, b50.Nickname);
+            }
         }
 
         var replyChain = string.IsNullOrWhiteSpace(footerLine)
@@ -2373,6 +2378,343 @@ public partial class MaiMaiDx
             groupTempChatGuide:
                 "为保护你的版本总结编辑权限，群聊不直接发送专属编辑链接。\n" +
                 "请点击本 Bot 头像发起「群临时会话」（或添加好友后私聊），再发送「mai 版本总结」获取链接。");
+
+        return MarisaPluginTaskState.CompletedTask;
+    }
+
+    #endregion
+
+    #region 单曲群排行
+
+    [MarisaPluginDoc("查询本群舞萌单曲排行（默认 Master，支持 dx 分排序与 pN 翻页）", "<歌名> [难度] [dx] [pN]")]
+    [MarisaPluginCommand("群排行", "排行", "rank")]
+    [MarisaPluginTrigger(typeof(MaiMaiDx), nameof(GroupRankTrigger),
+        MessageType.GroupMessage | MessageType.FriendMessage | MessageType.TempMessage)]
+    private async Task<MarisaPluginTaskState> GroupRank(Message message)
+    {
+        RegisterActiveInstance();
+
+        if (message.Type != MessageType.GroupMessage || message.GroupInfo is null)
+        {
+            message.Reply("群排行仅支持在群聊中使用");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var parsed = MaiGroupRankService.ParseQueryArgs(message.Command);
+        MaiMaiSong? song;
+        int? requestedLevelIdx;
+
+        if (parsed.SongQuery.Length == 0)
+        {
+            if (TryResolveQuotedSongFromCard(message, out var quotedSong, out var quotedLevelIdx))
+            {
+                song = quotedSong;
+                requestedLevelIdx = quotedLevelIdx;
+            }
+            else
+            {
+                message.Reply("请提供要查询的歌名、别名或歌曲 ID，例如「mai 群排行 gdp 紫」「mai 群排行 gdp 白 dx」");
+                return MarisaPluginTaskState.CompletedTask;
+            }
+        }
+        else if (message.QuoteId.HasValue &&
+                 MaiGroupRankService.TryParseStandaloneDifficulty(parsed.SongQuery.AsSpan(), out var standaloneDiff) &&
+                 TryResolveQuotedSongFromCard(message, out var quotedSongForDiff, out _))
+        {
+            song = quotedSongForDiff;
+            requestedLevelIdx = standaloneDiff;
+        }
+        else
+        {
+            var resolution = MaiGroupRankService.ResolveSongQuery(SongDb, parsed);
+            song = await SongDb.MultiPageSelectResult(resolution.Songs, message, false, true);
+            if (song is null)
+            {
+                return MarisaPluginTaskState.CompletedTask;
+            }
+
+            requestedLevelIdx = resolution.RequestedLevelIndex;
+        }
+
+        if (!MaiGroupRankService.TryResolveLevelIndex(song, requestedLevelIdx, out var levelIndex))
+        {
+            if (requestedLevelIdx is { } req && req >= 0 && req < MaiMaiSong.LevelNameAll.Count)
+            {
+                message.Reply($"《{song.Title}》没有 {MaiMaiSong.LevelNameAll[req]}（{MaiMaiSong.LevelNameZh[req]}谱）难度");
+            }
+            else
+            {
+                message.Reply($"《{song.Title}》暂无可排行的谱面难度");
+            }
+
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        await TryTouchGroupRankNicknameAsync(message, message.Sender.Id);
+
+        var groupStore = GroupRankStore ?? MaiGroupRankStore.Default;
+        var snapshotStore = SnapshotStore ?? PlayerSnapshotStore.Default;
+
+        var board = await MaiGroupRankService.BuildLeaderboardAsync(
+            groupId: message.GroupInfo.Id,
+            song: song,
+            levelIndex: levelIndex,
+            sortMode: parsed.SortMode,
+            requesterQq: message.Sender.Id,
+            groupRankStore: groupStore,
+            snapshotStore: snapshotStore,
+            theme: "circle");
+
+        if (board.TotalMembers == 0)
+        {
+            message.Reply("本群还没有人加入舞萌群排行，发送「mai 加入群榜」即可加入");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        if (board.TotalRanked == 0)
+        {
+            message.Reply($"本群已入榜成员暂未记录《{song.Title}》({board.LevelLabel}) 的成绩");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        await ReplyGroupRankPagesAsync(
+            message,
+            initialPage: parsed.Page,
+            pageCount: board.PageCount,
+            render: page => RenderGroupRankAsync(board.ToPagePayload(page)));
+
+        return MarisaPluginTaskState.CompletedTask;
+    }
+
+    [MarisaPluginDoc("加入或更新本群舞萌单曲排行（同步最新全量成绩）")]
+    [MarisaPluginCommand(true, "加入群榜", "更新群榜")]
+    private async Task<MarisaPluginTaskState> JoinGroupRank(Message message)
+    {
+        RegisterActiveInstance();
+
+        if (message.Type != MessageType.GroupMessage || message.GroupInfo is null)
+        {
+            message.Reply("加入群榜仅支持在群聊中使用");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        if (message.EffectiveAtTargets(GetBotSelfId()).Any(id => id != message.Sender.Id))
+        {
+            message.Reply("加入群榜需由本人发送「mai 加入群榜」，不支持代他人操作");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var groupId = message.GroupInfo.Id;
+        var qq = message.Sender.Id;
+        var groupStore = GroupRankStore ?? MaiGroupRankStore.Default;
+
+        if (await groupStore.IsBannedAsync(groupId, qq))
+        {
+            message.Reply("你已被本群管理员移出舞萌群排行，如需重新加入请联系群主或管理员发送「mai 恢复群榜 @你」");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var player = ResolveSelfPlayer(message);
+        var snapshotStore = SnapshotStore ?? PlayerSnapshotStore.Default;
+        var nowUtc = (Stage2TimeProvider ?? TimeProvider.System).GetUtcNow();
+
+        PlayerSnapshotDocument? prevSnapshot = null;
+        try
+        {
+            if (qq > 0)
+            {
+                prevSnapshot = await snapshotStore.TryLoadAsync("maimai", qq);
+            }
+        }
+        catch
+        {
+            prevSnapshot = null;
+        }
+
+        string? proberNickname;
+        Dictionary<(long Id, int LevelIdx), SongScore> scores;
+        var usedFallback = false;
+        string? fallbackNotice = null;
+        string sourceKey;
+
+        var isExplicitRefresh = message.MessageChain?.Text.Contains("更新群榜", StringComparison.Ordinal) == true;
+        if (!isExplicitRefresh &&
+            MaiMaiPlayerScoreCache.Default.TryGetCachedPlayerScores($"qq:{player.Qq}", out var cached) &&
+            (cached.Scope.Equals("all_scores", StringComparison.OrdinalIgnoreCase) ||
+             cached.Scope.Equals("full", StringComparison.OrdinalIgnoreCase)) &&
+            cached.Scores.Count > 0 &&
+            nowUtc - cached.FetchedAt <= TimeSpan.FromMinutes(5))
+        {
+            proberNickname = cached.Nickname;
+            scores = cached.Scores.ToDictionary(kv => kv.Key, kv => kv.Value);
+            sourceKey = string.IsNullOrWhiteSpace(cached.Source)
+                ? SourceKeyFromProber(FallbackDataFetcher.InferSource(player.Fetcher))
+                : cached.Source;
+        }
+        else
+        {
+            var fetchResult = await FallbackDataFetcher.GetScoresWithFallbackAsync(
+                player,
+                ResolveFallbackFetcher(player),
+                lastKnownRating: prevSnapshot?.Rating,
+                ratingSelector: data => CalculateB50RatingFromScores(data.Scores));
+
+            (proberNickname, scores) = fetchResult.Value;
+            usedFallback = fetchResult.UsedFallback;
+            fallbackNotice = fetchResult.FallbackNotice;
+            sourceKey = SourceKeyFromProber(fetchResult.ActualSource);
+        }
+
+        if (!usedFallback && qq > 0)
+        {
+            var rating = CalculateB50RatingFromScores(scores);
+            var doc = PlayerSnapshotStore.BuildMaiMaiDocument(qq, scores.Values, rating, nowUtc, source: sourceKey);
+            await snapshotStore.SaveAsync(doc, forceWrite: true);
+        }
+
+        var displayName = ResolveGroupDisplayName(message, proberNickname);
+        var joinResult = await groupStore.JoinAsync(groupId, qq, displayName);
+        if (joinResult.IsBanned)
+        {
+            message.Reply("你已被本群管理员移出舞萌群排行，如需重新加入请联系群主或管理员发送「mai 恢复群榜 @你」");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var chartCount = scores.Count;
+        var summary = joinResult.IsNewMember
+            ? $"已加入本群舞萌群排行（已同步 {chartCount} 张谱面成绩）"
+            : $"已更新本群舞萌群排行成绩（已同步 {chartCount} 张谱面成绩）";
+        var hint = usedFallback && !string.IsNullOrWhiteSpace(fallbackNotice)
+            ? $"\n⚠ {fallbackNotice}（本次未写入新快照，稍后可发送「mai 更新群榜」同步）\n发送「mai 退出群榜」可随时退出。"
+            : "\n发送「mai 群排行 <歌名>」即可查看榜单，发送「mai 退出群榜」可随时退出。";
+
+        message.Reply(summary + hint);
+        return MarisaPluginTaskState.CompletedTask;
+    }
+
+    [MarisaPluginDoc("退出本群舞萌单曲排行")]
+    [MarisaPluginCommand(true, "退出群榜")]
+    private async Task<MarisaPluginTaskState> LeaveGroupRank(Message message)
+    {
+        RegisterActiveInstance();
+
+        if (message.Type != MessageType.GroupMessage || message.GroupInfo is null)
+        {
+            message.Reply("退出群榜仅支持在群聊中使用");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var groupStore = GroupRankStore ?? MaiGroupRankStore.Default;
+        var result = await groupStore.LeaveAsync(message.GroupInfo.Id, message.Sender.Id);
+
+        if (result.Left)
+        {
+            message.Reply("已退出本群舞萌群排行，后续可随时发送「mai 加入群榜」重新加入。");
+        }
+        else if (result.IsBanned)
+        {
+            message.Reply("你已被本群管理员移出舞萌群排行，当前不在榜单中。");
+        }
+        else
+        {
+            message.Reply("你目前尚未加入本群舞萌群排行。");
+        }
+
+        return MarisaPluginTaskState.CompletedTask;
+    }
+
+    [MarisaPluginDoc("将成员移出本群舞萌单曲排行并禁止自助重加（仅群主/管理员）", "@某人")]
+    [MarisaPluginCommand("踢出群榜")]
+    [MarisaPluginTrigger(typeof(MaiMaiDx), nameof(KickGroupRankTrigger),
+        MessageType.GroupMessage | MessageType.FriendMessage | MessageType.TempMessage)]
+    private async Task<MarisaPluginTaskState> KickGroupRank(Message message)
+    {
+        RegisterActiveInstance();
+
+        if (message.Type != MessageType.GroupMessage || message.GroupInfo is null)
+        {
+            message.Reply("踢出群榜仅支持在群聊中使用");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        if (!IsGroupAdminOrOwner(message))
+        {
+            message.Reply("仅群主或管理员可以执行「mai 踢出群榜」");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var targets = message.EffectiveAtTargets(GetBotSelfId());
+        if (targets.Count == 0)
+        {
+            message.Reply("请 @ 要踢出群榜的成员，例如「mai 踢出群榜 @某人」");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var targetQq = targets[0];
+        var groupStore = GroupRankStore ?? MaiGroupRankStore.Default;
+        var result = await groupStore.KickAsync(message.GroupInfo.Id, targetQq);
+
+        if (result.AlreadyBanned)
+        {
+            message.Reply("该成员此前已被踢出本群舞萌群排行，如需恢复请发送「mai 恢复群榜 @对方」。");
+        }
+        else
+        {
+            message.Reply(
+                new MessageDataText("已将"),
+                new MessageDataAt(targetQq),
+                new MessageDataText("移出本群舞萌群排行并禁止自助重加，如需恢复请发送「mai 恢复群榜 @对方」。"));
+        }
+
+        return MarisaPluginTaskState.CompletedTask;
+    }
+
+    [MarisaPluginDoc("解除成员的群排行限制，允许其重新加入（仅群主/管理员）", "@某人")]
+    [MarisaPluginCommand("恢复群榜")]
+    [MarisaPluginTrigger(typeof(MaiMaiDx), nameof(RestoreGroupRankTrigger),
+        MessageType.GroupMessage | MessageType.FriendMessage | MessageType.TempMessage)]
+    private async Task<MarisaPluginTaskState> RestoreGroupRank(Message message)
+    {
+        RegisterActiveInstance();
+
+        if (message.Type != MessageType.GroupMessage || message.GroupInfo is null)
+        {
+            message.Reply("恢复群榜仅支持在群聊中使用");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        if (!IsGroupAdminOrOwner(message))
+        {
+            message.Reply("仅群主或管理员可以执行「mai 恢复群榜」");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var targets = message.EffectiveAtTargets(GetBotSelfId());
+        if (targets.Count == 0)
+        {
+            message.Reply("请 @ 要恢复群榜权限的成员，例如「mai 恢复群榜 @某人」");
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
+        var targetQq = targets[0];
+        var groupStore = GroupRankStore ?? MaiGroupRankStore.Default;
+        var result = await groupStore.RestoreAsync(message.GroupInfo.Id, targetQq);
+
+        if (result.Unbanned)
+        {
+            message.Reply(
+                new MessageDataText("已恢复"),
+                new MessageDataAt(targetQq),
+                new MessageDataText("的舞萌群排行权限，对方发送「mai 加入群榜」即可重新入榜。"));
+        }
+        else if (result.IsCurrentlyActive)
+        {
+            message.Reply("该成员当前已在群榜中且未被限制。");
+        }
+        else
+        {
+            message.Reply("该成员未被群榜限制，可直接发送「mai 加入群榜」加入。");
+        }
 
         return MarisaPluginTaskState.CompletedTask;
     }

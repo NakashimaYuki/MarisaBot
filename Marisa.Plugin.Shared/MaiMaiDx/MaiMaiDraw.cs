@@ -150,6 +150,13 @@ public static class MaiMaiDraw
         return WebApi.MaiMaiB50Themes(context.Id);
     }
 
+    public static Task<string> DrawGroupRank(JObject payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        var context = new WebContext(new { groupRank = payload });
+        return WebApi.MaiMaiGroupRank(context.Id);
+    }
+
     public static JObject BuildSessionReportPayload(
         string nickname,
         long qq,

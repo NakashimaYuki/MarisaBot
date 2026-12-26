@@ -18,6 +18,7 @@ using Marisa.Plugin.Shared.Versus;
 using Marisa.Plugin.Shared.Util.Cacheable;
 using Marisa.Plugin.Shared.Util.SongDb;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Marisa.Plugin.MaiMaiDx;
 
@@ -1352,6 +1353,8 @@ public partial class MaiMaiDx
     internal PlayerSnapshotStore SnapshotStore { get; set; } = PlayerSnapshotStore.Default;
     internal B50ThemeStore ThemeStore { get; set; } = B50ThemeStore.Default;
     internal BotCardSnapshotStore CardSnapshotStore { get; set; } = BotCardSnapshotStore.Default;
+    internal MaiGroupRankStore GroupRankStore { get; set; } = MaiGroupRankStore.Default;
+    internal Func<JObject, Task<string>>? RenderGroupRankOverride { get; set; }
     internal Ma2ChartCatalog? Ma2CatalogOverride { get; set; }
     internal TimeProvider Stage2TimeProvider { get; set; } = TimeProvider.System;
 
@@ -1630,6 +1633,8 @@ public partial class MaiMaiDx
                 {
                     // Never block reply on snapshot disk IO failure.
                 }
+
+                await TryTouchGroupRankNicknameAsync(message, qq, nickname);
             }
         }
 
@@ -1955,7 +1960,12 @@ public partial class MaiMaiDx
             OwnerName: $"{self.Name} vs {opponent.Name}",
             Title: $"单曲对战 {song.Title}",
             StructuredSummary: summary,
-            CapturedAtUtc: Stage2TimeProvider.GetUtcNow()));
+            CapturedAtUtc: Stage2TimeProvider.GetUtcNow(),
+            ExtraData: new Dictionary<string, string>
+            {
+                ["songId"] = song.Id.ToString(CultureInfo.InvariantCulture),
+                ["levelIdx"] = levelIdx.ToString(CultureInfo.InvariantCulture)
+            }));
     }
 
     private void RecordVersusBatchSnapshot(
@@ -2167,6 +2177,337 @@ public partial class MaiMaiDx
             StructuredSummary: sb.ToString().TrimEnd(),
             CapturedAtUtc: Stage2TimeProvider.GetUtcNow(),
             ExtraData: valueExtra));
+    }
+
+    #endregion
+
+    #region 单曲群排行辅助
+
+    private static bool GroupRankTrigger(Message message, IServiceProvider _)
+    {
+        var text = message.Command.Trim();
+        return MatchesGroupRankPrefix(text, "群排行")
+            || MatchesGroupRankPrefix(text, "排行")
+            || MatchesGroupRankPrefix(text, "rank");
+    }
+
+    private static bool KickGroupRankTrigger(Message message, IServiceProvider _) =>
+        MatchesGroupRankPrefix(message.Command.Trim(), "踢出群榜");
+
+    private static bool RestoreGroupRankTrigger(Message message, IServiceProvider _) =>
+        MatchesGroupRankPrefix(message.Command.Trim(), "恢复群榜");
+
+    private static bool MatchesGroupRankPrefix(ReadOnlyMemory<char> text, string prefix)
+    {
+        var span = text.Span;
+        if (!span.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+        return span.Length == prefix.Length || char.IsWhiteSpace(span[prefix.Length]);
+    }
+
+    private static bool IsGroupAdminOrOwner(Message message)
+    {
+        var perm = message.Sender.Permission;
+        return string.Equals(perm, "owner", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(perm, "admin", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private ResolvedPlayer ResolveSelfPlayer(Message message)
+    {
+        if (ResolvePlayerOverride is { } overrideResolver)
+        {
+            return overrideResolver(message, false);
+        }
+
+        return ResolvePlayerByQq(message.Sender.Id, isSelf: true);
+    }
+
+    private static string ResolveGroupDisplayName(Message message, string? fallbackNickname = null)
+    {
+        if (!string.IsNullOrWhiteSpace(message.Sender.Name))
+        {
+            return message.Sender.Name.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(fallbackNickname))
+        {
+            return fallbackNickname.Trim();
+        }
+
+        return MaiGroupRankService.DefaultNickname;
+    }
+
+    private async Task TryTouchGroupRankNicknameAsync(Message message, long qq, string? fallbackNickname = null)
+    {
+        if (message.Type != MessageType.GroupMessage || message.GroupInfo is null || qq <= 0)
+        {
+            return;
+        }
+
+        string? displayName;
+        if (qq == message.Sender.Id)
+        {
+            displayName = !string.IsNullOrWhiteSpace(message.Sender.Name)
+                ? message.Sender.Name.Trim()
+                : (!string.IsNullOrWhiteSpace(fallbackNickname) ? fallbackNickname.Trim() : null);
+        }
+        else
+        {
+            displayName = !string.IsNullOrWhiteSpace(fallbackNickname) ? fallbackNickname.Trim() : null;
+        }
+
+        if (string.IsNullOrWhiteSpace(displayName))
+        {
+            return;
+        }
+
+        try
+        {
+            await (GroupRankStore ?? MaiGroupRankStore.Default)
+                .TouchNicknameAsync(message.GroupInfo.Id, qq, displayName);
+        }
+        catch
+        {
+            // Never disrupt B50/sync/group-rank flow on nickname refresh failure.
+        }
+    }
+
+    private Task<string> RenderGroupRankAsync(JObject payload) =>
+        RenderGroupRankOverride is { } overrideRenderer
+            ? overrideRenderer(payload)
+            : MaiMaiDraw.DrawGroupRank(payload);
+
+    private bool TryResolveQuotedSongFromCard(Message message, [NotNullWhen(true)] out MaiMaiSong? song, out int? levelIdx)
+    {
+        song = null;
+        levelIdx = null;
+
+        if (message.QuoteId is not { } quoteId) return false;
+        var cardStore = CardSnapshotStore ?? BotCardSnapshotStore.Default;
+        if (!cardStore.TryGet(message.Location, quoteId, out var card)) return false;
+        if (!string.Equals(card.Game, "maimai", StringComparison.OrdinalIgnoreCase)) return false;
+
+        if (card.ExtraData is not null)
+        {
+            if (TryGetExtraValue(card.ExtraData, out var songIdRaw, "songId", "song_id") &&
+                long.TryParse(songIdRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var sid))
+            {
+                song = SongDb.GetSongById(sid);
+            }
+
+            if (TryGetExtraValue(card.ExtraData, out var lvlRaw, "levelIdx", "levelIndex", "level_index") &&
+                int.TryParse(lvlRaw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedLvl) &&
+                parsedLvl is >= 0 and <= 4)
+            {
+                levelIdx = parsedLvl;
+            }
+            else if (TryGetExtraValue(card.ExtraData, out var diffRaw, "difficulty") &&
+                     MaiGroupRankService.TryParseStandaloneDifficulty(diffRaw.AsSpan(), out var parsedDiff))
+            {
+                levelIdx = parsedDiff;
+            }
+        }
+
+        if (song is null && card.Payload is CompiledChartGuideState guideState)
+        {
+            if (long.TryParse(guideState.SongId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var guideSid) && guideSid > 0)
+            {
+                song = SongDb.GetSongById(guideSid);
+            }
+            else if (!string.IsNullOrWhiteSpace(guideState.SongTitle))
+            {
+                song = FindUniqueSongByTitle(guideState.SongTitle);
+            }
+
+            if (levelIdx is null && guideState.LevelIndex is >= 0 and <= 4)
+            {
+                levelIdx = guideState.LevelIndex;
+            }
+        }
+
+        if (song is null && card.ExtraData is not null &&
+            TryGetExtraValue(card.ExtraData, out var songTitleRaw, "songTitle", "song_title"))
+        {
+            song = FindUniqueSongByTitle(songTitleRaw);
+        }
+
+        if (song is null && !string.IsNullOrWhiteSpace(card.Title))
+        {
+            var title = card.Title.Trim();
+            const string versusPrefix = "单曲对战 ";
+            if (title.StartsWith(versusPrefix, StringComparison.Ordinal))
+            {
+                title = title[versusPrefix.Length..].Trim();
+            }
+
+            song = FindUniqueSongByTitle(title);
+        }
+
+        return song is not null;
+    }
+
+    private MaiMaiSong? FindUniqueSongByTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return null;
+
+        var trimmed = title.Trim();
+        var exact = SongDb.SongList
+            .Where(s => string.Equals(s.Title, trimmed, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (exact.Count == 1) return exact[0];
+
+        var searched = SongDb.SearchSong(trimmed.AsMemory());
+        return searched.Count == 1 ? searched[0] : null;
+    }
+
+    private static bool TryGetExtraValue(
+        IReadOnlyDictionary<string, string> extra,
+        [NotNullWhen(true)] out string? value,
+        params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (extra.TryGetValue(key, out var direct) && !string.IsNullOrWhiteSpace(direct))
+            {
+                value = direct.Trim();
+                return true;
+            }
+
+            foreach (var kv in extra)
+            {
+                if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(kv.Value))
+                {
+                    value = kv.Value.Trim();
+                    return true;
+                }
+            }
+        }
+
+        value = null;
+        return false;
+    }
+
+    private async Task ReplyGroupRankPagesAsync(
+        Message message,
+        int initialPage,
+        int pageCount,
+        Func<int, Task<string>> render)
+    {
+        var currentPage = Math.Clamp(initialPage, 1, Math.Max(1, pageCount));
+        var renderedCache = new Dictionary<int, string>();
+
+        var firstImage = await render(currentPage);
+        renderedCache[currentPage] = firstImage;
+        await message.ReplyWithIdAsync(MessageChain.FromImageB64(firstImage));
+
+        if (pageCount <= 1) return;
+
+        var key = (message.GroupInfo?.Id, message.Sender.Id);
+        var timeProvider = Stage2TimeProvider ?? TimeProvider.System;
+        var lastActiveAt = timeProvider.GetUtcNow();
+
+        async Task<MarisaPluginTaskState> HandlePage(Message next)
+        {
+            if (timeProvider.GetUtcNow() - lastActiveAt > TimeSpan.FromMinutes(5))
+            {
+                return MarisaPluginTaskState.Canceled;
+            }
+
+            if (!next.IsPlainText()) return MarisaPluginTaskState.Canceled;
+
+            var command = next.Command.Trim().ToString();
+            if (!TryParseGroupRankPageTurn(command, currentPage, pageCount, out var targetPage, out var boundaryHint))
+            {
+                return MarisaPluginTaskState.Canceled;
+            }
+
+            lastActiveAt = timeProvider.GetUtcNow();
+            if (boundaryHint is not null)
+            {
+                next.Reply(boundaryHint);
+                return MarisaPluginTaskState.ToBeContinued;
+            }
+
+            if (!renderedCache.TryGetValue(targetPage, out var image))
+            {
+                image = await render(targetPage);
+                renderedCache[targetPage] = image;
+            }
+
+            currentPage = targetPage;
+            await next.ReplyWithIdAsync(MessageChain.FromImageB64(image));
+            return MarisaPluginTaskState.ToBeContinued;
+        }
+
+        if (!DialogManager.TryAddDialog(key, HandlePage, this))
+        {
+            await Task.Yield();
+            DialogManager.TryAddDialog(key, HandlePage, this);
+        }
+    }
+
+    private static bool TryParseGroupRankPageTurn(
+        string command,
+        int currentPage,
+        int pageCount,
+        out int targetPage,
+        out string? boundaryHint)
+    {
+        targetPage = 0;
+        boundaryHint = null;
+        if (string.IsNullOrWhiteSpace(command)) return false;
+
+        var trimmed = command.Trim();
+        if (trimmed is "下一页" or "下页")
+        {
+            if (currentPage >= pageCount)
+            {
+                boundaryHint = $"已经是最后一页了（第 {currentPage}/{pageCount} 页）";
+                return true;
+            }
+
+            targetPage = currentPage + 1;
+            return true;
+        }
+
+        if (trimmed is "上一页" or "上页")
+        {
+            if (currentPage <= 1)
+            {
+                boundaryHint = $"已经是第一页了（第 1/{pageCount} 页）";
+                return true;
+            }
+
+            targetPage = currentPage - 1;
+            return true;
+        }
+
+        if (trimmed.Length >= 2 && trimmed[0] is 'p' or 'P')
+        {
+            var numPart = trimmed[1..].Trim();
+            if (numPart.Length > 0 && numPart.All(char.IsAsciiDigit) &&
+                int.TryParse(numPart, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedP) &&
+                parsedP >= 1 && parsedP <= pageCount)
+            {
+                targetPage = parsedP;
+                return true;
+            }
+
+            return false;
+        }
+
+        if (trimmed.Length >= 3 && trimmed[0] == '第' && trimmed[^1] == '页')
+        {
+            var numPart = trimmed[1..^1].Trim();
+            if (numPart.Length > 0 && numPart.All(char.IsAsciiDigit) &&
+                int.TryParse(numPart, NumberStyles.None, CultureInfo.InvariantCulture, out var parsedCn) &&
+                parsedCn >= 1 && parsedCn <= pageCount)
+            {
+                targetPage = parsedCn;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     #endregion
