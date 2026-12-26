@@ -70,7 +70,7 @@ public partial class MaiMaiDx
     [MarisaPluginDoc("绑定查分器（水鱼/落雪），支持一步直达如「mai bind 水鱼」")]
     [MarisaPluginCommand("bind", "绑定")]
     [MarisaPluginTrigger(nameof(MarisaPluginTrigger.PlainTextTrigger))]
-    private async Task<MarisaPluginTaskState> Bind(Message message, TimeProvider timeProvider, IServiceProvider serviceProvider)
+    private async Task<MarisaPluginTaskState> Bind(Message message, TimeProvider timeProvider)
     {
         var servers = new[]
         {
@@ -163,55 +163,21 @@ public partial class MaiMaiDx
 
                 if (DivingFishOAuth.CanUseDeviceCode)
                 {
-                    var (canDeliver, viaFriendDm, sender) = await CheckSensitiveDeliveryAsync(replyTarget, serviceProvider);
-                    if (!canDeliver)
-                    {
-                        replyTarget.Reply(
-                            "为保护账号安全，群聊不直接发送水鱼 OAuth 授权链接。\n" +
-                            "请点击本 Bot 头像发起「群临时会话」（或添加好友后私聊），再发送「mai bind 水鱼」获取授权链接。");
-                        return MarisaPluginTaskState.CompletedTask;
-                    }
-
                     var device = await DivingFishOAuth.StartDeviceAuthorization(
                         "maimai",
                         DeviceBindingLabel(replyTarget.Sender.Id));
                     var sensitiveLink =
                         $"请打开水鱼授权链接完成绑定（{device.ExpiresIn / 60} 分钟内有效）：\n{device.VerificationUriComplete}\n\n用户码：{device.UserCode}";
 
-                    if (viaFriendDm)
-                    {
-                        await sender!.Send(
-                            MessageChain.FromSensitiveText(sensitiveLink),
-                            MessageType.FriendMessage,
-                            replyTarget.Sender.Id,
-                            null);
-                        replyTarget.Reply("水鱼授权链接已私聊发送给你，请前往私聊打开链接并在授权后回复「收到」。");
-
-                        var privateContext = new Message(new MessageChain(new MessageDataId(0, 0), new MessageDataText("")), sender)
-                        {
-                            Type = MessageType.FriendMessage,
-                            Sender = replyTarget.Sender,
-                            GroupInfo = null
-                        };
-                        var privateKey = ((long?)null, (long?)replyTarget.Sender.Id);
-                        stat = 30;
-                        DialogManager.RemoveDialog(privateKey);
-                        DialogManager.TryAddDialog(privateKey, HandleBindingMessage, this);
-
-                        deviceBinding = new DivingFishDeviceBindingSession(privateContext, "maimai", HandleBindingMessage, timeProvider,
-                            qq => GetDataFetcher(DataFetcherType.DivingFish).TestOAuthToken(qq));
-                        _ = deviceBinding.RunAsync(device);
-                        return MarisaPluginTaskState.CompletedTask;
-                    }
-
                     replyTarget.Reply(MessageChain.FromSensitiveText(sensitiveLink));
                     stat = 30;
                     if (registerDialog)
                     {
+                        DialogManager.RemoveDialog(dialogKey);
                         DialogManager.TryAddDialog(dialogKey, HandleBindingMessage, this);
                     }
 
-                    deviceBinding = new DivingFishDeviceBindingSession(message, "maimai", HandleBindingMessage, timeProvider,
+                    deviceBinding = new DivingFishDeviceBindingSession(replyTarget, "maimai", HandleBindingMessage, timeProvider,
                         qq => GetDataFetcher(DataFetcherType.DivingFish).TestOAuthToken(qq));
                     _ = deviceBinding.RunAsync(device);
                     return MarisaPluginTaskState.ToBeContinued;
@@ -235,15 +201,6 @@ public partial class MaiMaiDx
                     return MarisaPluginTaskState.CompletedTask;
                 }
 
-                var (canDeliver, viaFriendDm, sender) = await CheckSensitiveDeliveryAsync(replyTarget, serviceProvider);
-                if (!canDeliver)
-                {
-                    replyTarget.Reply(
-                        "为保护账号安全，群聊不直接发送落雪 OAuth 授权链接。\n" +
-                        "请点击本 Bot 头像发起「群临时会话」（或添加好友后私聊），再发送「mai bind 落雪」获取授权链接。");
-                    return MarisaPluginTaskState.CompletedTask;
-                }
-
                 // lxns OAuth 流程：只做 token 获取，绑定写入通过状态机 fall through
                 var (verifier, challenge) = LxnsOAuth.GeneratePkcePair();
                 var state = Guid.NewGuid().ToString("N")[..8];
@@ -252,32 +209,12 @@ public partial class MaiMaiDx
                 var sensitiveLink =
                     $"请打开以下落雪授权链接完成绑定：\n{shortUrl}\n\n授权成功后复制并发送显示的验证码（形如 XXXX-XXXX-XXXX）";
 
-                if (viaFriendDm)
-                {
-                    await sender!.Send(
-                        MessageChain.FromSensitiveText(sensitiveLink),
-                        MessageType.FriendMessage,
-                        replyTarget.Sender.Id,
-                        null);
-                    replyTarget.Reply("落雪授权链接已私聊发送给你，请前往私聊打开链接授权，完成后在私聊发送显示的验证码（形如 XXXX-XXXX-XXXX）。");
-
-                    var privateKey = ((long?)null, (long?)replyTarget.Sender.Id);
-                    oauthVerifier = verifier;
-                    stat = 10;
-                    DialogManager.RemoveDialog(privateKey);
-                    DialogManager.TryAddDialog(privateKey, HandleBindingMessage, this);
-
-                    _ = Task.Delay(TimeSpan.FromMinutes(10), timeProvider).ContinueWith(_ =>
-                        DialogManager.RemoveDialog(privateKey, HandleBindingMessage), TaskScheduler.Default);
-
-                    return MarisaPluginTaskState.CompletedTask;
-                }
-
                 replyTarget.Reply(MessageChain.FromSensitiveText(sensitiveLink));
                 oauthVerifier = verifier;
                 stat = 10;
                 if (registerDialog)
                 {
+                    DialogManager.RemoveDialog(dialogKey);
                     DialogManager.TryAddDialog(dialogKey, HandleBindingMessage, this);
                 }
 

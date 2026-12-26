@@ -68,11 +68,9 @@ public partial class Chunithm
     [MarisaPluginDoc("绑定某个查分器", "可直接跟 `水鱼` / `落雪` 等一步直达")]
     [MarisaPluginCommand("bind", "绑定")]
     [MarisaPluginTrigger(nameof(MarisaPluginTrigger.PlainTextTrigger))]
-    private async Task<MarisaPluginTaskState> Bind(Message message, TimeProvider timeProvider, IServiceProvider services)
+    private async Task<MarisaPluginTaskState> Bind(Message message, TimeProvider timeProvider)
     {
         var fetchers = BindFetchers;
-        var botDriver = services.GetService(typeof(BotDriver.BotDriver)) as BotDriver.BotDriver;
-        var senderProvider = services.GetService(typeof(MessageSenderProvider)) as MessageSenderProvider;
 
         var stat   = 0;
         var server = "";
@@ -96,42 +94,6 @@ public partial class Chunithm
                 }
             });
             return MarisaPluginTaskState.CompletedTask;
-        }
-
-        async Task<(bool Delivered, bool ViaPrivateChat, Message TargetContext)> TryDeliverOAuthLinkAsync(
-            Message triggerMsg,
-            string sensitiveText,
-            string providerLabel,
-            string directCommand)
-        {
-            if (triggerMsg.Type != MessageType.GroupMessage)
-            {
-                triggerMsg.Reply(MessageChain.FromSensitiveText(sensitiveText));
-                return (true, false, triggerMsg);
-            }
-
-            // P0-3 fail-closed: 群聊严禁裸发 OAuth 外链；仅对已加好友私聊发送，非好友引导群临时会话
-            if (botDriver is not null && senderProvider is not null && await botDriver.IsFriendAsync(triggerMsg.Sender.Id))
-            {
-                await senderProvider.Send(
-                    MessageChain.FromSensitiveText(sensitiveText),
-                    MessageType.FriendMessage,
-                    triggerMsg.Sender.Id,
-                    null);
-                triggerMsg.Reply($"为保护隐私，{providerLabel}授权链接已通过私聊发送给你，请前往私聊查看并完成绑定。");
-
-                var privateMsg = new Message(new MessageChain(new MessageDataNudge(0, 0)), senderProvider)
-                {
-                    Type = MessageType.FriendMessage,
-                    Sender = triggerMsg.Sender,
-                    GroupInfo = null
-                };
-                return (true, true, privateMsg);
-            }
-
-            triggerMsg.Reply(
-                $"为防止在群聊中暴露个人授权链接，请点击我的头像发起「群临时会话」（或添加好友后私聊），发送「{directCommand}」完成{providerLabel}绑定。");
-            return (false, false, triggerMsg);
         }
 
         async Task<MarisaPluginTaskState> StartSelectedServerAsync(Message triggerMsg, int idx, bool alreadyInDialog)
@@ -166,18 +128,12 @@ public partial class Chunithm
                 var shortUrl = ShortUrlStore.CreateDisplayUrl(url);
                 var linkText = $"请打开以下链接授权：\n{shortUrl}\n\n授权成功后复制并发送显示的验证码（形如XXXX-XXXX-XXXX）";
 
-                var (delivered, viaPrivate, targetCtx) = await TryDeliverOAuthLinkAsync(
-                    triggerMsg, linkText, "落雪", "chu bind 落雪");
-                if (!delivered)
-                {
-                    return MarisaPluginTaskState.CompletedTask;
-                }
-
+                triggerMsg.Reply(MessageChain.FromSensitiveText(linkText));
                 oauthVerifier = verifier;
                 stat = 10;
 
-                var oauthKey = (targetCtx.GroupInfo?.Id, targetCtx.Sender.Id);
-                if (viaPrivate || !alreadyInDialog)
+                var oauthKey = (triggerMsg.GroupInfo?.Id, triggerMsg.Sender.Id);
+                if (!alreadyInDialog)
                 {
                     DialogManager.RemoveDialog(oauthKey);
                     DialogManager.TryAddDialog(oauthKey, HandleBindingMessage, this);
@@ -187,9 +143,9 @@ public partial class Chunithm
                 _ = Task.Delay(TimeSpan.FromMinutes(10), timeProvider).ContinueWith(_ =>
                     DialogManager.RemoveDialog(oauthKey, HandleBindingMessage));
 
-                return viaPrivate || !alreadyInDialog
-                    ? MarisaPluginTaskState.CompletedTask
-                    : MarisaPluginTaskState.ToBeContinued;
+                return alreadyInDialog
+                    ? MarisaPluginTaskState.ToBeContinued
+                    : MarisaPluginTaskState.CompletedTask;
             }
 
             if (idx == 0 && DivingFishOAuth.IsConfigured)
@@ -214,43 +170,28 @@ public partial class Chunithm
                     return MarisaPluginTaskState.CompletedTask;
                 }
 
-                // P0-3 fail-closed: 群聊非好友在发起设备码请求前直接引导群临时会话，避免无谓消耗设备码
-                if (triggerMsg.Type == MessageType.GroupMessage &&
-                    (botDriver is null || senderProvider is null || !await botDriver.IsFriendAsync(triggerMsg.Sender.Id)))
-                {
-                    triggerMsg.Reply(
-                        "为防止在群聊中暴露个人授权链接，请点击我的头像发起「群临时会话」（或添加好友后私聊），发送「chu bind 水鱼」完成水鱼绑定。");
-                    return MarisaPluginTaskState.CompletedTask;
-                }
-
                 var device = await DivingFishOAuth.StartDeviceAuthorization(
                     "chunithm",
                     DeviceBindingLabel(triggerMsg.Sender.Id));
                 var linkText =
                     $"请打开水鱼授权链接完成绑定（{device.ExpiresIn / 60} 分钟内有效）：\n{device.VerificationUriComplete}\n\n用户码：{device.UserCode}";
 
-                var (delivered, viaPrivate, targetCtx) = await TryDeliverOAuthLinkAsync(
-                    triggerMsg, linkText, "水鱼", "chu bind 水鱼");
-                if (!delivered)
-                {
-                    return MarisaPluginTaskState.CompletedTask;
-                }
-
+                triggerMsg.Reply(MessageChain.FromSensitiveText(linkText));
                 stat = 30;
-                var sessionKey = (targetCtx.GroupInfo?.Id, targetCtx.Sender.Id);
-                if (viaPrivate || !alreadyInDialog)
+                var sessionKey = (triggerMsg.GroupInfo?.Id, triggerMsg.Sender.Id);
+                if (!alreadyInDialog)
                 {
                     DialogManager.RemoveDialog(sessionKey);
                     DialogManager.TryAddDialog(sessionKey, HandleBindingMessage, this);
                 }
 
-                deviceBinding = new DivingFishDeviceBindingSession(targetCtx, "chunithm", HandleBindingMessage, timeProvider,
+                deviceBinding = new DivingFishDeviceBindingSession(triggerMsg, "chunithm", HandleBindingMessage, timeProvider,
                     qq => GetDataFetcher("DivingFish", null).TestOAuthToken(qq));
                 _ = deviceBinding.RunAsync(device);
 
-                return viaPrivate || !alreadyInDialog
-                    ? MarisaPluginTaskState.CompletedTask
-                    : MarisaPluginTaskState.ToBeContinued;
+                return alreadyInDialog
+                    ? MarisaPluginTaskState.ToBeContinued
+                    : MarisaPluginTaskState.CompletedTask;
             }
 
             if (idx is 0 or 1)

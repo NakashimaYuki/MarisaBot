@@ -302,24 +302,25 @@ public class P0ChuniAndMa2Test
     }
 
     [Test]
-    public async Task Chunithm_Bind_Lxns_InGroup_FailClosed_For_NonFriend_And_PrivateChat_For_Friend()
+    public async Task Chunithm_Bind_Lxns_InGroup_SendsOAuthLinkDirectly_ForBothNonFriendAndFriend()
     {
         UseTempConfig(lxnsClientId: "test-lxns-client");
         const long nonFriendUser = 71002;
         const long friendUser = 71003;
         const long groupId = 8802;
 
-        // 1) Non-friend (no BotDriver -> fail-closed): must NEVER expose OAuth link in group
+        // 1) Non-friend in group: sends OAuth link directly in group and opens group dialog
         {
             var (dispatcher, queue, sender, provider) = CreateChunithmDispatcher();
             try
             {
                 await DispatchAll(dispatcher, MakeGroupMessage(sender, "chu bind 落雪", nonFriendUser, groupId));
-                var replies = DrainReplies(queue);
-                Assert.That(replies, Has.Count.EqualTo(1));
-                Assert.That(replies[0].Text, Does.Contain("群临时会话"));
-                Assert.That(replies[0].Text, Does.Not.Contain("http"));
-                Assert.That(DialogManager.ContainsDialog((groupId, nonFriendUser)), Is.False);
+                var sent = DrainRawMessages(queue);
+                Assert.That(sent, Has.Count.EqualTo(1));
+                Assert.That(sent[0].Type, Is.EqualTo(MessageType.GroupMessage));
+                Assert.That(sent[0].MessageChain.RedactFromLogs, Is.True);
+                Assert.That(sent[0].MessageChain.Text, Does.Contain("请打开以下链接授权"));
+                Assert.That(DialogManager.ContainsDialog((groupId, nonFriendUser)), Is.True);
             }
             finally
             {
@@ -328,30 +329,22 @@ public class P0ChuniAndMa2Test
             }
         }
 
-        // 2) Friend (BotDriver.IsFriendAsync == true): sends sensitive link via FriendMessage, notifies group without URL
+        // 2) Friend in group: also sends OAuth link directly in group without splitting to private chat
         {
             var (dispatcher, queue, sender, provider) = CreateChunithmDispatcher(friendIds: [friendUser]);
             try
             {
                 await DispatchAll(dispatcher, MakeGroupMessage(sender, "chu bind 落雪", friendUser, groupId));
                 var sent = DrainRawMessages(queue);
-                Assert.That(sent, Has.Count.EqualTo(2));
-
-                var privateMsg = sent.Single(m => m.Type == MessageType.FriendMessage);
-                var groupMsg = sent.Single(m => m.Type == MessageType.GroupMessage);
-
-                Assert.That(privateMsg.ReceiverId, Is.EqualTo(friendUser));
-                Assert.That(privateMsg.MessageChain.RedactFromLogs, Is.True);
-                Assert.That(privateMsg.MessageChain.Text, Does.Contain("请打开以下链接授权"));
-
-                Assert.That(groupMsg.MessageChain.Text, Does.Contain("私聊"));
-                Assert.That(groupMsg.MessageChain.Text, Does.Not.Contain("http"));
-                Assert.That(DialogManager.ContainsDialog((null, friendUser)), Is.True, "私聊验证会话应在 (null, userId) 开启");
+                Assert.That(sent, Has.Count.EqualTo(1));
+                Assert.That(sent[0].Type, Is.EqualTo(MessageType.GroupMessage));
+                Assert.That(sent[0].MessageChain.RedactFromLogs, Is.True);
+                Assert.That(sent[0].MessageChain.Text, Does.Contain("请打开以下链接授权"));
+                Assert.That(DialogManager.ContainsDialog((groupId, friendUser)), Is.True);
             }
             finally
             {
                 DialogManager.RemoveDialog((groupId, friendUser));
-                DialogManager.RemoveDialog((null, friendUser));
                 provider.Dispose();
             }
         }

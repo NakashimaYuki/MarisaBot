@@ -55,7 +55,7 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
     private StubFriendBotDriver _botDriver = null!;
     private long? Group => inGroup ? 789 : null;
     private (long?, long?) Key => (Group, _user);
-    private (long?, long?) SessionKey => ((long?)null, _user);
+    private (long?, long?) SessionKey => Key;
 
     [SetUp]
     public void SetUp()
@@ -134,6 +134,7 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         AssertBindingCount(0);
 
         await Dispatch("收到", _user + 1, group: null);
+        await Dispatch("收到", _user + 1, group: Group);
         await Dispatch("收到", group: 790);
         Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
         AssertBindingCount(0);
@@ -234,14 +235,16 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
     }
 
     [Test]
-    public async Task GroupNonFriend_NeverSendsOAuthLinkInGroup_AndGuidesTempChat()
+    public async Task GroupNonFriend_SendsOAuthLinkDirectlyInGroup_AndCompletesBinding()
     {
         if (!inGroup)
         {
-            Assert.Ignore("仅群聊场景校验 P0-3 非好友防裸发外链规则");
+            Assert.Ignore("仅群聊场景校验非好友直接群内发 OAuth 链接并完成绑定");
         }
 
         _botDriver.FriendIds.Clear();
+        MockAuthorization();
+        MockSuccessfulProbe();
         _http.ForCallsTo(TokenUrl).WithRequestBody("*on-behalf-of*")
             .RespondWithJson(new { error = "consent_required" }, 400);
 
@@ -251,14 +254,19 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
         Assert.Multiple(() =>
         {
             Assert.That(reply.Type, Is.EqualTo(MessageType.GroupMessage));
-            Assert.That(reply.MessageChain.Text, Does.Contain("群临时会话"));
-            Assert.That(reply.MessageChain.Text, Does.Not.Contain("https://auth.diving-fish.com"));
-            Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False, "非好友不得主动私聊发链接");
-            Assert.That(DialogManager.ContainsDialog(Key), Is.False);
-            Assert.That(DialogManager.ContainsDialog(SessionKey), Is.False);
-            Assert.That(_clock.ActiveTimerCount, Is.Zero);
-            Assert.That(_http.CallLog.Any(c => c.Request.Url.ToString().Contains("/oauth/device/code")), Is.False);
+            Assert.That(reply.MessageChain.RedactFromLogs, Is.True);
+            Assert.That(reply.MessageChain.Text, Does.Contain("https://auth.diving-fish.com"));
+            Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False, "直接群内回复，不应额外发私聊");
+            Assert.That(DialogManager.ContainsDialog(SessionKey), Is.True);
+            Assert.That(_clock.ActiveTimerCount, Is.EqualTo(2));
         });
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.That(await NextReply(), Does.Contain("回复收到"));
+
+        await DispatchSession("收到");
+        Assert.That(await NextReply(), Is.EqualTo("ok"));
+        AssertBindingCount(1);
     }
 
     [Test]
@@ -545,26 +553,17 @@ public class DivingFishDeviceBindingDialogTest(string game, string command, bool
     private async Task AssertOAuthLinkDelivered()
     {
         var first = await NextSent();
+        var expectedType = inGroup ? MessageType.GroupMessage : MessageType.FriendMessage;
         Assert.Multiple(() =>
         {
-            Assert.That(first.Type, Is.EqualTo(MessageType.FriendMessage), "敏感授权链接必须通过私聊发送");
+            Assert.That(first.Type, Is.EqualTo(expectedType));
             Assert.That(first.MessageChain.RedactFromLogs, Is.True);
             Assert.That(first.MessageChain.Text, Does.Contain("水鱼授权链接"));
+            Assert.That(_queue.SendQueue.Reader.TryRead(out _), Is.False);
         });
-
-        if (inGroup)
-        {
-            var groupNotice = await NextSent();
-            Assert.Multiple(() =>
-            {
-                Assert.That(groupNotice.Type, Is.EqualTo(MessageType.GroupMessage));
-                Assert.That(groupNotice.MessageChain.Text, Does.Contain("私聊"));
-                Assert.That(groupNotice.MessageChain.Text, Does.Not.Contain("https://auth.diving-fish.com"));
-            });
-        }
     }
 
-    private Task DispatchSession(string text) => Dispatch(text, _user, group: null);
+    private Task DispatchSession(string text) => Dispatch(text, _user, Group);
 
     private async Task Dispatch(string text, long? user = null, long? group = null)
     {
