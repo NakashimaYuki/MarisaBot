@@ -1,39 +1,48 @@
 <template>
-    <MaiCardShell v-if="rows.length" class="mai-curve-rank" :bg-key="bgKey" :accent="accent" :width="cardWidth" pad-bottom="pb-8">
-            <!-- ── header ── -->
-            <div class="flex items-baseline gap-4">
-                <h1 class="rank-title">{{ heading }}</h1>
-                <span class="font-rodin text-[16px] tracking-[0.2em] text-white/70 whitespace-nowrap">DIFFICULTY RANKING</span>
-                <div class="flex-1 h-[2px] rounded-full bg-white/20"></div>
-                <span class="count-chip font-rodin shrink-0">{{ rows.length }} CHARTS</span>
-            </div>
+    <MaiCardShell v-if="rows.length" class="mai-curve-rank" :class="['cols-' + colCount, { 'same-ds': dsQ != null }]"
+                  :bg-key="bgKey" :background="groups.length > 1 ? longBackground : undefined"
+                  :accent="accent" :width="cardWidth" pad-bottom="pb-8"
+                  :style="{ '--columns': colCount, '--rank-width': rankWidth + 'px' }">
+        <header class="flex items-baseline gap-4">
+            <h1 class="rank-title">{{ heading }}</h1>
+            <span class="subtitle font-rodin">DIFFICULTY RANKING</span>
+            <div class="flex-1 h-px bg-white/20"></div>
+            <span class="count-chip">{{ rows.length }} CHARTS</span>
+        </header>
 
-            <!-- ── ranking columns（列内从上到下，列间接续） ── -->
-            <div class="flex gap-6 mt-6 items-start">
-                <div v-for="(col, ci) in columns" :key="ci" class="flex-1 min-w-0 flex flex-col gap-[6px]">
-                    <div class="rank-head">
-                        <span class="rh-rank">#</span>
-                        <span class="rh-song">曲目</span>
-                        <span class="rh-diff">难度</span>
-                        <span class="rh-ds">定数</span>
-                        <span class="rh-val">{{ valueHead }}</span>
-                    </div>
-                    <div v-for="r in col" :key="r.songId + '-' + r.li" class="rank-row">
-                        <span class="rr-rank tabular-nums">#{{ r.rank }}</span>
-                        <img :src="coverSrcOf(r.songId)" @error="onCoverErr" alt="" class="rr-cover">
-                        <span class="rr-title">{{ r.title }}</span>
-                        <span v-if="r.type === 'DX'" class="rr-dx font-rodin">DX</span>
-                        <span class="rr-diff font-rodin" :style="{ color: DIFF_COLORS[Math.min(r.li, 4)] }">{{ DIFF_ABBR[Math.min(r.li, 4)] }}</span>
-                        <span class="rr-ds tabular-nums">{{ r.ds.toFixed(1) }}</span>
-                        <span class="rr-val tabular-nums" :style="isDsKind ? { color: accent } : undefined">{{ r.value }}</span>
-                    </div>
-                </div>
+        <!-- 每组共用一个横向优先的网格，末行不足时自然留空。 -->
+        <section v-for="group in groups" :key="group.start" class="rank-group">
+            <div v-for="col in colCount" :key="col" class="rank-head">
+                <span v-if="col === 1 && groups.length > 1" class="group-range">
+                    #{{ group.start }} – #{{ group.end }}
+                </span>
+                <span v-else>#</span>
+                <span class="head-song">曲目</span>
+                <span class="center">类型</span>
+                <span class="center">难度</span>
+                <span v-if="dsQ == null" class="right">定数</span>
+                <span class="right">{{ valueHead }}</span>
             </div>
+            <div v-for="(r, i) in group.items" :key="r.songId + '-' + r.li" class="rank-row"
+                 :class="{ 'mai-accent-rail': r.rank <= 3, 'top-ten': r.rank <= 10,
+                           'row-break': i >= 5 * colCount && Math.floor(i / colCount) % 5 === 0 }"
+                 :style="r.rank <= 3 ? { '--rail-color': medals[r.rank - 1] } : undefined">
+                <span class="rr-rank">#{{ r.rank }}</span>
+                <img :src="coverSrcOf(r.songId)" @error="onCoverErr" alt="" class="rr-cover">
+                <span class="rr-title" :class="{ 'font-rodin': !useYaHei(r.title) }">{{ r.title }}</span>
+                <span class="rr-type" :class="{ dx: r.type === 'DX' }">{{ r.type }}</span>
+                <span class="center rr-diff font-rodin" :style="{ color: DIFF_COLORS[Math.min(r.li, 4)] }">
+                    {{ DIFF_ABBR[Math.min(r.li, 4)] }}
+                </span>
+                <span v-if="dsQ == null" class="right rr-ds">{{ r.ds.toFixed(1) }}</span>
+                <span class="right rr-val" :class="{ missing: r.value === '—' }">{{ r.value }}</span>
+            </div>
+        </section>
 
-            <footer class="mt-5 flex items-baseline justify-between gap-6">
-                <div class="foot-note min-w-0 whitespace-nowrap">数据来源：水鱼查分器 · {{ legend }}</div>
-                <span class="footer-text shrink-0">MARISA BOT · DIFFICULTY RANKING</span>
-            </footer>
+        <footer class="mt-5 flex items-baseline justify-between gap-6">
+            <div class="foot-note">数据来源：水鱼查分器 · 排序依据：{{ legend }}</div>
+            <span class="footer-text">MARISA BOT · DIFFICULTY RANKING</span>
+        </footer>
     </MaiCardShell>
 
     <div v-else-if="loaded" class="mai-curve-rank mai-card w-[840px] px-12 py-10 antialiased">
@@ -46,7 +55,7 @@
 import {computed, ref} from 'vue'
 import axios from 'axios'
 import {useRoute} from 'vue-router'
-import {DIFF_COLORS, coverSrcOf, COVER_FALLBACK, bgKeyOf} from '@/components/maimai/utils/song_card'
+import {DIFF_COLORS, coverSrcOf, COVER_FALLBACK, bgKeyOf, tallCardBackground} from '@/components/maimai/utils/song_card'
 import MaiCardShell from '@/components/maimai/MaiCardShell.vue'
 
 interface RankChart {
@@ -64,6 +73,7 @@ const loaded = ref(false)
 
 axios.get('/assets/maimai/difficulty_curves.json')
     .then(res => { db.value = res.data })
+    .catch(() => { db.value = null })
     .finally(() => { loaded.value = true })
 
 // 查询模式：?level=13+（官方等级，x.0-.5 = N / x.6-.9 = N+）或 ?ds=14.7（同定数组）
@@ -85,52 +95,61 @@ interface Row {
     rank: number; value: string
 }
 
-const rows = computed<Row[]>(() => {
-    if (!db.value) return []
+const ranking = computed(() => {
     const list: Omit<Row, 'rank' | 'value'>[] = []
-    for (const [id, song] of Object.entries(db.value)) {
+    for (const [id, song] of Object.entries(db.value ?? {})) {
         for (const c of song.charts) {
             if (!inScope(c.ds)) continue
             list.push({songId: Number(id), title: song.title, type: song.type, li: c.li, ds: c.ds,
                        pooled: c.pooled, band_pct: c.band_pct, scoreRank: c.score_rank?.rank ?? 1e9})
         }
     }
-    // 排序：定数模式沿用单曲卡的同定数难度排名（与卡上 #X/Y 一致）；等级模式按综合拟合定数
-    // 降序（≥13.6 全 fitted），低等级带按带内难度百分位降序（口径与单曲卡切换一致）
+    // 单曲卡的同定数排名优先，显示值仍由整组是否具备拟合定数决定。
     const fitted = list.length > 0 && list.every(r => r.pooled != null)
-    if (dsQ.value != null && list.every(r => r.scoreRank < 1e9)) {
+    const byRank = dsQ.value != null && list.every(r => r.scoreRank < 1e9)
+    if (byRank) {
         list.sort((a, b) => a.scoreRank - b.scoreRank)
     } else if (fitted) {
         list.sort((a, b) => (b.ds + b.pooled!) - (a.ds + a.pooled!) || b.ds - a.ds)
     } else {
         list.sort((a, b) => (b.band_pct ?? -1) - (a.band_pct ?? -1))
     }
-    return list.map((r, i) => ({
+    const rows = list.map((r, i) => ({
         ...r, rank: i + 1,
         value: fitted ? (r.ds + r.pooled!).toFixed(2) : r.band_pct != null ? r.band_pct.toFixed(1) : '—',
     }))
+    return {rows, fitted, byRank}
 })
 
-const isDsKind = computed(() => rows.value.length > 0 && rows.value.every(r => r.pooled != null))
+const rows = computed(() => ranking.value.rows)
+const heading = computed(() => {
+    const scope = dsQ.value != null ? '定数 ' + dsQ.value.toFixed(1) : '等级 ' + levelQ.value
+    return scope + (ranking.value.fitted ? ' 拟合难度排名' : ' 难度排名')
+})
+const legend = computed(() => ranking.value.byRank ? '同定数难度排名'
+    : ranking.value.fitted ? '综合拟合定数' : '同等级难度百分位')
+const valueHead = computed(() => ranking.value.fitted ? '拟合定数' : '百分位')
 
-const heading = computed(() => dsQ.value != null
-    ? `定数 ${dsQ.value.toFixed(1)} 拟合难度排名`
-    : `等级 ${levelQ.value} 拟合难度排名`)
-const legend = computed(() => isDsKind.value
-    ? '排序依据：综合拟合定数'
-    : '排序依据：同等级难度百分位')
-const valueHead = computed(() => isDsKind.value ? '拟合定数' : '百分位')
-
-// 列数按体量：>240 三列、>80 两列，卡宽随列数
 const colCount = computed(() => rows.value.length > 240 ? 3 : rows.value.length > 80 ? 2 : 1)
 const cardWidth = computed(() => [840, 840, 1000, 1400][colCount.value])
-// 行优先排布：#1 #2 #3 横向读、#4 换行（review 意见）
-const columns = computed(() =>
-    Array.from({length: colCount.value}, (_, c) => rows.value.filter((_, i) => i % colCount.value === c)))
+const rankWidth = computed(() => 12 + String(rows.value.length).length * 10)
+const groups = computed(() => {
+    const size = 20 * colCount.value
+    return Array.from({length: Math.ceil(rows.value.length / size)}, (_, index) => {
+        const offset = index * size
+        const items = rows.value.slice(offset, offset + size)
+        return {start: offset + 1, end: offset + items.length, items}
+    })
+})
 
-// 主题固定走紫谱档（排名跨难度，无单一难度归属）
 const bgKey = bgKeyOf(3, false)
 const accent = DIFF_COLORS[4]
+const longBackground = tallCardBackground(bgKey, accent)
+const medals = ['#ffda76', '#dee6fa', '#e9af89']
+
+function useYaHei(text: string) {
+    return /[\u3400-\u9fff]/.test(text) && !/[\u3040-\u30ff]/.test(text)
+}
 
 function onCoverErr(e: Event) {
     const img = e.target as HTMLImageElement
@@ -141,27 +160,103 @@ function onCoverErr(e: Event) {
 <style scoped lang="postcss" src="@/assets/css/maimai/song_card.pcss"/>
 
 <style scoped lang="postcss">
-.rank-title { font-family: 'Microsoft YaHei',sans-serif; font-weight: bold; font-size: 26px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); white-space: nowrap; }
-.count-chip { font-size: 14px; letter-spacing: 0.14em; color: rgba(255,255,255,0.55); white-space: nowrap; }
+.mai-curve-rank {
+    --row-height: 40px;
+    --row-gap: 5px;
+    --cell-gap: 9px;
+    --cover: 30px;
+    --title-size: 16px;
+    --rank-size: 16px;
+    --value-size: 17px;
+    --type-width: 30px;
+    --diff-width: 40px;
+    --ds-width: 38px;
+    --value-width: 64px;
+    --metrics: var(--ds-width) var(--value-width);
+    font-family: 'Torus', 'Microsoft YaHei', sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+.cols-2 {
+    --row-height: 36px;
+    --cell-gap: 6px;
+    --cover: 28px;
+    --title-size: 14px;
+    --rank-size: 15px;
+    --value-size: 15px;
+    --type-width: 26px;
+    --diff-width: 36px;
+    --ds-width: 33px;
+    --value-width: 56px;
+}
+.cols-3 {
+    --row-height: 35px;
+    --row-gap: 4px;
+    --cell-gap: 5px;
+    --cover: 26px;
+    --title-size: 13.5px;
+    --rank-size: 14px;
+    --value-size: 14px;
+    --type-width: 25px;
+    --diff-width: 35px;
+    --ds-width: 32px;
+    --value-width: 52px;
+}
+.same-ds { --metrics: var(--value-width); }
+.rank-title { font-weight: 900; font-size: 26px; text-shadow: 0 2px 4px #0006; white-space: nowrap; }
+.subtitle, .count-chip { font-size: 14px; letter-spacing: .15em; color: #ffffffa8; white-space: nowrap; }
+.count-chip { font-size: 16px; font-weight: 800; color: #ecd7ff; }
 
-.rank-head { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 8px; margin-bottom: -2px; }
-.rank-head > span { font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 11px; letter-spacing: 0.05em; color: rgba(255,255,255,0.42); }
-.rh-rank { flex: 0 0 44px; }
-.rh-song { flex: 1 1 auto; min-width: 0; }
-.rh-diff { flex: 0 0 40px; text-align: center; }
-.rh-ds { flex: 0 0 36px; text-align: right; }
-.rh-val { flex: 0 0 50px; text-align: right; white-space: nowrap; }
-
-.rank-row { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 8px; border-radius: 8px; background: rgba(0,0,0,0.30); border: 1px solid rgba(255,255,255,0.08); }
-.rr-rank { flex: 0 0 44px; font-family: 'Torus',sans-serif; font-weight: bold; font-size: 15px; color: rgba(255,255,255,0.6); }
-.rr-cover { flex: 0 0 26px; width: 26px; height: 26px; object-fit: cover; border-radius: 5px; box-shadow: 0 0 0 1px rgba(255,255,255,0.25); }
-.rr-title { flex: 1 1 auto; min-width: 0; font-family: 'SEGA NewRodin','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 14.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rr-dx { flex: 0 0 auto; font-size: 10px; letter-spacing: 0.08em; color: #ffb02c; padding: 1px 5px; border: 1px solid #ffb02c66; border-radius: 4px; }
-.rr-diff { flex: 0 0 40px; font-size: 12px; text-align: center; }
-.rr-ds { flex: 0 0 36px; font-family: 'Torus',sans-serif; font-weight: bold; font-size: 14px; color: rgba(255,255,255,0.55); text-align: right; }
-.rr-val { flex: 0 0 50px; font-family: 'Torus',sans-serif; font-weight: 800; font-size: 15px; color: rgba(255,255,255,0.92); text-align: right; }
-
-.footer-text { font-family: 'Torus',sans-serif; font-weight: bold; font-size: 12px; letter-spacing: 0.4em; color: rgba(255,255,255,0.45); }
-.foot-note { font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 12px; letter-spacing: 0.02em; color: rgba(255,255,255,0.45); }
-.tabular-nums { font-variant-numeric: tabular-nums; }
+.rank-group {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: var(--row-gap) 16px;
+    margin-top: 18px;
+}
+.rank-head, .rank-row {
+    display: grid;
+    grid-template-columns: var(--rank-width) var(--cover) minmax(0, 1fr) var(--type-width) var(--diff-width) var(--metrics);
+    gap: var(--cell-gap);
+    align-items: center;
+    padding: 0 9px 0 14px;
+    white-space: nowrap;
+    font-weight: 700;
+}
+.rank-head { height: 26px; font-size: 12px; color: #ffffffbe; }
+.rank-head .head-song { grid-column: 3; }
+.group-range { grid-column: span 2; font-size: 13px; color: #eddbff; }
+.center { text-align: center; }
+.right { text-align: right; }
+.rank-row {
+    height: var(--row-height);
+    border-radius: 6px;
+    background: #09051499;
+    box-shadow: inset 0 -1px #ffffff0b;
+}
+.row-break { margin-top: 5px; box-shadow: 0 -1px #ffffff26; }
+.rr-rank { font-size: var(--rank-size); color: #ffffffb5; }
+.top-ten { background: linear-gradient(95deg, #ffffff0d, transparent), #0c0519ad; }
+.top-ten .rr-rank { color: var(--rail-color, #fff); font-weight: 900; }
+.rank-row.mai-accent-rail {
+    --rail-top: 7px;
+    --rail-bottom: 7px;
+    --rail-width: 3px;
+    background: linear-gradient(95deg, color-mix(in srgb, var(--rail-color) 19%, transparent), transparent 72%), #10091ecc;
+}
+.rr-cover { width: var(--cover); height: var(--cover); object-fit: cover; border-radius: 5px; box-shadow: 0 0 0 1px #ffffff38; }
+.rr-title { min-width: 0; font-size: var(--title-size); text-overflow: ellipsis; overflow: hidden; }
+.rr-type {
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+    color: #ffffffa8;
+    border-radius: 4px;
+    background: #ffffff0c;
+}
+.rr-type.dx { color: #ffce80; background: #ffb02c18; }
+.rr-diff { font-size: 11.5px; }
+.rr-ds { font-size: 14px; color: #ffffffb3; }
+.rr-val { font: 900 var(--value-size) 'SEGA NewRodin', sans-serif; color: #e6c2ff; }
+.rr-val.missing { color: #ffffff99; }
+.foot-note, .footer-text { color: #ffffffa8; }
+.footer-text { letter-spacing: .18em; }
 </style>

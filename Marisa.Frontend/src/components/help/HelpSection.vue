@@ -1,17 +1,13 @@
 <template>
-    <div :style="{ marginLeft: depth ? '28px' : undefined }">
+    <div class="help-branch" :class="{root: depth === 0, nested: depth >= 2}">
         <div class="help-node">
-            <div class="node-row">
-                <span v-if="section.cmd.length" class="node-cmds">
-                    <template v-for="(c, ci) in section.cmd" :key="ci">
-                        <span v-if="ci" class="node-sep">|</span>
-                        <code class="node-cmd">{{ c }}</code>
-                    </template>
-                </span>
-                <span v-if="section.cmd.length" class="node-dash">—</span>
-                <span class="node-doc" v-html="renderDoc(section.doc)"></span>
+            <div v-if="section.cmd.length" class="node-cmds">
+                <code v-for="(cmd, i) in section.cmd" :key="i" class="node-cmd">{{ cmd }}</code>
+            </div>
+            <div class="node-content">
+                <span v-if="section.doc" class="node-doc" v-html="renderDoc(section.doc)"></span>
                 <span v-if="section.param" class="node-param">
-                    <span class="param-label">参数：</span>
+                    <span class="param-label">参数</span>
                     <span class="param-text" v-html="renderDoc(section.param)"></span>
                 </span>
             </div>
@@ -39,104 +35,170 @@ defineProps<{
 </script>
 
 <style scoped lang="postcss">
-.help-node {
-    padding: 11px 16px;
-    border-radius: 12px;
-    background: rgba(7, 10, 24, 0.54);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    margin-top: 6px;
+.help-branch {
+    --indent: 28px;
+    --line: #687695;
+    --cmd-size: 14px;
+    min-width: 0;
+    word-break: normal;
+    overflow-wrap: break-word;
 }
 
-.node-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px 10px;
+.root {
+    --cmd-size: 15px;
+}
+
+.nested {
+    --indent: 24px;
+    --line: #7587a7;
+    --cmd-size: 13px;
+}
+
+.node-children > .help-branch {
+    position: relative;
+    margin-left: var(--indent);
+    padding-top: 6px;
+}
+
+/* 弯头固定在首行命令中心，只有后面还有兄弟节点时才延续纵线。 */
+.node-children > .help-branch::after,
+.node-children > .help-branch:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: calc(var(--indent) / -2);
+    border-left: 1px solid var(--line);
+}
+
+.node-children > .help-branch::after {
+    top: 0;
+    width: calc(var(--indent) / 2);
+    height: 29px;
+    border-bottom: 1px solid var(--line);
+    border-bottom-left-radius: 6px;
+}
+
+.node-children > .help-branch:not(:last-child)::before {
+    top: 23px;
+    bottom: 0;
+}
+
+.help-node {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: 5px 14px;
+    align-items: start;
+    padding: 9px 14px;
+    border-radius: 12px;
+    border: 1px solid rgb(255 255 255 / 12%);
+    background: rgb(10 13 30 / 72%);
     font-size: 15px;
     line-height: 1.5;
 }
 
+.root > .help-node {
+    padding-block: 13px;
+    background: linear-gradient(110deg, rgb(94 212 255 / 13%), transparent 70%), rgb(10 13 30 / 76%);
+    border-color: rgb(135 219 255 / 34%);
+}
+
+.nested > .help-node {
+    background: rgb(10 13 30 / 45%);
+    border-color: rgb(255 255 255 / 9%);
+    font-size: 14px;
+}
+
 .node-cmds {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px;
+    gap: 5px;
+    min-width: 0;
 }
 
 .node-cmd {
+    max-width: 100%;
     padding: 1px 7px;
     border-radius: 6px;
-    background: rgba(245, 196, 81, 0.14);
-    border: 1px solid rgba(245, 196, 81, 0.34);
+    background: rgb(245 196 81 / 12%);
+    border: 1px solid rgb(245 196 81 / 26%);
     color: #ffd57e;
-    font-family: Consolas, 'Microsoft YaHei', monospace;
-    font-size: 14px;
-    font-weight: 700;
-    white-space: nowrap;
+    font: 700 var(--cmd-size)/21px Consolas, ui-monospace, 'Microsoft YaHei', 'PingFang SC', monospace;
 }
 
-.node-sep {
-    color: rgba(255, 255, 255, 0.32);
-    margin: 0 2px;
+.node-content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 5px 16px;
+    min-width: 0;
+    padding-block: 1px;
 }
 
-.node-dash {
-    color: rgba(255, 255, 255, 0.36);
+.node-content:only-child {
+    grid-column: 1 / -1;
 }
 
 .node-doc {
-    color: rgba(240, 244, 255, 0.9);
-    word-break: break-word;
+    flex: 1 1 auto;
+    min-width: 0;
+    color: #e1e6f5;
 }
 
 .node-param {
-    margin-left: auto;
-    display: inline-flex;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
     align-items: baseline;
-    gap: 4px;
+    gap: 6px;
+    min-width: 0;
     max-width: 100%;
-    color: #fbbf24;
     font-size: 14px;
 }
 
 .param-label {
-    flex-shrink: 0;
-    opacity: 0.85;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: rgb(245 196 81 / 9%);
+    font-size: 12px;
+    color: #e8c782;
 }
 
 .param-text {
-    word-break: break-word;
-    text-align: right;
+    min-width: 0;
+    color: #a2e7fa;
+    text-align: left;
 }
 
-.node-children {
-    margin-top: 2px;
+.node-doc :deep(.text-cyan-400),
+.param-text :deep(.text-cyan-400) {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgb(94 212 255 / 9%);
+    color: #93e7ff;
+    font: 700 14px/1.5 Consolas, ui-monospace, 'Microsoft YaHei', 'PingFang SC', monospace;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.node-doc :deep(.font-bold.text-white),
+.param-text :deep(.font-bold.text-white) {
+    color: #fff;
+    font-weight: 700;
 }
 
 @media (min-width: 200px) and (max-width: 768px) {
+    .help-branch {
+        --indent: 16px;
+        --cmd-size: 13px;
+    }
+
     .help-node {
-        padding: 10px 12px;
-    }
-
-    .node-row {
-        font-size: 13px;
-        gap: 4px 6px;
-    }
-
-    .node-cmd {
-        font-size: 12px;
-        white-space: normal;
-        word-break: break-word;
+        grid-template-columns: minmax(0, 1fr);
+        padding-inline: 9px;
+        font-size: 14px;
     }
 
     .node-param {
-        margin-left: 0;
         width: 100%;
-        font-size: 12px;
-    }
-
-    .param-text {
-        text-align: left;
+        font-size: 13px;
     }
 }
 </style>

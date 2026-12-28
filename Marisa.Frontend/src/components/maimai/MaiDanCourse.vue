@@ -5,12 +5,12 @@
             <img :src="verLogo" @error="verLogo = LOGO_FALLBACK" :alt="verMeta.name" :style="logoStyle"
                  class="h-[50px] shrink-0 drop-shadow-[0_3px_8px_rgba(0,0,0,0.4)]">
             <div class="flex-1"></div>
-            <span v-if="isFuture" class="future-chip" :style="{ color: accent, borderColor: accent }">{{ FUTURE_LABEL }}</span>
+            <span v-if="isFuture" class="future-chip" :style="{'--accent': accent}">{{ FUTURE_LABEL }}</span>
             <img :src="modeBadge" :alt="modeName" class="h-[52px] drop-shadow-[0_3px_8px_rgba(0,0,0,0.4)]">
         </header>
 
         <!-- ── dan heading（游戏内段位艺术字，已裁 alpha bbox） ── -->
-        <div class="flex items-center justify-between gap-6 mt-5">
+        <div class="dan-heading flex items-center justify-between gap-6 mt-5">
             <img :src="daniTitleSrc" :alt="dani" class="h-[92px] drop-shadow-[0_4px_14px_rgba(0,0,0,0.45)]">
             <div class="ver-name shrink-0">{{ verMeta.name }}</div>
         </div>
@@ -22,28 +22,34 @@
         </div>
 
         <!-- ── 判定规则行 ── -->
-        <div class="flex items-center gap-2.5 mb-4">
-            <span class="rule-chip"><img :src="lifeIcon" alt="" class="h-[19px] inline-block align-[-3px] mr-[3px]">LIFE <b class="tabular-nums">{{ course.life }}</b></span>
-            <span class="rule-chip">回复 <b class="tabular-nums">+{{ course.recover }}</b></span>
-            <div class="flex-1"></div>
+        <div class="rules">
+            <span class="rule-chip">
+                <img :src="lifeIcon" alt="" class="h-[22px]">LIFE <b>{{ course.life }}</b>
+            </span>
+            <span class="rule-chip"><span class="recover">回复</span> <b>+{{ course.recover }}</b></span>
             <span v-for="d in damages" :key="d.label" class="dmg-box">
-                <img :src="d.box" :alt="d.label" class="h-[30px]">
-                <b class="dmg-num tabular-nums">−{{ d.value }}</b>
+                <img :src="d.box" :alt="d.label" class="h-[36px]">
+                <b class="dmg-num">−{{ d.value }}</b>
             </span>
         </div>
 
         <!-- ── 4 tracks ── -->
         <div class="flex flex-col gap-[10px]">
             <div v-for="(s, i) in course.songs" :key="i" class="track-row">
-                <span class="track-no font-rodin">{{ i + 1 }}</span>
+                <span class="track-no">0{{ i + 1 }}</span>
                 <MaiCover :song-id="s.id" :size="72" :frame-radius="13" :img-radius="9"/>
-                <div class="flex-1 min-w-0">
-                    <div class="t-title">{{ s.title }}</div>
+                <div class="min-w-0">
+                    <div ref="trackTitles" class="t-title">{{ s.title }}</div>
                     <div class="t-artist">{{ s.artist }}</div>
                 </div>
-                <div class="shrink-0 text-right">
-                    <div class="diff-chip" :style="{ color: diffColor(s), borderColor: diffColor(s) }">
-                        {{ DIFF_NAMES[s.diffIdx] }} {{ s.level ?? '—' }}<template v-if="s.constant != null"> · {{ s.constant.toFixed(1) }}</template>
+                <div class="min-w-0 text-right">
+                    <div class="diff-chip" :style="{'--diff': diffColor(s)}">
+                        <span class="diff-name">{{ DIFF_NAMES[s.diffIdx] }}</span>
+                        <span>{{ s.level ?? '—' }}</span>
+                        <template v-if="s.constant != null">
+                            <span class="separator">·</span>
+                            <span>{{ s.constant.toFixed(1) }}</span>
+                        </template>
                     </div>
                     <div v-if="s.charter !== '-'" class="t-charter">{{ s.charter }}</div>
                 </div>
@@ -57,12 +63,12 @@
     </MaiCardShell>
 
     <div v-else-if="loaded" class="mai-dan mai-card w-[840px] px-12 py-10 antialiased">
-        <div class="text-[26px] font-bold">未找到该段位数据</div>
+        <div class="missing text-[26px] font-bold">未找到该段位数据</div>
     </div>
 </template>
 
 <script setup lang="ts">
-import {computed, ref, watchEffect} from 'vue'
+import {computed, nextTick, ref, watch, watchEffect} from 'vue'
 import axios from 'axios'
 import {useRoute} from 'vue-router'
 import MaiCardShell from '@/components/maimai/MaiCardShell.vue'
@@ -110,6 +116,18 @@ axios.get('/assets/maimai/dan_courses.json').then(r => {
     loaded.value = true
 })
 
+const trackTitles = ref<HTMLElement[]>([])
+watch(course, async () => {
+    await nextTick()
+    await document.fonts.ready
+    for (const el of trackTitles.value) el.classList.remove('compact')
+    for (const el of trackTitles.value) {
+        // NewRodin 下缘会多出几像素，按半行容差判断是否真的出现了第三行。
+        const lineHeight = parseFloat(getComputedStyle(el).lineHeight)
+        if (el.scrollHeight > 2.5 * lineHeight) el.classList.add('compact')
+    }
+})
+
 const verMeta  = computed(() => VER_META[ver] ?? {name: ver, code: 0, trim: 0})
 const verLogo  = ref('')
 watchEffect(() => { verLogo.value = `/assets/maimai/version/jp/Ver${verMeta.value.code}.png` })
@@ -145,25 +163,144 @@ function diffColor(s: DanSong) { return DIFF_COLORS[s.diffIdx] ?? '#999' }
 <style scoped lang="postcss" src="@/assets/css/maimai/song_card.pcss"/>
 
 <style scoped lang="postcss">
-.future-chip { font-family: 'Microsoft YaHei', sans-serif; font-weight: bold; font-size: 14px; padding: 4px 14px; border: 2px solid; border-radius: 9999px; background: rgba(8,8,16,0.58); white-space: nowrap; }
+.future-chip {
+    padding: 0 13px 2px;
+    border-radius: 10px;
+    background: #1b152b;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 52%, #fff2);
+    font: 700 15px/30px 'Microsoft YaHei', sans-serif;
+    color: #f6f1ff;
+}
 
-.ver-name { font-family: 'SEGA NewRodin','Microsoft YaHei','PingFang SC',sans-serif; font-weight: 700; font-size: 26px; color: rgba(255,255,255,0.85); text-shadow: 0 2px 4px rgba(0,0,0,0.45); white-space: nowrap; }
+.dan-heading img {
+    background: radial-gradient(ellipse 50% 48% at 50% 52%, #0804124d, transparent);
+}
 
-.rule-chip { font-family: 'Torus','Microsoft YaHei',sans-serif; font-size: 15px; font-weight: bold; color: rgba(255,255,255,0.88); padding: 4px 13px; border-radius: 9999px; background: rgba(255,255,255,0.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22); white-space: nowrap; }
-.rule-chip b { color: #fff; font-weight: 900; }
+.ver-name {
+    font: 700 24px 'SEGA NewRodin', sans-serif;
+    color: #ffffffd9;
+    white-space: nowrap;
+}
 
-/* 官方扣血胶囊（104×24）：数值叠加在右段心形侧 */
-.dmg-box { position: relative; display: inline-block; line-height: 0; }
-.dmg-num { position: absolute; top: 50%; right: 11px; transform: translateY(-50%); font-family: 'Torus',sans-serif; font-size: 15px; font-weight: 900; color: #fff; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,0.45); }
+.rules {
+    display: grid;
+    grid-template-columns: 136px 108px;
+    grid-auto-flow: column;
+    grid-auto-columns: 156px;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 16px;
+    font: 700 15px/1 'SEGA NewRodin', sans-serif;
+    white-space: nowrap;
+}
 
-.track-row { display: flex; align-items: center; gap: 16px; padding: 10px 16px 10px 12px; border-radius: 18px; background: rgba(255,255,255,0.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.11); }
-.track-no { font-size: 26px; font-weight: 900; color: rgba(255,255,255,0.72); width: 24px; text-align: center; }
-.t-title { font-family: 'SEGA NewRodin','Microsoft YaHei','PingFang SC',sans-serif; font-weight: 700; font-size: 23px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.t-artist { font-family: 'Torus','SEGA Maru Gothic','Microsoft YaHei','PingFang SC',sans-serif; font-weight: bold; font-size: 15px; color: rgba(255,255,255,0.80); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.diff-chip { display: inline-block; font-family: 'SEGA NewRodin','Microsoft YaHei','PingFang SC',sans-serif; font-size: 16px; font-weight: 900; padding: 3px 13px; border: 2px solid; border-radius: 9999px; background: rgba(8,8,16,0.58); white-space: nowrap; }
-.t-charter { font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 14px; color: rgba(255,255,255,0.78); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.rule-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 36px;
+    padding: 0 5px 0 10px;
+    border-radius: 18px;
+    background: linear-gradient(#ffffff30, #ffffff16), #17132885;
+    box-shadow: inset 0 1px 0 #ffffff40, inset 0 0 0 1px #ffffff26;
+    color: #f1ecfb;
+}
 
-.foot-note { font-size: 14px; color: rgba(255,255,255,0.74); letter-spacing: 0.02em; }
-.footer-text { font-size: 14px; color: rgba(255,255,255,0.74); letter-spacing: 0.28em; }
+.rule-chip b {
+    min-width: 52px;
+    border-radius: 13px;
+    background: #0b0818d9;
+    box-shadow: 0 1px 0 #ffffff24;
+    text-align: center;
+    line-height: 26px;
+    color: #fff;
+}
+
+.recover {
+    flex: 1;
+    padding: 0 5px 2px 0;
+    text-align: center;
+    font: 700 16px 'Microsoft YaHei', sans-serif;
+}
+
+/* 104×24 素材放大 1.5 倍，心形到 x≈99，黑槽右缘 x≈148，留 42px 放下 −10。 */
+.dmg-box { position: relative; }
+.dmg-num {
+    position: absolute;
+    inset: 0 13px 0 101px;
+    line-height: 34px;
+    text-align: right;
+}
+
+.track-row {
+    display: grid;
+    grid-template-columns: 24px 82px minmax(0, 1fr) 252px;
+    align-items: center;
+    column-gap: 16px;
+    padding: 10px 16px 10px 12px;
+    border-radius: 16px;
+    background: linear-gradient(110deg, #ffffff18, #ffffff0c);
+    box-shadow: inset 0 1px 0 #ffffff24, inset 0 0 0 1px #ffffff12;
+    font-family: 'SEGA NewRodin', 'Microsoft YaHei', sans-serif;
+    font-weight: 700;
+}
+
+.track-no {
+    font-size: 15px;
+    letter-spacing: -.05em;
+    text-align: center;
+    color: #ffffffa6;
+}
+
+.t-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    font-size: 22px;
+    line-height: 1.3;
+    text-shadow: 0 2px 3px #0005;
+}
+
+.t-title.compact { font-size: 20px; letter-spacing: -.02em; }
+
+.t-artist, .t-charter {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 20px;
+    color: #ffffffc9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.t-charter { margin-top: 1px; margin-bottom: 3px; }
+
+.diff-chip {
+    display: grid;
+    grid-template-columns: 1fr 40px 16px 46px;
+    align-items: center;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--diff) 10%, #100c1d80);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--diff) 28%, transparent);
+    font-size: 16px;
+    line-height: 34px;
+    color: #faf7ff;
+    white-space: nowrap;
+}
+
+.diff-name {
+    text-align: left;
+    color: color-mix(in srgb, var(--diff) 72%, white);
+}
+
+.separator { text-align: center; color: #ffffff80; }
+
+.missing { font-family: 'Microsoft YaHei', sans-serif; }
+.foot-note { font-size: 14px; color: #ffffffbf; }
+.footer-text { font-size: 12px; color: #ffffff80; letter-spacing: .24em; }
 
 </style>

@@ -1,40 +1,43 @@
 <template>
     <MaiCardShell v-if="song" class="mai-titles" :bg-key="topKey" :accent="themeMain">
-            <!-- ── top meta bar（比 info 卡精简：只留类型徽章 + ID） ── -->
-            <MaiSongMetaBar :from="song.From" :type="song.Type" :song-id="song.Id"/>
+        <MaiSongMetaBar :from="song.From" :type="song.Type" :song-id="song.Id"/>
 
-            <!-- ── cover + 标题 ── -->
-            <div class="flex items-end gap-5 mt-7">
-                <MaiCover :song-id="song.Id" :size="112" :frame-radius="19" :img-radius="14"/>
-                <MaiSongHeading :title="song.Title" :artist="song.Artist" :max="72" :min="26" :player="player.Nickname"/>
+        <div class="tt-heading flex items-end gap-5 mt-4">
+            <MaiCover :song-id="song.Id" :size="112" :frame-radius="19" :img-radius="14"/>
+            <MaiSongHeading :title="song.Title" :artist="song.Artist" :max="60" :min="26" :player="player.Nickname"
+                            :artist-size="16" :row-top="8" :artist-top="6"/>
+        </div>
+
+        <div class="flex items-center gap-4 mt-5 mb-3">
+            <span class="font-rodin text-[18px] tracking-[0.28em] text-white/75">TITLES</span>
+            <div class="flex-1 h-[2px] rounded-full bg-white/20"></div>
+            <span class="tt-stat">
+                <b>{{ achievedCount }}</b> / {{ songTitles.length }} 已达成
+                <span v-if="unknownCount"> · {{ unknownCount }} 项无法判定</span>
+            </span>
+        </div>
+
+        <div ref="listEl" class="tt-list">
+            <div v-for="t in songTitles" :key="t.id" class="tt-row" :class="{'tt-wide': wideIds.has(t.id)}">
+                <span class="tt-plate" :class="{rainbow: t.rare === 'Rainbow'}" :style="titlePlate(t)">
+                    <span class="tt-name">{{ t.name }}</span>
+                </span>
+                <span class="tt-cond">{{ t.text }}</span>
+                <span v-if="t.achieved === true" class="tt-state tt-ok">已达成</span>
+                <span v-else-if="t.achieved === false" class="tt-state tt-no">未达成</span>
+                <span v-else class="tt-state tt-na">无法判定</span>
             </div>
+            <div v-if="titlesDb && pendingTitlesDb && !songTitles.length" class="tt-empty">暂无称号数据</div>
+        </div>
 
-            <!-- ── section tag ── -->
-            <div class="flex items-center gap-4 mt-8 mb-5">
-                <span class="font-rodin text-[18px] tracking-[0.28em] text-white/70 whitespace-nowrap">TITLES</span>
-                <div class="flex-1 h-[2px] rounded-full bg-white/20"></div>
-                <span class="tt-stat tabular-nums">{{ achievedCount }} / {{ songTitles.length }} 已达成</span>
-            </div>
-
-            <!-- ── 称号列表：底板 + 条件 + 达成状态（— = 查分器数据无法判定） ── -->
-            <div class="tt-list">
-                <div v-for="t in songTitles" :key="t.id" class="tt-row">
-                    <span class="tt-plate" :style="titlePlate(t)">{{ t.name }}</span>
-                    <span class="tt-cond">{{ t.text }}</span>
-                    <span v-if="titleAchieved(t) === true" class="tt-state tt-ok">已达成</span>
-                    <span v-else-if="titleAchieved(t) === false" class="tt-state tt-no">未达成</span>
-                    <span v-else class="tt-state tt-na">—</span>
-                </div>
-            </div>
-
-            <footer class="mt-7">
-                <span class="footer-text">MARISA BOT · SONG TITLES</span>
-            </footer>
+        <footer class="mt-6">
+            <span class="footer-text">MARISA BOT · SONG TITLES</span>
+        </footer>
     </MaiCardShell>
 </template>
 
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, nextTick, ref, watch} from 'vue'
 import axios from 'axios'
 import {useRoute} from 'vue-router'
 import {context_get} from '@/GlobalVars'
@@ -78,15 +81,30 @@ axios.get('/assets/maimai/song_titles_pending.json')
     .then(r => { pendingTitlesDb.value = r.data })
     .catch(() => { pendingTitlesDb.value = {} })
 
-const songTitles = computed<SongTitle[]>(() => {
+const songTitles = computed(() => {
     if (!song.value) return []
     return titlesForSong(song.value.Id, titlesDb.value, pendingTitlesDb.value)
+        .map(t => ({...t, achieved: isTitleAchieved(t, charts.value)}))
 })
-const achievedCount = computed(() => songTitles.value.filter(t => titleAchieved(t) === true).length)
+const achievedCount = computed(() => songTitles.value.filter(t => t.achieved === true).length)
+const unknownCount = computed(() => songTitles.value.filter(t => t.achieved === null).length)
 
-function titleAchieved(t: SongTitle): boolean | null {
-    return isTitleAchieved(t, charts.value)
-}
+const listEl = ref<HTMLElement | null>(null)
+const wideIds = ref(new Set<number>())
+
+// 两份数据库可能先后到达。按本次渲染的自然板宽分行，不让旧测量覆盖新列表。
+watch(songTitles, async titles => {
+    await nextTick()
+    await document.fonts.ready
+    const list = listEl.value
+    if (!list || titles !== songTitles.value) return
+    const column = parseFloat(getComputedStyle(list).getPropertyValue('--plate-column'))
+    const wide = new Set<number>()
+    list.querySelectorAll<HTMLElement>('.tt-plate').forEach((plate, i) => {
+        if (plate.offsetWidth > column) wide.add(titles[i].id)
+    })
+    wideIds.value = wide
+})
 
 const PIC = '/assets/maimai/pic'
 function titlePlate(t: SongTitle) { return {backgroundImage: `url(${PIC}/shougou/UI_CMN_Shougou_${t.rare}.png)`} }
@@ -100,28 +118,145 @@ const themeMain = computed(() => themeMainOf(topIdx.value, isUtage.value))
 <style scoped lang="postcss" src="@/assets/css/maimai/song_card.pcss"/>
 
 <style scoped lang="postcss">
-.tabular-nums { font-variant-numeric: tabular-nums; }
-.tt-stat { font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 15px; color: rgba(255,255,255,0.6); white-space: nowrap; }
+.tt-heading :deep(.mai-title),
+.tt-heading :deep(.player-inline) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 
-/* ── 称号列表 ── */
-.tt-list { display: flex; flex-direction: column; gap: 8px; }
-/* 左侧不留内缩进，底板左缘与上方 TITLES 分隔行对齐（朋友 review 诉求） */
-.tt-row { display: flex; align-items: center; gap: 16px; min-height: 44px; border-radius: 10px; padding: 7px 16px 7px 0; background: rgba(0,0,0,0.30); border: 1px solid rgba(255,255,255,0.08); }
-/* 游戏内称号底板（UI_CMN_Shougou_* 276×36）：底层整图拉伸铺满（素材中段横向均匀，拉伸无损、
-   只有端帽会变形），再用 ::before/::after 盖上按原比例缩放的端帽（素材实测端帽 16px，等比缩到
-   高 32 后 ≈14px）。覆盖宽度取 24px ≥ 底层帽被拉到最宽时的 16/276×max-width ≈ 23.2px，保证长称号
-   下拉变形的帽尾不外露；超出真实端帽的部分显示的是等比图的均匀中段，与底层无缝。端帽 z-index
-   垫在文字之下，避免盖住贴边的文字。 */
-/* line-height 27px（非 32）：雅黑字形在行盒内天然偏下 + 底板亮面因下缘厚唇偏上，实测文字比
-   亮面中线低 2.5px，缩小行高把单行文字上提 (32-27)/2=2.5px 后与亮面竖直居中。 */
-.tt-plate { position: relative; z-index: 0; flex: 0 0 auto; display: inline-block; min-width: 200px; max-width: 400px; height: 32px; line-height: 27px; padding: 0 22px; text-align: center; background-size: 100% 100%; font-family: 'Microsoft YaHei', sans-serif; font-weight: bold; font-size: 14px; color: #3b3b3b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tt-plate::before, .tt-plate::after { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; width: 24px; background-image: inherit; background-size: auto 100%; background-repeat: no-repeat; }
+.tt-heading :deep(.artist-line) {
+    font-family: 'SEGA NewRodin', 'Microsoft YaHei', sans-serif;
+}
+
+.tt-heading :deep(.player-inline) {
+    max-width: 48%;
+    font-size: 19px;
+}
+
+.tt-stat {
+    font: 700 17px 'Torus', 'Microsoft YaHei', sans-serif;
+    color: #f2edf7;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.tt-stat b, .tt-ok { color: #ffdc66; }
+.tt-stat span { color: #c9bfd6; }
+
+.tt-list {
+    --plate-column: 272px;
+    --plate-max: 400px;
+    --plate-height: 32px;
+    --cap: 24px;
+    border-radius: 14px;
+    background: linear-gradient(120deg, #10091da6, #0804108c);
+    box-shadow: inset 0 1px 0 #ffffff14, inset 0 0 0 1px #ffffff0d;
+}
+
+.tt-row {
+    display: grid;
+    grid-template-columns: var(--plate-column) minmax(0, 1fr) 72px;
+    grid-template-areas: 'plate condition state';
+    align-items: center;
+    gap: 4px 16px;
+    min-height: 50px;
+    padding: 8px 16px 8px 0;
+}
+
+.tt-row + .tt-row { border-top: 1px solid #ffffff17; }
+
+.tt-wide {
+    grid-template-areas:
+        'plate plate state'
+        'condition condition .';
+    padding-block: 10px 12px;
+}
+
+.tt-wide .tt-cond { padding-left: 4px; }
+
+/* 底层始终拉伸整图。等比端帽覆盖宽度 ≥ 16/276 × 400px，文字另留安全区。 */
+.tt-plate {
+    grid-area: plate;
+    justify-self: start;
+    position: relative;
+    isolation: isolate;
+    width: max-content;
+    min-width: 200px;
+    max-width: var(--plate-max);
+    height: var(--plate-height);
+    padding-inline: var(--cap);
+    background-size: 100% 100%;
+}
+
+.tt-plate:not(.rainbow) { background-clip: content-box; }
+
+.tt-plate::before, .tt-plate::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    width: var(--cap);
+    background-image: inherit;
+    background-size: auto 100%;
+    background-repeat: no-repeat;
+}
+
 .tt-plate::before { left: 0; background-position: left center; }
 .tt-plate::after { right: 0; background-position: right center; }
-/* 超长条件（如歌曲组展开列全部曲名）完整换行展示，不省略 */
-.tt-cond { flex: 1 1 auto; min-width: 0; font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 15px; line-height: 1.4; color: rgba(255,255,255,0.75); overflow-wrap: break-word; }
-.tt-state { flex: 0 0 auto; font-family: 'Torus','Microsoft YaHei',sans-serif; font-weight: bold; font-size: 14px; letter-spacing: 0.08em; }
-.tt-ok { color: #ffd700; }
-.tt-no { color: rgba(255,255,255,0.38); }
-.tt-na { color: rgba(255,255,255,0.22); }
+
+/* 虹框中段也有渐变。短板保持原比例，长板在完整覆盖区以外再过渡 12px。 */
+.tt-plate.rainbow { min-width: calc(var(--plate-height) * 276 / 36); }
+.rainbow::before, .rainbow::after { width: calc(var(--cap) + 12px); }
+.rainbow::before { mask-image: linear-gradient(to right, black var(--cap), transparent); }
+.rainbow::after { mask-image: linear-gradient(to left, black var(--cap), transparent); }
+
+/* 官方称号以日西文排版，亮面中心略高于整张底板中心。 */
+.tt-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    font: 700 14px/29px 'SEGA NewRodin', 'Microsoft YaHei', sans-serif;
+    color: #30263c;
+}
+
+.tt-cond {
+    grid-area: condition;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font: 700 16px/1.45 'Torus', 'Microsoft YaHei', sans-serif;
+    color: #e7e0ef;
+}
+
+.tt-state {
+    grid-area: state;
+    justify-self: end;
+    font: 700 16px 'Microsoft YaHei', sans-serif;
+    white-space: nowrap;
+}
+
+.tt-ok::before {
+    content: '';
+    display: inline-block;
+    width: 12px;
+    height: 7px;
+    margin-right: 6px;
+    vertical-align: 4px;
+    transform: rotate(-45deg);
+    border-left: 2px solid;
+    border-bottom: 2px solid;
+}
+
+.tt-no { color: #c0b5cb; }
+.tt-na { color: #b0a3be; font-size: 15px; }
+.tt-empty {
+    padding: 18px;
+    text-align: center;
+    font: 700 16px 'Microsoft YaHei', sans-serif;
+    color: #c9bfd6;
+}
+
+.footer-text { letter-spacing: .28em; color: #ffffff80; }
 </style>
