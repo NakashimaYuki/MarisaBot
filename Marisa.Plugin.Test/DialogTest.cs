@@ -32,7 +32,7 @@ public class DialogTest
     {
         await _driver.SetMessage(0, 0, "chu preview e");
         await _driver.SetMessage(0, 0, "p2");
-        await _driver.SetMessage(0, 0, "5");
+        await _driver.SetMessage(0, 0, "242");
         await _driver.SetMessage(0, 0, "3");
         _driver.Finish();
         await _driver.ProcAll();
@@ -51,7 +51,7 @@ public class DialogTest
     {
         await _driver.SetMessage(0, 0, "chu tol e");
         await _driver.SetMessage(0, 0, "p2");
-        await _driver.SetMessage(0, 0, "5");
+        await _driver.SetMessage(0, 0, "242");
         await _driver.SetMessage(0, 0, "3 1010000");
 
         _driver.Finish();
@@ -82,19 +82,17 @@ public class DialogTest
     }
 
     [Test]
-    public async Task Chu_()
+    public async Task Chunithm_SummaryGenre_ListsOnlyAvailableServerGenres()
     {
-        await _driver.SetMessage(920759985, 0, "chusumgenrevariety");
+        using var national = ChunithmVersusModelTest.UseNationalSongs([ChunithmVersusModelTest.Song(1, genre: "ORIGINAL")]);
+        await _driver.SetMessage(0, 0, "chu sum genre variety");
         _driver.Finish();
         await _driver.ProcAll();
 
         var m = await _driver.GetAllSend();
 
-        foreach (var x in m)
-        {
-            Console.WriteLine(x.MessageChain.ToString());
-        }
-        Assert.Fail();
+        Assert.That(m, Has.Count.EqualTo(1));
+        Assert.That(m[0].MessageChain.Text, Does.Contain("ORIGINAL").And.Not.Contain("VARIETY"));
     }
 
     [Test]

@@ -143,7 +143,7 @@ public class LxnsDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(songDb),
             var data = JsonConvert.DeserializeObject<ExpandoObject[]>(File.ReadAllText(songInfoPath)) as dynamic[];
             if (data is null || data.Length == 0) return false;
 
-            songs = data.Select(d => new ChunithmSong(d))
+            songs = data.Select(d => new ChunithmSong(d, ChunithmSong.DataSource.LocalResource))
                 .Where(s => !DeletedSongs.Contains(s.Id))
                 .ToList();
             return songs.Count > 0;

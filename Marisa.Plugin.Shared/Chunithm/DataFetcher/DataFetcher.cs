@@ -1,4 +1,5 @@
 using Flurl.Http;
+using Marisa.Plugin.Shared.Util;
 using Marisa.Plugin.Shared.Util.SongDb;
 using Newtonsoft.Json;
 
@@ -21,9 +22,14 @@ public abstract class DataFetcher(SongDb<ChunithmSong> songDb)
 
     protected SongDb<ChunithmSong> SongDb { get; } = songDb;
 
-    public virtual List<ChunithmSong> GetSongList()
+    public virtual List<ChunithmSong> GetSongList() => StatisticsCatalog(SongDb.SongList);
+
+    // AllNet 和其他查分器的兜底曲库可能来自 MergeSongLists。仅在没有任何区服数据时使用纯本地库。
+    public static List<ChunithmSong> StatisticsCatalog(List<ChunithmSong> songs)
     {
-        return SongDb.SongList;
+        if (!songs.Any(s => s.IsLocalResource)) return songs;
+        var regional = songs.Where(s => !s.IsLocalResource).ToList();
+        return regional.Count > 0 ? regional : songs;
     }
 
     /// <summary>
@@ -70,7 +76,7 @@ public abstract class DataFetcher(SongDb<ChunithmSong> songDb)
     /// <summary>
     ///     版本名规范化：忽略连字符差异（水鱼带连字符如 CHUNITHM X-VERSE，本地/Louis 不带）
     /// </summary>
-    public static string NormalizeVersion(string version) => version.Replace("-", "").Trim();
+    public static string NormalizeVersion(string version) => VersionOrderHelper.NormalizeChunithmVersion(version);
 
     /// <summary>清除 latest_version 运行时缓存</summary>
     protected static void ResetLatestVersionsCache() => _latestVersions = null;

@@ -31,6 +31,7 @@ public class ChunithmDivingFishDataFetcherTest
     [Test]
     public void GetSongList_Should_Return_Songs()
     {
+        using var offline = OfflineSongList();
         var fetcher = new DivingFishDataFetcher(CreateSongDb());
         var songs = fetcher.GetSongList();
 
@@ -65,6 +66,7 @@ public class ChunithmDivingFishDataFetcherTest
     [Test]
     public void Parsed_Fields_Should_Match_Raw_Response()
     {
+        using var offline = OfflineSongList();
         var raw = "https://maimai.lxns.net/api/v0/chunithm/song/list?notes=true"
             .GetJsonAsync().Result;
 
@@ -128,6 +130,7 @@ public class ChunithmDivingFishDataFetcherTest
     [Test]
     public void GetSongList_Should_Return_Consistent_Results()
     {
+        using var offline = OfflineSongList();
         var db = CreateSongDb();
         var fetcher1 = new DivingFishDataFetcher(db);
         var songs1 = fetcher1.GetSongList();
@@ -240,6 +243,30 @@ public class ChunithmDivingFishDataFetcherTest
         var error = Assert.ThrowsAsync<FlurlHttpException>(() => fetcher.GetRating(Target(fetcher)));
 
         Assert.That(error!.StatusCode, Is.EqualTo(503));
+    }
+
+    private static HttpTest? OfflineSongList()
+    {
+        if (!TestContext.Parameters.Get("ChunithmOffline", false)) return null;
+        new LxnsDataFetcher(CreateSongDb()).Reset();
+        var http = new HttpTest();
+        http.RespondWithJson(new
+        {
+            versions = new[] { new { version = 1, title = "CHUNITHM X-VERSE" } },
+            songs = new[]
+            {
+                new
+                {
+                    id = 2816, title = "Fixture", artist = "Test", genre = "ORIGINAL", version = 1, bpm = 180,
+                    difficulties = new[] { 4, 7, 11, 14 }.Select((level, difficulty) => new
+                    {
+                        difficulty, level = level.ToString(), level_value = (double)level, note_designer = "-",
+                        notes = new { total = 1000 }
+                    }).ToArray()
+                }
+            }
+        });
+        return http;
     }
 
     private static SongDb<ChunithmSong> CreateSongDb()

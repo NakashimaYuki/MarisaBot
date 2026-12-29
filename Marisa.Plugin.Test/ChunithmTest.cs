@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using Flurl.Http.Testing;
 using Marisa.Plugin.Shared.Chunithm;
 using Marisa.Plugin.Shared.Chunithm.DataFetcher;
 using Marisa.Configuration;
@@ -12,6 +13,7 @@ public class ChunithmTest
 {
     private Chunithm.Chunithm _chunithm = null!;
     private SongDb<ChunithmSong> _songDb = null!;
+    private HttpTest? _offline;
 
     [SetUp]
     public void SetUp()
@@ -21,6 +23,25 @@ public class ChunithmTest
 
         _chunithm = new Chunithm.Chunithm();
         _songDb   = _chunithm.SongDb;
+
+        if (TestContext.Parameters.Get("ChunithmOffline", false))
+        {
+            _offline = new HttpTest();
+            var chart = new { enabled = true, constant = 14.0, charter = "-", level = "14" };
+            _offline.ForCallsTo("*/chunithm/song-list").RespondWithJson(new[]
+            {
+                new
+                {
+                    musicID = 2816, title = "Fixture", artist = "Test", genre = "ORIGINAL", from = "CHUNITHM XVERSE",
+                    charts = new { basic = chart, advanced = chart, expert = chart, master = chart,
+                        ultima = new { enabled = false }, worldsend = new { enabled = false } }
+                }
+            });
+            _offline.ForCallsTo("*/chunithm/filtered-info").RespondWithJson(new[]
+            {
+                new { musicId = 2816, levelIndex = 3, score = 1_009_000, judgeStatus = "alljustice", chainStatus = "" }
+            });
+        }
     }
 
     [Test]
@@ -60,16 +81,18 @@ public class ChunithmTest
         var fetcher = new LouisDataFetcher(_songDb);
         Assert.DoesNotThrowAsync(async () =>
         {
-            await fetcher.ReqScores(new
+            var scores = await fetcher.ReqScores(new
             {
                 qq
             });
+            if (_offline != null) Assert.That(scores[(2816, 3)].Achievement, Is.EqualTo(1_009_000));
         });
     }
 
     [TearDown]
     public void TearDown()
     {
+        _offline?.Dispose();
         new LouisDataFetcher(_songDb).Reset();
     }
 

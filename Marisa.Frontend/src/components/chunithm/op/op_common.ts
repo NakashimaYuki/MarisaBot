@@ -5,6 +5,10 @@ import axios from "axios";
 import {context_get} from "@/GlobalVars";
 import {useRoute} from "vue-router";
 
+export function versionKey(version: string): string {
+    return version.trim().replace(/\s*-\s*/g, "").replace(/\s+/g, " ").replace(/!!/g, "").toUpperCase();
+}
+
 /**
  * op 页面只统计 MASTER(3) / ULTIMA(4) 且定数 >= 10 的谱面。
  * 原来 OpBase 与 OpLevel 各写了一份，合并到这里。

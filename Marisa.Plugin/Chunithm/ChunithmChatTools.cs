@@ -45,7 +45,11 @@ public sealed record ChunithmPlayerScoreDataset(
     IReadOnlyList<ChunithmScore>? New20Scores = null,
     decimal? RatingOverride = null,
     string? PrivacyNote = null,
-    DateTimeOffset FetchedAt = default);
+    DateTimeOffset FetchedAt = default)
+{
+    // 与成绩一起缓存，避免汇总或公开 B50 降级时重新选到合并查歌曲库。
+    internal IReadOnlyList<ChunithmSong> Catalog { get; init; } = [];
+}
 
 public delegate Task<ChunithmPlayerScoreDataset> ChunithmPlayerScoreFetcherDelegate(
     ChunithmPlayerTarget target,
@@ -490,6 +494,9 @@ public sealed partial class ChunithmChatTools
             };
         }
 
+        if (dataset.Catalog.Count == 0)
+            dataset = dataset with { Catalog = DataFetcher.StatisticsCatalog(_songDb.SongList) };
+
         var detailLevel = (args["detail_level"]?.Value<string>() ?? "summary").Trim().ToLowerInvariant();
         if (detailLevel == "full")
         {
@@ -518,7 +525,7 @@ public sealed partial class ChunithmChatTools
         var ssspCount = standardScores.Count(s => s.Achievement >= ChunithmScore.RankSssp);
         var sssCount = standardScores.Count(s => s.Achievement >= ChunithmScore.RankSss);
 
-        var opSummary = ChunithmOverPower.ComputePlayerOpSummary(_songDb.SongList, normalizedScores, totalRating);
+        var opSummary = ChunithmOverPower.ComputePlayerOpSummary(dataset.Catalog, normalizedScores, totalRating);
 
         var opJson = new JObject
         {
@@ -879,7 +886,7 @@ public sealed partial class ChunithmChatTools
                 player,
                 source,
                 target,
-                songDb.SongList,
+                songDb,
                 latestVersionsProvider,
                 DivingFishOAuth.IsConfigured,
                 ct).ConfigureAwait(false);
@@ -887,6 +894,33 @@ public sealed partial class ChunithmChatTools
     }
 
     public static async Task<ChunithmPlayerScoreDataset> FetchDatasetFromResolvedPlayerAsync(
+        ResolvedPlayer player,
+        string source,
+        ChunithmPlayerTarget target,
+        SongDb<ChunithmSong> songDb,
+        Func<CancellationToken, Task<IReadOnlySet<string>>> latestVersionsProvider,
+        bool isDivingFishOAuthConfigured,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        List<ChunithmSong>? catalog = null;
+        try
+        {
+            // 查分器负责区服在线曲库及快照回退。
+            catalog = player.Fetcher.GetSongList();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or FlurlHttpException or InvalidDataException)
+        {
+            Logger.Warn(ex, "CHUNITHM player catalog unavailable, using local song list.");
+        }
+
+        if (catalog is not { Count: > 0 }) catalog = DataFetcher.StatisticsCatalog(songDb.SongList);
+        var dataset = await FetchScoresAsync(player, source, target, catalog, latestVersionsProvider,
+            isDivingFishOAuthConfigured, ct).ConfigureAwait(false);
+        return dataset with { Catalog = catalog };
+    }
+
+    private static async Task<ChunithmPlayerScoreDataset> FetchScoresAsync(
         ResolvedPlayer player,
         string source,
         ChunithmPlayerTarget target,
@@ -1131,7 +1165,7 @@ public sealed partial class ChunithmChatTools
         foreach (var (key, raw) in dataset.Scores)
         {
             if (raw is null) continue;
-            var normalized = EnrichScore(raw, key.LevelIdx);
+            var normalized = EnrichScore(raw, key.LevelIdx, dataset.Catalog);
             var normKey = (normalized.Id, (int)normalized.LevelIndex);
             if (!result.TryGetValue(normKey, out var existing) || normalized.Achievement > existing.Achievement)
             {
@@ -1142,9 +1176,9 @@ public sealed partial class ChunithmChatTools
         return result;
     }
 
-    private ChunithmScore EnrichScore(ChunithmScore raw, int fallbackLevelIdx)
+    private static ChunithmScore EnrichScore(ChunithmScore raw, int fallbackLevelIdx, IReadOnlyList<ChunithmSong> catalog)
     {
-        var song = _songDb.GetSongById(raw.Id);
+        var song = catalog.FirstOrDefault(s => s.Id == raw.Id);
         var levelIdx = raw.LevelIndex is >= 0 and <= 5 ? (int)raw.LevelIndex : fallbackLevelIdx;
 
         decimal constant = raw.Constant;
@@ -1187,13 +1221,13 @@ public sealed partial class ChunithmChatTools
         if (dataset.Best30Scores is not null || dataset.New20Scores is not null)
         {
             var b30 = (dataset.Best30Scores ?? [])
-                .Select(s => EnrichScore(s, (int)s.LevelIndex))
+                .Select(s => EnrichScore(s, (int)s.LevelIndex, dataset.Catalog))
                 .OrderByDescending(s => s.Rating)
                 .ThenByDescending(s => s.Achievement)
                 .Take(30)
                 .ToList();
             var n20 = (dataset.New20Scores ?? [])
-                .Select(s => EnrichScore(s, (int)s.LevelIndex))
+                .Select(s => EnrichScore(s, (int)s.LevelIndex, dataset.Catalog))
                 .OrderByDescending(s => s.Rating)
                 .ThenByDescending(s => s.Achievement)
                 .Take(20)
@@ -1201,7 +1235,7 @@ public sealed partial class ChunithmChatTools
             return (b30, n20);
         }
 
-        return await SplitB30AndN20Async(normalizedScores, _songDb.SongList, _latestVersionsProvider, cancellationToken)
+        return await SplitB30AndN20Async(normalizedScores, dataset.Catalog, _latestVersionsProvider, cancellationToken)
             .ConfigureAwait(false);
     }
 

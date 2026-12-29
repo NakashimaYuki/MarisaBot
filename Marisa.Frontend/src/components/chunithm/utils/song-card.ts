@@ -37,7 +37,8 @@ export function backgroundOf(index: number) {
         : cardBackground(bgKeyOf(index, false)).background
 }
 export function versionLogo(version: string) {
-    let key = version.trim().toLowerCase().replace(/!/g, '').replace(/\s+/g, '_').replace(/^chunithm_/, '')
+    let key = version.trim().toLowerCase().replace(/!/g, '').replace(/-/g, '').replace(/\s+/g, '_').replace(/^chunithm_/, '')
+    if (key === 'mate') return '/assets/chunithm/pic/logo.png'
     if (key === 'plus') key = 'chunithm_plus'
     return key ? `/assets/chunithm/pic/logo_${key}.png` : '/assets/chunithm/pic/logo.png'
 }

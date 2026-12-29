@@ -677,8 +677,9 @@ public partial class Chunithm
             var scores = await fetcher.GetScores(player);
             _ = TrySaveChunithmPlayerSnapshotAsync(player, scores, store: SnapshotStore, timeProvider: Stage3TimeProvider);
 
+            var versionKey = VersionOrderHelper.NormalizeChunithmVersion(version);
             var groupedSong = songList
-                .Where(song => song.Version.Equals(version, StringComparison.OrdinalIgnoreCase))
+                .Where(song => VersionOrderHelper.NormalizeChunithmVersion(song.Version) == versionKey)
                 .Select(song => song.Constants
                     .Select((constant, i) => (constant, i, song)))
                 .SelectMany(s => s)

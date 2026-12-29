@@ -148,7 +148,7 @@ public class AllNetBasedNetDataFetcher(SongDb<ChunithmSong> songDb, string short
         }
         catch
         {
-            // Fall back to song-ID chronological ordering when DivingFish latest_version is unreachable
+            // 版本接口不可用时，只从区服曲库或其快照推断。
         }
 
         return ResolveNewestVersionsFallback(songList);
@@ -156,7 +156,8 @@ public class AllNetBasedNetDataFetcher(SongDb<ChunithmSong> songDb, string short
 
     public static HashSet<string> ResolveNewestVersionsFallback(IEnumerable<ChunithmSong> songList)
     {
-        var ordered = VersionOrderHelper.BuildVersionList(songList, s => s.Version, s => s.Id);
+        // 本地谱面只证明资源存在。没有区服信息时保留空的新曲池。
+        var ordered = VersionOrderHelper.BuildVersionList(songList.Where(s => !s.IsLocalResource), s => s.Version, s => s.Id);
         if (ordered.Length == 0) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         return new HashSet<string>(StringComparer.OrdinalIgnoreCase)

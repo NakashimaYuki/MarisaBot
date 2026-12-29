@@ -612,6 +612,10 @@ function Line2Event(line: string) {
         return [params[0], parseFloat(params[1]), parseFloat(params[2]), parseFloat(params[3]), parseFloat(params[4])];
     } else if (params[0] == "SFL") {
         return [params[0], parseInt(params[1]), parseInt(params[2]), parseInt(params[3]), parseFloat(params[4])];
+    } else if (params[0] == "SLP") {
+        const velocity = parseFloat(params[4]);
+        return [params[0], parseInt(params[1]), parseInt(params[2]), parseInt(params[3]),
+            Number.isFinite(velocity) ? velocity : 1, parseInt(params[5])];
     }
     // parse all to int if possible
     return params.map(x => isNaN(parseInt(x)) ? x : parseInt(x));

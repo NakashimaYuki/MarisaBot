@@ -13,7 +13,8 @@ public partial class ChunithmSong : Song
         DivingFish,
         Louis,
         Lxns,
-        Default
+        Default,
+        LocalResource
     }
 
     public static readonly List<string> LevelLabel = ["BASIC", "ADVANCED", "EXPERT", "MASTER", "ULTIMA", "WORLD'S END"];
@@ -21,6 +22,9 @@ public partial class ChunithmSong : Song
     public readonly List<string> ChartName = [];
     public readonly string Genre;
     public readonly List<long> MaxCombo = [];
+
+    [Newtonsoft.Json.JsonIgnore]
+    public bool IsLocalResource { get; }
 
     private readonly List<string> _bpms = [];
     private List<List<double>>? _bpmList;
@@ -110,8 +114,10 @@ public partial class ChunithmSong : Song
                 }
                 break;
             }
+            case DataSource.LocalResource:
             case DataSource.Default:
             {
+                IsLocalResource = source == DataSource.LocalResource;
                 Id      = o.Id;
                 Title   = o.Title;
                 Artist  = o.Artist;

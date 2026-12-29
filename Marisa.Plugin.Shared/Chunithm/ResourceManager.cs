@@ -7,8 +7,8 @@ namespace Marisa.Plugin.Shared.Chunithm;
 
 public static class ResourceManager
 {
-    public static readonly string ResourcePath = ConfigurationManager.Configuration.Chunithm.ResourcePath;
-    public static readonly string TempPath = ConfigurationManager.Configuration.Chunithm.TempPath;
+    public static string ResourcePath => ConfigurationManager.Configuration.Chunithm.ResourcePath;
+    public static string TempPath => ConfigurationManager.Configuration.Chunithm.TempPath;
 
     public static Image GetCover(long songId, bool resize = true)
     {

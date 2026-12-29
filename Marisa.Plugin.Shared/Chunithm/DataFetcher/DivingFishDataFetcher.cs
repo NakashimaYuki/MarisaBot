@@ -30,7 +30,7 @@ public class DivingFishDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(so
         }
         catch when (SongDb.SongList.Count > 0)
         {
-            return SongDb.SongList;
+            return base.GetSongList();
         }
     }
 
@@ -47,7 +47,7 @@ public class DivingFishDataFetcher(SongDb<ChunithmSong> songDb) : DataFetcher(so
         }
         catch when (SongDb.SongList.Count > 0)
         {
-            return SongDb.SongList;
+            return base.GetSongList();
         }
     }
 

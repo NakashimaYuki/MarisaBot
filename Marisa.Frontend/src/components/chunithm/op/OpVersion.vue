@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { GroupSongInfo } from "../utils/summary_t";
 import { computed } from "vue";
-import { useOpData } from "./op_common";
+import { useOpData, versionKey } from "./op_common";
 import OpBoard, { type OpRow } from "./OpBoard.vue";
 
 // 版本时间序 (来源: Wiki 追加日順), 从新到旧
 const versionOrder: [string, string, string][] = [
+    ["CHUNITHM MATE",       "MATE", ""],
     ["CHUNITHM XVERSEX",    "XVERSEX","logo_xversex.png"],
     ["CHUNITHM XVERSE",     "XVERSE","logo_xverse.png"],
     ["CHUNITHM VERSE",      "VERSE","logo_verse.png"],
@@ -31,51 +32,34 @@ const versionOrder: [string, string, string][] = [
 
 const { data_fetched, songs, filterBestOP, buildGroups } = useOpData();
 
-function normalizeVersion(v: string): string {
-    return v.replace(/-/g, "").replace(/!!/g, "");
-}
-
-function versionLabel(v: string): string {
-    const key = normalizeVersion(v);
-    for (const [k, label] of versionOrder) {
-        if (normalizeVersion(k) === key) return label;
-    }
-    return stripChunithm(v) || v;
-}
+const versions = new Map(versionOrder.map(([name, label, logo], index) =>
+    [versionKey(name), { index, label, logo }] as const));
 
 function stripChunithm(v: string): string {
     return v.replace(/^CHUNITHM\s*/i, "").trim();
 }
 
-function versionLogoPath(v: string): string {
-    const key = normalizeVersion(v);
-    for (const [k, , logo] of versionOrder) {
-        if (normalizeVersion(k) === key) return `/assets/chunithm/pic/${logo}`;
-    }
-    return "";
-}
-
 const groups = computed(() => {
-    const raw = buildGroups(songs.value, (s: GroupSongInfo) => s.Item3.Version);
+    const raw = buildGroups(songs.value, (s: GroupSongInfo) => versionKey(s.Item3.Version));
     return raw.sort((a, b) => {
-        const la = versionLabel(a.label), lb = versionLabel(b.label);
-        const ia = versionOrder.findIndex(v => v[1] === la);
-        const ib = versionOrder.findIndex(v => v[1] === lb);
-        if (ia >= 0 && ib >= 0) return ia - ib;
-        if (ia >= 0) return -1;
-        if (ib >= 0) return 1;
-        return a.label.localeCompare(b.label);
+        const ia = versions.get(a.label)?.index ?? versionOrder.length;
+        const ib = versions.get(b.label)?.index ?? versionOrder.length;
+        return ia - ib || a.label.localeCompare(b.label);
     });
 });
 
 const allBest = computed(() => filterBestOP(songs.value));
 
-const rows = computed<OpRow[]>(() => groups.value.map(g => ({
-    label: versionLabel(g.label),
-    group: g.group,
-    scores: g.scores,
-    logo: versionLogoPath(g.label),
-})));
+const rows = computed<OpRow[]>(() => groups.value.map(g => {
+    const version = versions.get(g.label);
+    const original = g.group[0].Item3.Version;
+    return {
+        label: version?.label ?? (stripChunithm(original) || original),
+        group: g.group,
+        scores: g.scores,
+        logo: version?.logo ? `/assets/chunithm/pic/${version.logo}` : "",
+    };
+}));
 </script>
 
 <template>

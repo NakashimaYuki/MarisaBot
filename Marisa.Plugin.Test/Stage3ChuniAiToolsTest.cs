@@ -593,6 +593,8 @@ public class Stage3ChuniAiToolsTest
     private sealed class SpyLxnsFetcher(SongDb<ChunithmSong> songDb, ChunithmRating publicRating)
         : LxnsDataFetcher(songDb)
     {
+        public override List<ChunithmSong> GetSongList() => SongDb.SongList;
+
         public int GetRatingCalls { get; private set; }
         public int GetScoresCalls { get; private set; }
         public int GetBattleDataCalls { get; private set; }
@@ -619,6 +621,8 @@ public class Stage3ChuniAiToolsTest
     private sealed class SpyDivingFishFetcher(SongDb<ChunithmSong> songDb, ChunithmRating publicRating)
         : DivingFishDataFetcher(songDb)
     {
+        public override List<ChunithmSong> GetSongList() => SongDb.SongList;
+
         public int GetRatingCalls { get; private set; }
         public int GetScoresCalls { get; private set; }
         public int GetBattleDataCalls { get; private set; }
@@ -679,7 +683,7 @@ public class Stage3ChuniAiToolsTest
         var otherLxnsPlayer = new ResolvedPlayer(700002, null, IsSelf: false, spyLxns);
 
         var lxnsDataset = await ChunithmChatTools.FetchDatasetFromResolvedPlayerAsync(
-            otherLxnsPlayer, "Lxns", otherTarget, songs,
+            otherLxnsPlayer, "Lxns", otherTarget, songDb,
             _ => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>()),
             isDivingFishOAuthConfigured: true,
             CancellationToken.None);
@@ -703,7 +707,7 @@ public class Stage3ChuniAiToolsTest
         var otherDfPlayer = new ResolvedPlayer(700002, null, IsSelf: false, spyDf);
 
         var dfDataset = await ChunithmChatTools.FetchDatasetFromResolvedPlayerAsync(
-            otherDfPlayer, "DivingFish", otherTarget, songs,
+            otherDfPlayer, "DivingFish", otherTarget, songDb,
             _ => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>()),
             isDivingFishOAuthConfigured: true,
             CancellationToken.None);
@@ -730,7 +734,7 @@ public class Stage3ChuniAiToolsTest
         var spyNonOAuth = new SpyNonOAuthFetcher(songDb, louisRating, allScores);
         var louisDataset = await ChunithmChatTools.FetchDatasetFromResolvedPlayerAsync(
             new ResolvedPlayer(700001, null, IsSelf: true, spyNonOAuth), "Louis",
-            new ChunithmPlayerTarget(700001, null, IsSelf: true, "self"), songs,
+            new ChunithmPlayerTarget(700001, null, IsSelf: true, "self"), songDb,
             _ => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>()),
             isDivingFishOAuthConfigured: false,
             CancellationToken.None);

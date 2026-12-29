@@ -63,7 +63,7 @@ public partial class Chunithm :
         try
         {
             var data = JsonConvert.DeserializeObject<ExpandoObject[]>(File.ReadAllText(songInfoPath)) as dynamic[];
-            return data?.Select(d => new ChunithmSong(d)).ToList() ?? [];
+            return data?.Select(d => new ChunithmSong(d, ChunithmSong.DataSource.LocalResource)).ToList() ?? [];
         }
         catch (Exception ex)
         {
@@ -107,7 +107,7 @@ public partial class Chunithm :
                 localByTitle.TryGetValue(online.Title, out local);
             }
 
-            merged.Add(CloneWithLocalMetadata(online, local));
+            merged.Add(online.IsLocalResource ? online : CloneWithLocalMetadata(online, local));
         }
 
         foreach (var local in localSongs)

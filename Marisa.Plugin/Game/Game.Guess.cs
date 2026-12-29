@@ -323,16 +323,6 @@ public partial class Game
         "maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS"
     ];
 
-    private static readonly string[] ChuVersionOrder =
-    [
-        "CHUNITHM", "CHUNITHM PLUS", "CHUNITHM AIR", "CHUNITHM AIR PLUS",
-        "CHUNITHM STAR", "CHUNITHM STAR PLUS", "CHUNITHM AMAZON", "CHUNITHM AMAZON PLUS",
-        "CHUNITHM CRYSTAL", "CHUNITHM CRYSTAL PLUS", "CHUNITHM PARADISE",
-        "CHUNITHM PARADISE LOST", "CHUNITHM NEW!!", "CHUNITHM NEW PLUS!!",
-        "CHUNITHM SUN", "CHUNITHM SUN PLUS", "CHUNITHM LUMINOUS", "CHUNITHM LUMINOUS PLUS",
-        "CHUNITHM VERSE", "CHUNITHM XVERSE", "CHUNITHM XVERSEX"
-    ];
-
     private const double ConstantNear = 0.3;
     private const double BpmNear = 10;
     private const int VersionNear = 2;
@@ -712,7 +702,7 @@ public partial class Game
         }
     }
 
-    private static object CompareRow(Song guess, Song answer)
+    internal static object CompareRow(Song guess, Song answer)
     {
         var (gTitle, gArtist, gGenre, gVersion, gConstant, gBpm) = FribergInfo(guess);
         var (aTitle, aArtist, aGenre, aVersion, aConstant, aBpm) = FribergInfo(answer);
@@ -773,8 +763,8 @@ public partial class Game
 
         if (!isMai)
         {
-            gIdx = Array.IndexOf(ChuVersionOrder, guess);
-            aIdx = Array.IndexOf(ChuVersionOrder, answer);
+            gIdx = VersionOrderHelper.ChunithmVersionIndex(guess);
+            aIdx = VersionOrderHelper.ChunithmVersionIndex(answer);
         }
 
         var display = ShortVersion(guess);

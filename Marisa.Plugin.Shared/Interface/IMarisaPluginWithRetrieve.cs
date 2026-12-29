@@ -315,7 +315,20 @@ public interface IMarisaPluginWithRetrieve<TSong> where TSong : Song
                     break;
                 case 5: // Version
                     CheckEqOp(op);
-                    songConstraint.Add(song => MakeEqConstraint(op, song.Version, val));
+                    if (typeof(TSong) == typeof(ChunithmSong))
+                    {
+                        var version = VersionOrderHelper.NormalizeChunithmVersion(val.Trim('"'));
+                        songConstraint.Add(song =>
+                        {
+                            var key = VersionOrderHelper.NormalizeChunithmVersion(song.Version);
+                            var matches = key == version || key == "CHUNITHM " + version;
+                            return op == "=" ? matches : !matches;
+                        });
+                    }
+                    else
+                    {
+                        songConstraint.Add(song => MakeEqConstraint(op, song.Version, val));
+                    }
                     break;
                 case 6: // Id
                     if (long.TryParse(val, out var id))
