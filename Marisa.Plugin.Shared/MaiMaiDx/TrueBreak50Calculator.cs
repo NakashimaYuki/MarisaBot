@@ -90,11 +90,10 @@ public static class TrueBreak50Calculator
         ArgumentNullException.ThrowIfNull(scores);
         ArgumentNullException.ThrowIfNull(songDb);
 
-        Func<long, int, Ma2ChartFeatureSummary?>? lookup = catalog is null
-            ? null
-            : (songId, levelIdx) => catalog.TryGetFeature(songId, levelIdx, out var summary) ? summary : null;
-
-        return Calculate(scores, songDb.SongIndexer, lookup, limit);
+        var snapshot = catalog?.Capture();
+        return CalculateCore(scores, songDb.SongIndexer, (id, level) => snapshot?.Score(id, level) is { } score
+            ? (score.TrueBreakCount, score.TotalBreakCount) : null, limit,
+            (id, level) => snapshot?.ResolveChart(id, level, null, out _) == EvidenceStatus.Ambiguous);
     }
 
     public static TrueBreak50Result Calculate(
@@ -102,6 +101,12 @@ public static class TrueBreak50Calculator
         IReadOnlyDictionary<long, MaiMaiSong> songsById,
         Func<long, int, Ma2ChartFeatureSummary?>? featureLookup = null,
         int limit = DefaultLimit)
+        => CalculateCore(scores, songsById, (id, level) => featureLookup?.Invoke(id, level) is { } f
+            ? (f.TrueBreakCount, f.TotalBreakCount) : null, limit);
+
+    private static TrueBreak50Result CalculateCore(IEnumerable<SongScore> scores,
+        IReadOnlyDictionary<long, MaiMaiSong> songsById, Func<long, int, (int TrueBreakCount, int TotalBreakCount)?> featureLookup,
+        int limit, Func<long, int, bool>? ambiguous = null)
     {
         ArgumentNullException.ThrowIfNull(scores);
         ArgumentNullException.ThrowIfNull(songsById);
@@ -141,18 +146,18 @@ public static class TrueBreak50Calculator
                 ? song.Constants[levelIdx]
                 : score.Constant;
 
-            var feature = featureLookup?.Invoke(song.Id, levelIdx);
+            var counts = featureLookup(song.Id, levelIdx);
             int trueBreakCount;
             int totalBreakCount;
             bool isFallback;
 
-            if (feature is not null)
+            if (counts is { } feature)
             {
                 trueBreakCount = feature.TrueBreakCount;
                 totalBreakCount = feature.TotalBreakCount > 0 ? feature.TotalBreakCount : chartBreakNotes;
                 isFallback = false;
             }
-            else if (IsPreFestivalVersion(song.Info?.From ?? song.Version))
+            else if (ambiguous?.Invoke(songId, levelIdx) != true && IsPreFestivalVersion(song.Info?.From ?? song.Version))
             {
                 totalBreakCount = chartBreakNotes;
                 trueBreakCount = chartBreakNotes;

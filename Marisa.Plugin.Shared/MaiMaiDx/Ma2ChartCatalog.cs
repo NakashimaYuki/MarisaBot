@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using MaiPlay.Core;
@@ -10,13 +11,13 @@ namespace Marisa.Plugin.Shared.MaiMaiDx;
 
 public sealed record Ma2BpmPoint(long AbsTick, int Bar, int Tick, double Bpm);
 
-public sealed record Ma2TapNote(long AbsTick, int Bar, int Tick, int Button, bool IsBreak, bool IsEx);
+public sealed record Ma2TapNote(long AbsTick, int Bar, int Tick, int Button, bool IsBreak, bool IsEx, int EventId = -1);
 
-public sealed record Ma2HoldNote(long AbsTick, int Bar, int Tick, int Button, int DurationTicks, bool IsBreak, bool IsEx);
+public sealed record Ma2HoldNote(long AbsTick, int Bar, int Tick, int Button, int DurationTicks, bool IsBreak, bool IsEx, int EventId = -1);
 
-public sealed record Ma2StarHead(long AbsTick, int Bar, int Tick, int Button, bool IsBreak, bool IsEx);
+public sealed record Ma2StarHead(long AbsTick, int Bar, int Tick, int Button, bool IsBreak, bool IsEx, int EventId = -1);
 
-public sealed record Ma2TouchNote(long AbsTick, int Bar, int Tick, string SensorGroup, int Button, int DurationTicks, bool HasFirework);
+public sealed record Ma2TouchNote(long AbsTick, int Bar, int Tick, string SensorGroup, int Button, int DurationTicks, bool HasFirework, int EventId = -1);
 
 public sealed record Ma2SlideBody(
     long AbsTick,
@@ -31,10 +32,11 @@ public sealed record Ma2SlideBody(
     bool IsChain,
     double WaitMs,
     double ShootMs,
-    double EffectiveBpm);
+    double EffectiveBpm, int EventId = -1, int? HeadId = null);
 
 public sealed class Ma2Chart
 {
+    internal Ma2Document? Document { get; init; }
     public int Resolution { get; init; } = 384;
     public double DefaultBpm { get; init; } = 120.0;
     public List<Ma2BpmPoint> BpmPoints { get; init; } = [];
@@ -48,6 +50,7 @@ public sealed class Ma2Chart
 
     public double GetBpmAtTick(long absTick)
     {
+        if (Document != null) return (double)Document.Clock.BpmAt(absTick);
         if (BpmPoints.Count == 0) return DefaultBpm;
         var bpm = BpmPoints[0].Bpm;
         foreach (var p in BpmPoints)
@@ -60,6 +63,7 @@ public sealed class Ma2Chart
 
     public double TickToMs(long absTick)
     {
+        if (Document != null) return Document.Clock.TickToMs(absTick);
         if (absTick <= 0) return 0;
         var ticksPerBeat = Resolution / 4.0;
         if (BpmPoints.Count == 0)
@@ -274,215 +278,74 @@ public sealed record Ma2GeometricAnalysis(
 
 public sealed class Ma2ManifestSong
 {
-    [JsonProperty("id")] public long Id { get; set; }
-    [JsonProperty("title")] public string Title { get; set; } = "";
-    [JsonProperty("artist")] public string Artist { get; set; } = "";
-    [JsonProperty("bpm")] public double Bpm { get; set; }
-    [JsonProperty("genre")] public string Genre { get; set; } = "";
-    [JsonProperty("version")] public string Version { get; set; } = "";
-    [JsonProperty("addVersion")] public string AddVersion { get; set; } = "";
-    [JsonProperty("isUtage")] public bool IsUtage { get; set; }
-    [JsonProperty("charts")] public List<Ma2ManifestChart> Charts { get; set; } = [];
+    [JsonProperty("id")] public long Id { get; init; }
+    [JsonProperty("title")] public string Title { get; init; } = "";
+    [JsonProperty("artist")] public string Artist { get; init; } = "";
+    [JsonProperty("bpm")] public double Bpm { get; init; }
+    [JsonProperty("genre")] public string Genre { get; init; } = "";
+    [JsonProperty("version")] public string Version { get; init; } = "";
+    [JsonProperty("addVersion")] public string AddVersion { get; init; } = "";
+    [JsonProperty("isUtage")] public bool IsUtage { get; init; }
+    [JsonProperty("charts")] public ImmutableList<Ma2ManifestChart> Charts { get; init; } = [];
 }
 
 public sealed class Ma2ManifestChart
 {
-    [JsonProperty("diffIdx")] public int DiffIdx { get; set; }
-    [JsonProperty("file")] public string File { get; set; } = "";
-    [JsonProperty("format")] public string Format { get; set; } = "ma2";
-    [JsonProperty("level")] public int Level { get; set; }
-    [JsonProperty("levelDecimal")] public int LevelDecimal { get; set; }
-    [JsonProperty("notesDesigner")] public string NotesDesigner { get; set; } = "";
-    [JsonProperty("isEnable")] public bool IsEnable { get; set; } = true;
+    [JsonProperty("buddySide")] public string? BuddySide { get; init; }
+    [JsonProperty("diffIdx")] public int DiffIdx { get; init; }
+    [JsonProperty("file")] public string File { get; init; } = "";
+    [JsonProperty("format")] public string Format { get; init; } = "ma2";
+    [JsonProperty("level")] public int Level { get; init; }
+    [JsonProperty("levelDecimal")] public int LevelDecimal { get; init; }
+    [JsonProperty("notesDesigner")] public string NotesDesigner { get; init; } = "";
+    [JsonProperty("isEnable")] public bool IsEnable { get; init; } = true;
 }
 
 public static class Ma2ChartParser
 {
     private static readonly int[] PreferredDivisors = [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 384];
 
-    public static Ma2Chart Parse(string text)
+    public static Ma2Chart Parse(string text) => Project(Ma2Document.Parse(text));
+
+    public static Ma2Chart Project(Ma2Document doc)
     {
-        var resolution = 384;
-        var defaultBpm = 120.0;
-        var bpmPoints = new List<Ma2BpmPoint>();
-        var rawTaps = new List<Ma2TapNote>();
-        var rawHolds = new List<Ma2HoldNote>();
-        var rawStars = new List<Ma2StarHead>();
-        var rawTouches = new List<Ma2TouchNote>();
-        var rawSlides = new List<(long AbsTick, int Bar, int Tick, int StartBtn, int EndBtn, int WaitTicks, int ShootTicks, string Shape, bool IsBreak, bool IsChain)>();
-
-        long maxTick = 0;
-
-        using var reader = new StringReader(text);
-        while (reader.ReadLine() is { } line)
+        var r = doc.Header.Resolution;
+        var chart = new Ma2Chart
         {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            var parts = line.Split('\t');
-            if (parts.Length < 2) continue;
-
-            var op = parts[0].Trim();
-            switch (op)
+            Document = doc,
+            Resolution = r,
+            DefaultBpm = (double)doc.Header.DefaultBpm,
+            TotalBars = checked((int)(doc.LastTick / r) + 1),
+            DurationSec = Math.Round(doc.Clock.TickToMs(doc.LastTick) / 1000, 1),
+            BpmPoints = doc.Clock.EffectiveBpms.Select(p =>
+                new Ma2BpmPoint(p.AbsTick, (int)(p.AbsTick / r), (int)(p.AbsTick % r), (double)p.Value)).ToList()
+        };
+        foreach (var e in doc.Events)
+        {
+            switch (e.Kind)
             {
-                case "RESOLUTION":
-                    if (int.TryParse(parts[1], out var res) && res > 0) resolution = res;
+                case Ma2EventKind.Tap:
+                    chart.Taps.Add(new(e.AbsTick, e.RawBar, e.RawTick, e.Button, e.IsBreak, e.IsEx, e.EventId));
                     break;
-
-                case "BPM_DEF":
-                    if (TryParseDouble(parts[1], out var defBpm) && defBpm > 0) defaultBpm = defBpm;
+                case Ma2EventKind.Star:
+                    chart.Stars.Add(new(e.AbsTick, e.RawBar, e.RawTick, e.Button, e.IsBreak, e.IsEx, e.EventId));
                     break;
-
-                case "BPM":
-                    if (parts.Length >= 4 &&
-                        int.TryParse(parts[1], out var bpmBar) &&
-                        int.TryParse(parts[2], out var bpmTick) &&
-                        TryParseDouble(parts[3], out var bpmVal) &&
-                        bpmVal > 0)
-                    {
-                        var abs = (long)bpmBar * resolution + bpmTick;
-                        bpmPoints.Add(new Ma2BpmPoint(abs, bpmBar, bpmTick, bpmVal));
-                    }
+                case Ma2EventKind.Hold:
+                    chart.Holds.Add(new(e.AbsTick, e.RawBar, e.RawTick, e.Button, e.DurationTicks, e.IsBreak, e.IsEx, e.EventId));
                     break;
-
-                case "TAP":
-                case "NMTAP":
-                case "BRK":
-                case "BRTAP":
-                case "XTP":
-                case "EXTAP":
-                case "BXT":
-                case "BXTAP":
-                    if (parts.Length >= 4 && TryParseBarTickPos(parts, resolution, out var tBar, out var tTick, out var tAbs, out var tBtn))
-                    {
-                        var isBreak = op is "BRK" or "BRTAP" or "BXT" or "BXTAP";
-                        var isEx = op is "XTP" or "EXTAP" or "BXT" or "BXTAP";
-                        rawTaps.Add(new Ma2TapNote(tAbs, tBar, tTick, tBtn, isBreak, isEx));
-                        if (tAbs > maxTick) maxTick = tAbs;
-                    }
-                    break;
-
-                case "HLD":
-                case "NMHLD":
-                case "XHO":
-                case "EXHLD":
-                case "BRH":
-                case "BRHLD":
-                case "BXH":
-                case "BXHLD":
-                    if (parts.Length >= 5 &&
-                        TryParseBarTickPos(parts, resolution, out var hBar, out var hTick, out var hAbs, out var hBtn) &&
-                        int.TryParse(parts[4], out var hDur))
-                    {
-                        var isBreak = op is "BRH" or "BRHLD" or "BXH" or "BXHLD";
-                        var isEx = op is "XHO" or "EXHLD" or "BXH" or "BXHLD";
-                        rawHolds.Add(new Ma2HoldNote(hAbs, hBar, hTick, hBtn, hDur, isBreak, isEx));
-                        if (hAbs + hDur > maxTick) maxTick = hAbs + hDur;
-                    }
-                    break;
-
-                case "STR":
-                case "NMSTR":
-                case "BST":
-                case "BRSTR":
-                case "XST":
-                case "EXSTR":
-                case "BXS":
-                case "BXSTR":
-                    if (parts.Length >= 4 && TryParseBarTickPos(parts, resolution, out var sBar, out var sTick, out var sAbs, out var sBtn))
-                    {
-                        var isBreak = op is "BST" or "BRSTR" or "BXS" or "BXSTR";
-                        var isEx = op is "XST" or "EXSTR" or "BXS" or "BXSTR";
-                        rawStars.Add(new Ma2StarHead(sAbs, sBar, sTick, sBtn, isBreak, isEx));
-                        if (sAbs > maxTick) maxTick = sAbs;
-                    }
-                    break;
-
-                case "TTP":
-                case "NMTTP":
-                    if (parts.Length >= 6 &&
-                        TryParseBarTickPos(parts, resolution, out var ttBar, out var ttTick, out var ttAbs, out var ttBtn))
-                    {
-                        var group = parts[4].Trim();
-                        var fw = parts[5].Trim() == "1";
-                        rawTouches.Add(new Ma2TouchNote(ttAbs, ttBar, ttTick, group, ttBtn, 0, fw));
-                        if (ttAbs > maxTick) maxTick = ttAbs;
-                    }
-                    break;
-
-                case "THO":
-                case "NMTHO":
-                    if (parts.Length >= 7 &&
-                        TryParseBarTickPos(parts, resolution, out var thBar, out var thTick, out var thAbs, out var thBtn) &&
-                        int.TryParse(parts[4], out var thDur))
-                    {
-                        var group = parts[5].Trim();
-                        var fw = parts[6].Trim() == "1";
-                        rawTouches.Add(new Ma2TouchNote(thAbs, thBar, thTick, group, thBtn, thDur, fw));
-                        if (thAbs + thDur > maxTick) maxTick = thAbs + thDur;
-                    }
-                    break;
-
-                default:
-                    if (TryParseSlideOpcode(op, out var shape, out var isBreakSlide, out var isChain) &&
-                        parts.Length >= 7 &&
-                        TryParseBarTickPos(parts, resolution, out var slBar, out var slTick, out var slAbs, out var slStart) &&
-                        int.TryParse(parts[4], out var waitTicks) &&
-                        int.TryParse(parts[5], out var shootTicks) &&
-                        int.TryParse(parts[6], out var endPos))
-                    {
-                        var endBtn = ((endPos % 8) + 8) % 8 + 1;
-                        rawSlides.Add((slAbs, slBar, slTick, slStart, endBtn, waitTicks, shootTicks, shape, isBreakSlide, isChain));
-                        if (slAbs + waitTicks + shootTicks > maxTick) maxTick = slAbs + waitTicks + shootTicks;
-                    }
+                case Ma2EventKind.Touch or Ma2EventKind.TouchHold:
+                    var touch = doc.Touches[e.PayloadIndex];
+                    chart.Touches.Add(new(e.AbsTick, e.RawBar, e.RawTick, touch.Group, e.Button, e.DurationTicks, touch.Firework, e.EventId));
                     break;
             }
         }
-
-        bpmPoints = bpmPoints
-            .OrderBy(b => b.AbsTick)
-            .GroupBy(b => b.AbsTick)
-            .Select(g => g.Last())
-            .ToList();
-
-        if (bpmPoints.Count == 0)
+        foreach (var s in doc.Tracks.Segments)
         {
-            bpmPoints.Add(new Ma2BpmPoint(0, 0, 0, defaultBpm));
+            var e = doc.Events[s.EventId];
+            chart.Slides.Add(new(e.AbsTick, e.RawBar, e.RawTick, s.StartButton, s.EndButton, s.WaitTicks, s.ShootTicks,
+                s.Shape, s.IsBreak, s.IsChain, Math.Round(s.WaitMs, 2), Math.Round(s.ShootMs, 2), (double)doc.Clock.BpmAt(s.LaunchTick), e.EventId, s.HeadId));
         }
-
-        var tmpChart = new Ma2Chart
-        {
-            Resolution = resolution,
-            DefaultBpm = defaultBpm,
-            BpmPoints = bpmPoints
-        };
-
-        var slides = new List<Ma2SlideBody>(rawSlides.Count);
-        foreach (var s in rawSlides)
-        {
-            var waitMs = Math.Round(tmpChart.SpanMs(s.AbsTick, s.WaitTicks), 2);
-            var shootMs = Math.Round(tmpChart.SpanMs(s.AbsTick + s.WaitTicks, s.ShootTicks), 2);
-            var effBpm = tmpChart.GetBpmAtTick(s.AbsTick + s.WaitTicks);
-            slides.Add(new Ma2SlideBody(
-                s.AbsTick, s.Bar, s.Tick, s.StartBtn, s.EndBtn,
-                s.WaitTicks, s.ShootTicks, s.Shape, s.IsBreak, s.IsChain,
-                waitMs, shootMs, effBpm));
-        }
-
-        var totalBars = (int)(maxTick / resolution) + 1;
-        var durationSec = Math.Round(tmpChart.TickToMs(maxTick) / 1000.0, 1);
-
-        return new Ma2Chart
-        {
-            Resolution = resolution,
-            DefaultBpm = defaultBpm,
-            BpmPoints = bpmPoints,
-            Taps = rawTaps,
-            Holds = rawHolds,
-            Stars = rawStars,
-            Touches = rawTouches,
-            Slides = slides,
-            TotalBars = totalBars,
-            DurationSec = durationSec
-        };
+        return chart;
     }
 
     public static Ma2ChartFeatureSummary ExtractFeatures(long songId, int diffIdx, string file, bool isUtage, Ma2Chart chart)
@@ -542,7 +405,6 @@ public static class Ma2ChartParser
 
         int first16_1 = -1, firstFast = -1, firstThunder = -1, firstWifi = -1, firstBreakSlide = -1, firstAntiRub = -1;
         long first16_1Tick = -1, firstFastTick = -1, firstThunderTick = -1, firstWifiTick = -1, firstBreakSlideTick = -1, firstAntiRubTick = -1;
-        var stdWait = chart.Resolution / 4; // 96 ticks = 1 beat
 
         foreach (var s in chart.Slides)
         {
@@ -559,7 +421,7 @@ public static class Ma2ChartParser
 
             if (s.IsChain) chainSlides++;
 
-            if (s.ShootTicks == 24)
+            if (s.ShootTicks * 16L == chart.Resolution)
             {
                 slide16_1++;
                 if (first16_1 < 0)
@@ -568,12 +430,12 @@ public static class Ma2ChartParser
                     first16_1Tick = s.AbsTick;
                 }
             }
-            else if (s.ShootTicks == 48)
+            else if (s.ShootTicks * 8L == chart.Resolution)
             {
                 slide8_1++;
             }
 
-            if (s.ShootTicks > 0 && s.ShootTicks <= 24)
+            if (s.ShootTicks > 0 && s.ShootTicks * 16L <= chart.Resolution)
             {
                 slideUltraShort++;
             }
@@ -593,7 +455,7 @@ public static class Ma2ChartParser
                 if (s.ShootMs <= 120.5) fast120++;
             }
 
-            if (!s.IsChain && s.WaitTicks != stdWait) customWait++;
+            if (!s.IsChain && s.WaitTicks * 4L != chart.Resolution) customWait++;
 
             if (s.Shape is "SSL" or "SSR")
             {
@@ -633,12 +495,12 @@ public static class Ma2ChartParser
             }
         }
 
-        // High subdivision bars (24th / 32nd / finer notes: consecutive hits with 0 < delta <= 16 ticks, i.e. >= 24th note)
+        // High subdivision bars (24th or finer, at the written resolution).
         var highDivBars = new HashSet<int>();
         for (var i = 1; i < uniqueHitTicks.Length; i++)
         {
             var delta = uniqueHitTicks[i] - uniqueHitTicks[i - 1];
-            if (delta > 0 && delta <= 16)
+            if (delta > 0 && delta <= chart.Resolution / 24)
             {
                 highDivBars.Add((int)(uniqueHitTicks[i] / chart.Resolution));
             }
@@ -873,41 +735,21 @@ public static class Ma2ChartParser
             patternShares);
     }
 
-    private static List<(Ma2SlideBody Head, List<Ma2SlideBody> Tail)> BuildSlideChains(Ma2Chart chart)
+    internal static List<(Ma2SlideBody Head, List<Ma2SlideBody> Tail)> BuildSlideChains(Ma2Chart chart)
     {
-        var nonChainSlides = new List<Ma2SlideBody>(chart.Slides.Count);
-        var chainLookup = new Dictionary<(long Tick, int Btn), Queue<Ma2SlideBody>>();
-        foreach (var s in chart.Slides)
+        if (chart.Document is { } doc)
         {
-            if (s.IsChain)
-            {
-                var key = (s.AbsTick, s.StartButton);
-                if (!chainLookup.TryGetValue(key, out var q)) chainLookup[key] = q = new Queue<Ma2SlideBody>();
-                q.Enqueue(s);
-            }
-            else
-            {
-                nonChainSlides.Add(s);
-            }
+            var bodies = chart.Slides.ToDictionary(s => s.EventId);
+            return doc.Tracks.Slides.Select(t => (bodies[t.Root.EventId],
+                t.Segments.Skip(1).Select(s => bodies[s.EventId]).ToList())).ToList();
         }
 
-        var slideChains = new List<(Ma2SlideBody Head, List<Ma2SlideBody> Tail)>(nonChainSlides.Count);
-        foreach (var head in nonChainSlides)
-        {
-            var tail = new List<Ma2SlideBody>();
-            var curEndTick = head.AbsTick + head.WaitTicks + head.ShootTicks;
-            var curEndBtn = head.EndButton;
-            while (chainLookup.TryGetValue((curEndTick, curEndBtn), out var q) && q.Count > 0)
-            {
-                var next = q.Dequeue();
-                tail.Add(next);
-                curEndTick = next.AbsTick + next.WaitTicks + next.ShootTicks;
-                curEndBtn = next.EndButton;
-            }
-            slideChains.Add((head, tail));
-        }
-
-        return slideChains;
+        // Public callers may also construct Ma2Chart directly without source records.
+        var segments = chart.Slides.Select((s, i) => new SlideSegmentEvidence(i, null, s.StartButton, s.EndButton,
+            s.Shape, s.AbsTick, s.AbsTick + s.WaitTicks, s.AbsTick + s.WaitTicks + s.ShootTicks, s.WaitTicks,
+            s.ShootTicks, s.WaitMs, s.ShootMs, s.IsBreak, s.IsChain, null)).ToList();
+        return Ma2Tracks.Connect(segments).Select(t => (chart.Slides[t.Root.EventId],
+            t.Segments.Skip(1).Select(s => chart.Slides[s.EventId]).ToList())).ToList();
     }
 
     private static Ma2ChartPatternShares ExtractPatternShares(Ma2Chart chart)
@@ -1212,7 +1054,7 @@ public static class Ma2ChartParser
         Ma2Chart chart,
         int startBar,
         int endBar,
-        int maxAnnotations = 20)
+        int maxAnnotations = 20, long startTick = 0, long endTick = long.MaxValue)
     {
         var res = chart.Resolution;
         startBar = Math.Max(0, startBar);
@@ -1226,7 +1068,7 @@ public static class Ma2ChartParser
         void AddToken(long absTick, string token)
         {
             var bar = (int)(absTick / res);
-            if (bar < startBar || bar > endBar) return;
+            if (bar < startBar || bar > endBar || absTick < startTick || absTick > endTick) return;
             var rel = (int)(absTick % res);
             if (!barEvents.TryGetValue(bar, out var dict)) barEvents[bar] = dict = new SortedDictionary<int, List<string>>();
             if (!dict.TryGetValue(rel, out var list)) dict[rel] = list = [];
@@ -1254,21 +1096,22 @@ public static class Ma2ChartParser
         }
 
         // Group slides by star head (AbsTick, StartButton)
-        var starMap = new Dictionary<(long Tick, int Btn), Ma2StarHead>();
-        foreach (var st in chart.Stars) starMap[(st.AbsTick, st.Button)] = st;
+        // An ambiguous head cannot be attached by position. Emit every such star separately.
+        var starMap = chart.Stars.GroupBy(s => (s.AbsTick, s.Button)).Where(g => g.Count() == 1)
+            .ToDictionary(g => g.Key, g => g.Single());
 
         var usedStars = new HashSet<(long Tick, int Btn)>();
         var slidesByHead = slideChains.GroupBy(sc => (sc.Head.AbsTick, sc.Head.StartButton));
         var annotations = new List<string>();
-        var stdWait = res / 4;
 
         foreach (var group in slidesByHead)
         {
             var bar = (int)(group.Key.AbsTick / res);
             if (bar < startBar || bar > endBar) continue;
 
-            usedStars.Add(group.Key);
-            var hasStar = starMap.TryGetValue(group.Key, out var star);
+            var hasStar = starMap.TryGetValue(group.Key, out var star) &&
+                (chart.Document == null || group.Any(branch => branch.Head.HeadId == star.EventId));
+            if (hasStar) usedStars.Add(group.Key);
             var headPrefix = hasStar
                 ? $"{star!.Button}{(star.IsBreak ? "b" : "")}{(star.IsEx ? "x" : "")}"
                 : $"{group.Key.StartButton}!";
@@ -1285,7 +1128,7 @@ public static class Ma2ChartParser
 
                 var totalShootTicks = head.ShootTicks + tail.Sum(t => t.ShootTicks);
                 var totalShootMs = head.ShootMs + tail.Sum(t => t.ShootMs);
-                var durSpec = head.WaitTicks == stdWait
+                var durSpec = head.WaitTicks * 4L == res
                     ? FormatDurationFraction(totalShootTicks, res)
                     : $"{head.WaitMs / 1000.0:F3}##{totalShootMs / 1000.0:F3}";
 
@@ -1380,13 +1223,12 @@ public static class Ma2ChartParser
     {
         var p = pattern.Trim().ToLowerInvariant();
         var res = chart.Resolution;
-        var stdWait = res / 4;
 
         switch (p)
         {
             case "16:1":
             case "slide_16_1":
-                return chart.Slides.Where(s => s.ShootTicks == 24).Select(s => (int)(s.AbsTick / res)).Distinct().OrderBy(b => b).ToList();
+                return chart.Slides.Where(s => s.ShootTicks * 16L == res).Select(s => (int)(s.AbsTick / res)).Distinct().OrderBy(b => b).ToList();
 
             case "fast_slide":
             case "fast":
@@ -1432,10 +1274,12 @@ public static class Ma2ChartParser
 
             case "custom_wait":
             case "延迟星":
-                return chart.Slides.Where(s => !s.IsChain && s.WaitTicks != stdWait).Select(s => (int)(s.AbsTick / res)).Distinct().OrderBy(b => b).ToList();
+                return chart.Slides.Where(s => !s.IsChain && s.WaitTicks * 4L != res).Select(s => (int)(s.AbsTick / res)).Distinct().OrderBy(b => b).ToList();
 
             case "bpm_change":
             case "变速":
+                if (chart.Document is { } timed)
+                    return timed.Clock.BpmChanges.Select(p => (int)(p.AbsTick / res)).Distinct().ToList();
                 return chart.BpmPoints.Skip(1).Select(b => (int)(b.AbsTick / res)).Distinct().OrderBy(b => b).ToList();
 
             case "peak":
@@ -1451,8 +1295,13 @@ public static class Ma2ChartParser
 
             case "accel_spin":
             case "加速圈":
-            case "变速圈":
                 return AnalyzeGeometricPatterns(chart).AccelSpinBars;
+
+            case "spin_family":
+            case "变速圈":
+                if (chart.Document is not { } source) return [];
+                return Ma2Matcher.MatchChart(source, new(PatternPreset.SpinFamily)).Items
+                    .Select(p => (int)(p.StartTick / res)).Distinct().ToList();
 
             case "offbeat_accel_spin":
             case "非正拍加速圈":
@@ -1537,7 +1386,7 @@ public static class Ma2ChartParser
         for (var i = 1; i < uniqueHitTicks.Length; i++)
         {
             var delta = uniqueHitTicks[i] - uniqueHitTicks[i - 1];
-            if (delta > 0 && delta <= 16)
+            if (delta > 0 && delta <= chart.Resolution / 24)
             {
                 bars.Add((int)(uniqueHitTicks[i] / chart.Resolution));
             }
@@ -1571,7 +1420,8 @@ public static class Ma2ChartParser
     public static Ma2GeometricAnalysis AnalyzeGeometricPatterns(Ma2Chart chart)
     {
         var res = chart.Resolution > 0 ? chart.Resolution : 384;
-        var beatTicks = res / 4;
+        bool OnBeat(long tick) => chart.Document is { } doc
+            ? doc.Clock.Position(tick).BeatOffset.Numerator == 0 : tick % res * 4 % res == 0;
         var maxStepTicks = res / 8; // <= 8th note
 
         // Build chronological button-hit stream (Taps + Holds + Star heads)
@@ -1680,8 +1530,8 @@ public static class Ma2ChartParser
                 if (prevDt == firstDt &&
                     isSingleNote &&
                     !hits[startIdx].HasBreak &&
-                    (hits[startIdx].AbsTick % beatTicks) != 0 &&
-                    (hits[startIdx + 1].AbsTick % beatTicks) == 0 &&
+                    !OnBeat(hits[startIdx].AbsTick) &&
+                    OnBeat(hits[startIdx + 1].AbsTick) &&
                     (hits[startIdx - 1].Mask & (1 << nextBit)) != 0)
                 {
                     startIdx++;
@@ -1729,11 +1579,6 @@ public static class Ma2ChartParser
                 var minTargetMs = double.MaxValue;
                 var maxSourceMs = 0.0;
 
-                // For half-time charted songs (BPM <= 105, e.g. Straight into the lights at 90 BPM),
-                // a musical beat is 48 ticks (half of 96) rather than 96 ticks.
-                var localBpm = chart.GetBpmAtTick(segs[0].StartTick);
-                var musicalBeatTicks = localBpm <= 105.0 ? Math.Max(1, beatTicks / 2) : beatTicks;
-
                 for (var s = 0; s < segs.Count - 1; s++)
                 {
                     var a = segs[s];
@@ -1743,7 +1588,7 @@ public static class Ma2ChartParser
                         if (firstAccelIdx < 0) firstAccelIdx = s;
                         if (b.Ms < minTargetMs) minTargetMs = b.Ms;
                         if (a.Ms > maxSourceMs) maxSourceMs = a.Ms;
-                        if ((b.StartTick % musicalBeatTicks) != 0) transOffbeat = true;
+                        if (!OnBeat(b.StartTick)) transOffbeat = true;
                         if (a.Steps % 8 != 0) nonFullCircle = true;
                     }
                 }
@@ -1754,7 +1599,7 @@ public static class Ma2ChartParser
                     var activeLen = activeSegs.Sum(sg => sg.Steps) + 1;
                     var activeStartTick = activeSegs[0].StartTick;
                     var activeStartBar = (int)(activeStartTick / res);
-                    var startOffbeat = (activeStartTick % musicalBeatTicks) != 0;
+                    var startOffbeat = !OnBeat(activeStartTick);
 
                     if (activeLen >= 10)
                     {
@@ -2120,59 +1965,6 @@ public static class Ma2ChartParser
         return Math.Max(1, a);
     }
 
-    private static bool TryParseBarTickPos(string[] parts, int resolution, out int bar, out int tick, out long absTick, out int button)
-    {
-        bar = tick = button = 0;
-        absTick = 0;
-        if (!int.TryParse(parts[1], out bar) ||
-            !int.TryParse(parts[2], out tick) ||
-            !int.TryParse(parts[3], out var pos))
-        {
-            return false;
-        }
-
-        absTick = (long)bar * resolution + tick;
-        button = ((pos % 8) + 8) % 8 + 1;
-        return true;
-    }
-
-    private static bool TryParseDouble(string s, out double value)
-        => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
-
-    private static bool TryParseSlideOpcode(string op, out string shape, out bool isBreak, out bool isChain)
-    {
-        shape = "";
-        isBreak = false;
-        isChain = false;
-
-        string candidate;
-        if (op.Length == 3)
-        {
-            candidate = op;
-        }
-        else if (op.Length == 5)
-        {
-            var prefix = op[..2];
-            candidate = op[2..];
-            if (prefix == "NM") { }
-            else if (prefix == "BR") isBreak = true;
-            else if (prefix == "CN") isChain = true;
-            else return false;
-        }
-        else
-        {
-            return false;
-        }
-
-        if (candidate is "SI_" or "SCL" or "SCR" or "SUL" or "SUR" or "SSL" or "SSR" or "SV_" or "SXL" or "SXR" or "SLL" or "SLR" or "SF_")
-        {
-            shape = candidate;
-            return true;
-        }
-
-        return false;
-    }
-
     private sealed class AntiRubHitIndex
     {
         public long[][] ButtonHits { get; } = new long[9][];
@@ -2363,109 +2155,168 @@ public static class Ma2ChartParser
     }
 }
 
-/// <summary>
-///     Manages the local maimai .ma2 chart directory (configured via config.yaml maimai.beatMapPath).
-///     Lazily builds and disk-caches chart_features_v7.json for millisecond pattern-ranking queries across all 7,445 charts.
-/// </summary>
+/// <summary>Scoring counts for a single resolved physical chart.</summary>
+public sealed record Ma2ScoreProjection(ChartKey Key, int TrueBreakCount, int ExBreakCount, int BreakSlideCount)
+{
+    public int TotalBreakCount => TrueBreakCount + ExBreakCount + BreakSlideCount;
+    public int PlainBreakTapCount { get; init; }
+    public int PlainBreakStarCount { get; init; }
+    public int PlainBreakHoldCount { get; init; }
+}
+
+public sealed class Ma2CatalogSnapshot
+{
+    private readonly Ma2ChartCatalog? _owner;
+    private readonly ILookup<(long Song, int Level), ChartKey> _byLevel;
+
+    internal Ma2CatalogSnapshot(string? root, ImmutableDictionary<ChartKey, Ma2ManifestChart> charts,
+        ImmutableDictionary<long, Ma2ManifestSong> songs, ImmutableArray<ChartDiagnostic> diagnostics,
+        Ma2ChartCatalog? owner = null)
+    {
+        (Root, Charts, SongsById, Diagnostics, _owner) = (root, charts, songs, diagnostics, owner);
+        ChartKeys = charts.Keys.ToImmutableArray();
+        _byLevel = ChartKeys.ToLookup(k => (k.SongId, k.DiffIdx));
+    }
+
+    internal static readonly Ma2CatalogSnapshot Empty = new(null,
+        ImmutableDictionary<ChartKey, Ma2ManifestChart>.Empty, ImmutableDictionary<long, Ma2ManifestSong>.Empty, []);
+    private string? Root { get; }
+    public ImmutableDictionary<ChartKey, Ma2ManifestChart> Charts { get; }
+    public ImmutableDictionary<long, Ma2ManifestSong> SongsById { get; }
+    public ImmutableArray<ChartDiagnostic> Diagnostics { get; }
+    public IReadOnlyCollection<ChartKey> ChartKeys { get; }
+    public bool IsAvailable => SongsById.Count > 0;
+
+    public Ma2Document? LoadDocument(ChartKey key)
+    {
+        if (Root == null || !Charts.ContainsKey(key)) return null;
+        try { return Ma2Document.Read(Ma2IndexBuilder.SourcePath(Root, key.RelativeFile), key); }
+        catch (Exception ex) when (SourceFailure(ex)) { return null; }
+    }
+
+    public string[]? SourceLines(Ma2Document document)
+    {
+        if (Root == null || !Charts.ContainsKey(document.Key)) return null;
+        try
+        {
+            var bytes = File.ReadAllBytes(Ma2IndexBuilder.SourcePath(Root, document.Key.RelativeFile));
+            if (Ma2IndexBuilder.Hash(bytes) != document.SourceHash) return null;
+            return new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF').ReplaceLineEndings("\n").Split('\n');
+        }
+        catch (Exception ex) when (SourceFailure(ex)) { return null; }
+    }
+
+    private static bool SourceFailure(Exception ex) => ex is IOException or InvalidDataException
+        or UnauthorizedAccessException or ArgumentException or OverflowException or NotSupportedException;
+
+    public EvidenceStatus ResolveChart(long songId, int diffIdx, BuddySide? side, out ChartKey key)
+    {
+        key = default;
+        if (!IsAvailable) return EvidenceStatus.Unavailable;
+        var matches = _byLevel[(songId, diffIdx)].Where(k => side == null || side == k.Side).Take(2).ToArray();
+        if (matches.Length == 0) return EvidenceStatus.NotFound;
+        if (matches.Length != 1) return EvidenceStatus.Ambiguous;
+        key = matches[0];
+        return EvidenceStatus.Ok;
+    }
+
+    public Ma2Document? LoadDocument(long songId, int diffIdx, BuddySide? side = null)
+        => ResolveChart(songId, diffIdx, side, out var key) == EvidenceStatus.Ok ? LoadDocument(key) : null;
+
+    public Ma2ScoreProjection? Score(long songId, int diffIdx)
+    {
+        if (ResolveChart(songId, diffIdx, null, out var key) != EvidenceStatus.Ok) return null;
+        using var lease = _owner?.AcquireFor(this);
+        var doc = lease?.LoadDocument(key) ?? LoadDocument(key);
+        return doc is { IsUsable: true } ? Ma2ChartCatalog.ProjectScore(doc) : null;
+    }
+}
+
 public sealed class Ma2ChartCatalog : ICanReset
 {
-    public const int CacheSchemaVersion = 7;
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-
-    private sealed class FeatureCacheFile
-    {
-        public int SchemaVersion { get; set; }
-        public long ManifestTicksUtc { get; set; }
-        public List<Ma2ChartFeatureSummary> Features { get; set; } = [];
-    }
 
     public static Ma2ChartCatalog Default { get; } = new(() => ConfigurationManager.Configuration.MaiMai.BeatMapPath);
 
     private readonly Func<string?> _rootResolver;
     private readonly object _gate = new();
-    private bool _loaded;
-    private string? _resolvedRoot;
-    private Dictionary<long, Ma2ManifestSong> _songsById = new();
-    private Dictionary<(long SongId, int DiffIdx), Ma2ChartFeatureSummary> _featuresByKey = new();
-    private List<Ma2ChartFeatureSummary> _allFeatures = [];
+    private Ma2CatalogSnapshot? _snapshot;
+    public Ma2IndexReader Index { get; }
 
-    public Ma2ChartCatalog(string? rootPath) : this(() => rootPath) { }
+    public Ma2ChartCatalog(string? rootPath, string? indexRoot = null) : this(() => rootPath, indexRoot) { }
 
-    public Ma2ChartCatalog(Func<string?> rootResolver)
+    public Ma2ChartCatalog(Func<string?> rootResolver, string? indexRoot = null)
     {
         _rootResolver = rootResolver;
+        Index = new(new Ma2IndexBuilder(rootResolver, indexRoot));
     }
 
     public void Reset()
     {
         lock (_gate)
         {
-            _loaded = false;
-            _resolvedRoot = null;
-            _songsById = new();
-            _featuresByKey = new();
-            _allFeatures = [];
+            Interlocked.Exchange(ref _snapshot, null);
+            Index.Reset();
         }
     }
 
-    public bool IsAvailable
-    {
-        get
-        {
-            EnsureLoaded();
-            return _songsById.Count > 0;
-        }
-    }
-
-    public IReadOnlyDictionary<long, Ma2ManifestSong> SongsById
-    {
-        get
-        {
-            EnsureLoaded();
-            return _songsById;
-        }
-    }
-
-    public IReadOnlyList<Ma2ChartFeatureSummary> AllFeatures
-    {
-        get
-        {
-            EnsureLoaded();
-            return _allFeatures;
-        }
-    }
+    public bool IsAvailable => Capture().IsAvailable;
+    public IReadOnlyDictionary<long, Ma2ManifestSong> SongsById => Capture().SongsById;
+    public IReadOnlyCollection<ChartKey> ChartKeys => Capture().ChartKeys;
+    public IReadOnlyList<ChartDiagnostic> Diagnostics => Capture().Diagnostics;
+    public Ma2Document? LoadDocument(ChartKey key) => Capture().LoadDocument(key);
+    public string[]? SourceLines(Ma2Document document) => Capture().SourceLines(document);
+    public EvidenceStatus ResolveChart(long songId, int diffIdx, BuddySide? side, out ChartKey key)
+        => Capture().ResolveChart(songId, diffIdx, side, out key);
+    public Ma2Document? LoadDocument(long songId, int diffIdx, BuddySide? side = null)
+        => Capture().LoadDocument(songId, diffIdx, side);
 
     public bool TryGetFeature(long songId, int diffIdx, out Ma2ChartFeatureSummary summary)
     {
-        EnsureLoaded();
-        return _featuresByKey.TryGetValue((songId, diffIdx), out summary!);
+        var snapshot = Capture();
+        var doc = snapshot.LoadDocument(songId, diffIdx);
+        summary = doc == null ? null! : Ma2ChartParser.ExtractFeatures(songId, diffIdx, doc.Key.RelativeFile,
+            snapshot.SongsById[songId].IsUtage, Ma2ChartParser.Project(doc));
+        return doc != null;
+    }
+
+    public Ma2ScoreProjection? Score(long songId, int diffIdx) => Capture().Score(songId, diffIdx);
+
+    internal Ma2IndexLease? AcquireFor(Ma2CatalogSnapshot snapshot)
+    {
+        lock (_gate) return snapshot == _snapshot ? Index.AcquireReady() : null;
+    }
+
+    public static Ma2ScoreProjection ProjectScore(Ma2Document document)
+    {
+        var breaks = document.Timeline.Heads.Where(h => !h.IsTouch && h.IsBreak).ToList();
+        return new(document.Key, breaks.Count(h => !h.IsEx), breaks.Count(h => h.IsEx),
+            document.Tracks.Segments.Count(s => s.IsBreak))
+        {
+            PlainBreakTapCount = breaks.Count(h => !h.IsEx && h.Kind == Ma2EventKind.Tap),
+            PlainBreakStarCount = breaks.Count(h => !h.IsEx && h.Kind == Ma2EventKind.Star),
+            PlainBreakHoldCount = breaks.Count(h => !h.IsEx && h.Kind == Ma2EventKind.Hold)
+        };
     }
 
     public Ma2Chart? LoadChart(long songId, int diffIdx, out Ma2ManifestSong? manifestSong, out Ma2ManifestChart? manifestChart)
     {
-        EnsureLoaded();
-        manifestSong = null;
-        manifestChart = null;
-        if (_resolvedRoot is null || !_songsById.TryGetValue(songId, out manifestSong)) return null;
-
-        manifestChart = manifestSong.Charts.FirstOrDefault(c => c.DiffIdx == diffIdx && c.IsEnable);
-        if (manifestChart is null) return null;
-
-        var fullPath = Path.Combine(_resolvedRoot, manifestChart.File.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(fullPath)) return null;
-
-        return Ma2ChartParser.Parse(File.ReadAllText(fullPath));
+        var snapshot = Capture();
+        var doc = snapshot.LoadDocument(songId, diffIdx);
+        snapshot.SongsById.TryGetValue(songId, out manifestSong);
+        manifestChart = doc == null ? null : snapshot.Charts.GetValueOrDefault(doc.Key);
+        return doc == null ? null : Ma2ChartParser.Project(doc);
     }
 
     public IReadOnlyList<Ma2ManifestSong> SearchManifestSongs(string query, int limit = 10)
     {
-        EnsureLoaded();
+        var songs = Capture().SongsById;
         if (string.IsNullOrWhiteSpace(query)) return [];
         var q = query.Trim();
-        if (long.TryParse(q, out var id) && _songsById.TryGetValue(id, out var byId))
+        if (long.TryParse(q, out var id) && songs.TryGetValue(id, out var byId))
             return [byId];
 
-        return _songsById.Values
+        return songs.Values
             .Where(s => s.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                         s.Artist.Contains(q, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(s => string.Equals(s.Title, q, StringComparison.OrdinalIgnoreCase))
@@ -2475,123 +2326,62 @@ public sealed class Ma2ChartCatalog : ICanReset
             .ToList();
     }
 
-    private void EnsureLoaded()
+    public Ma2CatalogSnapshot Capture()
     {
-        if (_loaded) return;
+        if (Volatile.Read(ref _snapshot) is { } current) return current;
         lock (_gate)
         {
-            if (_loaded) return;
-            _loaded = true;
-
+            if (_snapshot != null) return _snapshot;
             try
             {
-                var root = _rootResolver();
-                if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return;
+                var source = _rootResolver();
+                if (string.IsNullOrWhiteSpace(source)) return Ma2CatalogSnapshot.Empty;
+                var root = Path.GetFullPath(source);
+                var manifestPath = Ma2IndexBuilder.SourcePath(root, "manifest.json");
+                if (!File.Exists(manifestPath)) return Ma2CatalogSnapshot.Empty;
 
-                var manifestPath = Path.Combine(root, "manifest.json");
-                if (!File.Exists(manifestPath)) return;
-
-                _resolvedRoot = root;
                 var manifestSongs = JsonConvert.DeserializeObject<List<Ma2ManifestSong>>(File.ReadAllText(manifestPath)) ?? [];
-                _songsById = manifestSongs.ToDictionary(s => s.Id);
-
-                var manifestTicks = File.GetLastWriteTimeUtc(manifestPath).Ticks;
-                var cachePath = Path.Combine(root, $"chart_features_v{CacheSchemaVersion}.json");
-                if (File.Exists(cachePath))
+                var charts = new Dictionary<ChartKey, Ma2ManifestChart>();
+                var diagnostics = new List<ChartDiagnostic>();
+                foreach (var (key, ch, error) in ManifestCharts(manifestSongs))
                 {
-                    try
-                    {
-                        var cached = JsonConvert.DeserializeObject<FeatureCacheFile>(File.ReadAllText(cachePath));
-                        if (cached is { SchemaVersion: CacheSchemaVersion } &&
-                            cached.ManifestTicksUtc == manifestTicks &&
-                            cached.Features.Count > 0)
-                        {
-                            SetFeaturesLocked(cached.Features);
-                            Logger.Info("Loaded cached maimai chart features ({0} charts) from {1}", _allFeatures.Count, cachePath);
-                            return;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warn("Failed to read chart feature cache, rebuilding ({0})", ex.Message);
-                    }
+                    if (error != null) diagnostics.Add(error);
+                    else if (!charts.TryAdd(key, ch))
+                        diagnostics.Add(new("duplicate_chart", 0, key.RelativeFile, Ma2Domain.All));
                 }
-
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                var computed = new List<Ma2ChartFeatureSummary>(manifestSongs.Count * 4);
-                foreach (var song in manifestSongs)
-                {
-                    foreach (var ch in song.Charts)
-                    {
-                        if (!ch.IsEnable || string.IsNullOrWhiteSpace(ch.File)) continue;
-                        // Skip Buddy L/R split duplicate diffIdx if primary diffIdx=0 already indexed
-                        if (ch.File.EndsWith("_R.ma2", StringComparison.OrdinalIgnoreCase)) continue;
-
-                        var fullPath = Path.Combine(root, ch.File.Replace('/', Path.DirectorySeparatorChar));
-                        if (!File.Exists(fullPath)) continue;
-
-                        try
-                        {
-                            var parsed = Ma2ChartParser.Parse(File.ReadAllText(fullPath));
-                            computed.Add(Ma2ChartParser.ExtractFeatures(song.Id, ch.DiffIdx, ch.File, song.IsUtage, parsed));
-                        }
-                        catch (Exception ex)
-                        {
-                            Logger.Debug("Skipped chart {0} ({1})", ch.File, ex.Message);
-                        }
-                    }
-                }
-
-                SetFeaturesLocked(computed);
-                sw.Stop();
-                Logger.Info("Indexed {0} maimai .ma2 charts in {1}ms", _allFeatures.Count, sw.ElapsedMilliseconds);
-
-                try
-                {
-                    var tmpPath = $"{cachePath}.{Guid.NewGuid():N}.tmp";
-                    var json = JsonConvert.SerializeObject(new FeatureCacheFile
-                    {
-                        SchemaVersion = CacheSchemaVersion,
-                        ManifestTicksUtc = manifestTicks,
-                        Features = computed
-                    }, Formatting.None);
-                    File.WriteAllText(tmpPath, json);
-                    File.Move(tmpPath, cachePath, overwrite: true);
-
-                    try
-                    {
-                        var currentFileName = Path.GetFileName(cachePath);
-                        foreach (var oldCachePath in Directory.EnumerateFiles(root, "chart_features_v*.json"))
-                        {
-                            if (string.Equals(Path.GetFileName(oldCachePath), currentFileName, StringComparison.OrdinalIgnoreCase))
-                                continue;
-                            File.Delete(oldCachePath);
-                        }
-                    }
-                    catch
-                    {
-                        // Ignore cleanup failures for previous schema caches
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn("Could not persist chart feature cache ({0})", ex.Message);
-                }
+                var snapshot = new Ma2CatalogSnapshot(root, charts.ToImmutableDictionary(),
+                    manifestSongs.ToImmutableDictionary(s => s.Id), [.. diagnostics], this);
+                Interlocked.Exchange(ref _snapshot, snapshot);
+                return snapshot;
             }
             catch (Exception ex)
             {
-                Logger.Warn(ex, "Failed to initialize Ma2ChartCatalog");
+                Logger.Warn(ex, "Failed to read chart manifest");
+                return Ma2CatalogSnapshot.Empty;
             }
         }
     }
 
-    private void SetFeaturesLocked(List<Ma2ChartFeatureSummary> features)
+    internal static IEnumerable<(ChartKey Key, Ma2ManifestChart Chart, ChartDiagnostic? Error)> ManifestCharts(
+        IEnumerable<Ma2ManifestSong> songs)
     {
-        _allFeatures = features;
-        _featuresByKey = new Dictionary<(long, int), Ma2ChartFeatureSummary>(features.Count);
-        foreach (var f in features)
+        foreach (var song in songs)
+        foreach (var ch in song.Charts.Where(x => x.IsEnable))
         {
-            _featuresByKey.TryAdd((f.SongId, f.DiffIdx), f);
+            var file = (ch.File ?? "").Replace('\\', '/');
+            var suffix = file.EndsWith("_L.ma2", StringComparison.OrdinalIgnoreCase) ? BuddySide.Left :
+                file.EndsWith("_R.ma2", StringComparison.OrdinalIgnoreCase) ? BuddySide.Right : BuddySide.Solo;
+            var side = ch.BuddySide?.ToUpperInvariant() switch
+            {
+                "L" or "LEFT" => BuddySide.Left, "R" or "RIGHT" => BuddySide.Right, "SOLO" => BuddySide.Solo,
+                null or "" => suffix, _ => (BuddySide?)null
+            };
+            ChartDiagnostic? error = null;
+            if (string.IsNullOrWhiteSpace(file) || Path.IsPathRooted(file) || file.Contains(':') ||
+                file.Split('/').Any(part => part.TrimEnd() is ".." or "." or ""))
+                error = new("invalid_path", 0, file, Ma2Domain.All);
+            else if (side != suffix) error = new("side_mismatch", 0, file, Ma2Domain.All);
+            yield return (new(song.Id, ch.DiffIdx, side ?? suffix, file), ch, error);
         }
     }
 
@@ -2736,7 +2526,7 @@ public sealed class Ma2ChartCatalog : ICanReset
 
             // AntiRubSlideCount intentionally omitted from BuildConciseChartProfile:
             // it fires on almost every ordinary slide+tap chart (e.g. ウミユリ海底譚) and causes noisy "防蹭谱" mislabeling.
-            // AntiRubSlideCount remains available in Ma2ChartFeatureSummary and explicit get_maimai_chart_simai bar inspection.
+            // AntiRubSlideCount remains available in Ma2ChartFeatureSummary and explicit slide inspection.
 
             if (ma2.ChainSlideCount >= 10)
             {

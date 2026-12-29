@@ -7,8 +7,8 @@ namespace Marisa.Plugin.Shared.MaiMaiDx;
 
 public static class ResourceManager
 {
-    public static readonly string ResourcePath = ConfigurationManager.Configuration.MaiMai.ResourcePath;
-    public static readonly string TempPath = ConfigurationManager.Configuration.MaiMai.TempPath;
+    public static string ResourcePath => ConfigurationManager.Configuration.MaiMai.ResourcePath;
+    public static string TempPath => ConfigurationManager.Configuration.MaiMai.TempPath;
 
     public static Image GetImage(string imgName, double scale)
     {

@@ -79,6 +79,47 @@ public static class Ma2SlideGeometry
 
     public static IReadOnlyList<string> AllOfficialShapes => OfficialShapes;
 
+    // Derived in units of the outer ring radius. Sensor order is nearest-centre sampling,
+    // not a hardware judgement or a statement about the player's hand.
+    public sealed record DerivedPath(int EndButton, double NormalizedLength, IReadOnlyList<Ma2Point> Samples,
+        IReadOnlyList<string> SensorOrder)
+    {
+        public bool Derived => true;
+    }
+
+    public static IReadOnlyList<DerivedPath> DerivePaths(Ma2SlideSegmentSpec segment)
+    {
+        var shape = NormalizeSlideShape(segment.Shape, segment.StartKey, segment.EndKey, segment.MidKey);
+        var sensors = GetAllTouchSensors(0, 0, 1);
+        if (shape != "SF_") return [Sample(segment)];
+        var end = segment.EndKey == segment.StartKey ? NormalizeKey(segment.StartKey + 4) : segment.EndKey;
+        return [.. new[] { -1, 0, 1 }.Select(d => Sample(new(segment.StartKey, NormalizeKey(end + d), "SI_")))];
+
+        DerivedPath Sample(Ma2SlideSegmentSpec spec)
+        {
+            var primitives = BuildSegmentPrimitives(spec, 0, 0, 1);
+            var length = primitives.Sum(p => p.Length);
+            var steps = Math.Max(1, (int)Math.Ceiling(length * 64));
+            var samples = new Ma2Point[steps + 1];
+            var order = new List<string>();
+            for (var i = 0; i <= steps; i++)
+            {
+                var point = SampleAlongPrimitives(primitives, length * i / steps).Point;
+                samples[i] = point;
+                var nearest = sensors.MinBy(s => (s.Point.X - point.X) * (s.Point.X - point.X)
+                    + (s.Point.Y - point.Y) * (s.Point.Y - point.Y)).Name;
+                if (order.LastOrDefault() != nearest) order.Add(nearest);
+            }
+            return new(spec.EndKey, length, samples, order);
+        }
+    }
+
+    public static (double Radius, double Angle) Polar(string key)
+    {
+        if (!TryGetAnyKeyPoint(key, 0, 0, 1, out var point)) throw new ArgumentException("Unknown key", nameof(key));
+        return (Math.Sqrt(point.X * point.X + point.Y * point.Y), Math.Atan2(point.Y, point.X));
+    }
+
     /// <summary>Normalizes any integer button index into 1..8 (cyclic).</summary>
     public static int NormalizeKey(int key)
     {

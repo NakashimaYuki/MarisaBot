@@ -9,7 +9,7 @@ public sealed class MaiScoreHubApiException(int statusCode, string? errorCode, s
     public int StatusCode { get; } = statusCode;
     public string? ErrorCode { get; } = errorCode;
     public bool IsTransientLoginFailure =>
-        errorCode is "cabinet_bot_unavailable" or "bot_assignment_busy" || statusCode == 503;
+        ErrorCode is "cabinet_bot_unavailable" or "bot_assignment_busy" || StatusCode == 503;
 }
 
 /// <summary>

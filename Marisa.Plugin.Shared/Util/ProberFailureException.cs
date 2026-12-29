@@ -34,7 +34,7 @@ public enum ProberFailureKind
 /// </summary>
 public sealed class ProberFailureException : HttpRequestException
 {
-    public ProberSource Source { get; }
+    public new ProberSource Source { get; }
 
     public ProberFailureKind Kind { get; }
 

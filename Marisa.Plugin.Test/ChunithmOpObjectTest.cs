@@ -69,7 +69,7 @@ public class ChunithmOpObjectTest
         Assert.Multiple(() =>
         {
             // 1,010,000 即使查分器没给 fc 也按 AJC 算（AJC ⊂ AJ ⊂ FC）
-            var byScore = Score(1_010_000, null);
+            var byScore = Score(1_010_000, null!);
             Assert.That(byScore.IsAllJusticeCritical, Is.True);
             Assert.That(byScore.IsAllJustice, Is.True, "AJC 属于 AJ");
             Assert.That(byScore.IsFullCombo, Is.True, "AJC 也属于 FC");
@@ -204,6 +204,6 @@ public class ChunithmOpObjectTest
         [(song.Id, 2)] = new() { Id = song.Id, Achievement = 990_000, Fc = "fullcombo" }
     };
 
-    private static ChunithmScore Score(int achievement, string? fc) =>
+    private static ChunithmScore Score(int achievement, string fc) =>
         new() { Id = 1, Achievement = achievement, Fc = fc };
 }

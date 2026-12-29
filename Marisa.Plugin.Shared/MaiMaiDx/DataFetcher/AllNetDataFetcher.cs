@@ -32,6 +32,8 @@ public class AllNetDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
             );
     }
 
+    protected virtual async Task<string> FetchNickname(int aimeId) => (await GetUserPreview(aimeId)).Username;
+
     public override async Task<DxRating> GetRating(ResolvedPlayer player)
     {
         var id = GetAimeId(player.Qq);
@@ -62,7 +64,7 @@ public class AllNetDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
 
         return new DxRating
         {
-            Nickname  = (await GetUserPreview(id)).Username,
+            Nickname  = await FetchNickname(id),
             OldScores = b35,
             NewScores = b15
         };
@@ -76,7 +78,7 @@ public class AllNetDataFetcher(SongDb<MaiMaiSong> songDb) : DataFetcher(songDb)
         var scores = await GetPolicy("GetScores").ExecuteAsync(async () => await GetScores(id));
 
         // 昵称不在本地缓存里，要额外请求一次 GM 接口
-        return ((await GetUserPreview(id)).Username, scores);
+        return (await FetchNickname(id), scores);
     }
 
     public static async Task<bool> Logout(int userId)

@@ -34,7 +34,7 @@ public sealed record Ma2SlideSegmentData(
     double WaitMs,
     double ShootMs,
     bool IsBreak,
-    bool IsChain);
+    bool IsChain, int EventId = -1);
 
 public sealed record Ma2ParsedNote(
     int Index,
@@ -64,7 +64,13 @@ public sealed record Ma2ParsedNote(
     bool HideStarHead = false,
     int WaitTicks = 0,
     int ShootTicks = 0,
-    int Beat = 1);
+    int Beat = 1,
+    int EventId = -1,
+    int? HeadId = null)
+{
+    public int[] EventIds => EventId < 0 ? [Index] : Kind != "slide" ? [EventId] :
+        [.. new[] { HeadId }.OfType<int>(), .. SlideSegments!.Select(s => s.EventId)];
+}
 
 public sealed class Ma2ParsedChart
 {
@@ -128,6 +134,7 @@ public sealed class Ma2ParsedChart
 
     public int GetBeatAtTick(long absTick, int? measureIndex = null)
     {
+        if (RawChart.Document is { } doc && absTick >= 0) return doc.Clock.Position(absTick).Beat;
         var mIdx = measureIndex ?? GetMeasureAtTick(absTick);
         if (Measures.Count > 0 && mIdx >= 0 && mIdx < Measures.Count)
         {
@@ -167,7 +174,13 @@ public sealed record Ma2PassageSelection(
     string Label,
     string RangeDisplay,
     string MatchedRule,
-    IReadOnlyList<Ma2ParsedNote> Notes);
+    IReadOnlyList<Ma2ParsedNote> Notes)
+{
+    public int Page { get; init; } = 1;
+    public int Pages { get; init; } = 1;
+    public int[] PreviousGroup { get; init; } = [];
+    public int[] NextGroup { get; init; } = [];
+}
 
 public sealed record Ma2SolvedNote(
     Ma2ParsedNote Note,
@@ -175,11 +188,17 @@ public sealed record Ma2SolvedNote(
     string? HeadHand,
     bool IsGap,
     string? SolverMethod = null,
-    bool IsSweepContinuation = false);
+    bool IsSweepContinuation = false)
+{
+    public bool HeadGap => Note.Kind == "slide" && !Note.HideStarHead && string.IsNullOrEmpty(HeadHand);
+    public bool BodyGap => string.IsNullOrEmpty(Hand);
+}
 
 public sealed class Ma2SolveOptions
 {
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(4.5);
+    public double MaxPrefixSeconds { get; init; } = 16;
+    public int MaxPrefixNotes { get; init; } = 160;
     public double WarmupSeconds { get; init; } = 2.5;
     public int BeamWidth { get; init; } = 48;
     public int VerificationCandidates { get; init; } = 4;
@@ -220,14 +239,7 @@ public static partial class Ma2ToMaiPlayAdapter
 
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    private static readonly string[] OfficialSlideShapes =
-    [
-        "SI_", "SCL", "SCR", "SV_", "SLL", "SLR", "SUL", "SUR", "SXL", "SXR", "SSL", "SSR", "SF_"
-    ];
-
-    // -------------------------------------------------------------------------
-    // 1. Exact .ma2 Parser (BPM_DEF/BPM + MET_DEF/MET + all note/slide opcodes)
-    // -------------------------------------------------------------------------
+    // MA2 documents are projected once into the guide's legacy note model.
 
     public static Ma2ParsedChart? TryLoadChart(
         Ma2ChartCatalog catalog,
@@ -237,287 +249,24 @@ public static partial class Ma2ToMaiPlayAdapter
         out Ma2ManifestChart? manifestChart)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        manifestSong = null;
-        manifestChart = null;
-        if (!catalog.IsAvailable || !catalog.SongsById.TryGetValue(songId, out manifestSong))
-        {
-            return null;
-        }
-
-        manifestChart = manifestSong.Charts.FirstOrDefault(c => c.DiffIdx == diffIdx && c.IsEnable);
-        if (manifestChart is null || string.IsNullOrWhiteSpace(manifestChart.File))
-        {
-            return null;
-        }
-
-        // Reuse Ma2ChartCatalog's chart loading when possible; read raw text for MET_DEF/MET fidelity.
-        var rawText = TryReadCatalogChartText(catalog, manifestChart);
-        if (!string.IsNullOrWhiteSpace(rawText))
-        {
-            return ParseMa2(rawText);
-        }
-
-        var fallback = catalog.LoadChart(songId, diffIdx, out manifestSong, out manifestChart);
-        return fallback is not null ? FromMa2Chart(fallback) : null;
+        var raw = catalog.LoadChart(songId, diffIdx, out manifestSong, out manifestChart);
+        return raw == null ? null : FromMa2Chart(raw);
     }
 
-    private static string? TryReadCatalogChartText(Ma2ChartCatalog catalog, Ma2ManifestChart manifestChart)
-    {
-        try
-        {
-            var field = typeof(Ma2ChartCatalog).GetField("_resolvedRoot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            var root = field?.GetValue(catalog) as string;
-            if (string.IsNullOrWhiteSpace(root)) return null;
-            var fullPath = Path.Combine(root, manifestChart.File.Replace('/', Path.DirectorySeparatorChar));
-            return File.Exists(fullPath) ? File.ReadAllText(fullPath) : null;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    public static Ma2ParsedChart ParseMa2(string text) => FromDocument(Ma2Document.Parse(text));
 
-    public static Ma2ParsedChart ParseMa2(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return new Ma2ParsedChart();
-        }
-
-        var resolution = 384;
-        var defaultBpm = 120.0;
-        var defaultMetDen = 4;
-        var defaultMetNum = 4;
-
-        var bpmPoints = new List<Ma2BpmPoint>();
-        var meterPoints = new List<Ma2MeterPoint>();
-        var rawTaps = new List<Ma2TapNote>();
-        var rawHolds = new List<Ma2HoldNote>();
-        var rawStars = new List<Ma2StarHead>();
-        var rawTouches = new List<Ma2TouchNote>();
-        var rawSlides = new List<(long AbsTick, int Bar, int Tick, int StartBtn, int EndBtn, int WaitTicks, int ShootTicks, string Shape, bool IsBreak, bool IsChain)>();
-
-        long maxTick = 0;
-
-        using var reader = new StringReader(text);
-        while (reader.ReadLine() is { } line)
-        {
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            var parts = line.Split('\t');
-            if (parts.Length < 2) continue;
-
-            var op = parts[0].Trim().ToUpperInvariant();
-            switch (op)
-            {
-                case "RESOLUTION":
-                    if (int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var res) && res > 0)
-                        resolution = res;
-                    break;
-
-                case "BPM_DEF":
-                    if (TryParseDouble(parts[1], out var defBpm) && defBpm > 0)
-                        defaultBpm = defBpm;
-                    break;
-
-                case "MET_DEF":
-                    if (parts.Length >= 3 &&
-                        int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mDefA) &&
-                        int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mDefB) &&
-                        mDefA > 0 && mDefB > 0)
-                    {
-                        (defaultMetDen, defaultMetNum) = NormalizeMeterPair(mDefA, mDefB);
-                    }
-                    break;
-
-                case "BPM":
-                    if (parts.Length >= 4 &&
-                        int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var bpmBar) &&
-                        int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var bpmTick) &&
-                        TryParseDouble(parts[3], out var bpmVal) &&
-                        bpmVal > 0)
-                    {
-                        var abs = (long)bpmBar * resolution + bpmTick;
-                        bpmPoints.Add(new Ma2BpmPoint(abs, bpmBar, bpmTick, bpmVal));
-                    }
-                    break;
-
-                case "MET":
-                    if (parts.Length >= 5 &&
-                        int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var metBar) &&
-                        int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var metTick) &&
-                        int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var metA) &&
-                        int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var metB) &&
-                        metA > 0 && metB > 0)
-                    {
-                        var (den, num) = NormalizeMeterPair(metA, metB);
-                        var abs = (long)metBar * resolution + metTick;
-                        meterPoints.Add(new Ma2MeterPoint(abs, metBar, metTick, den, num));
-                    }
-                    break;
-
-                case "TAP":
-                case "NMTAP":
-                case "BRK":
-                case "BRTAP":
-                case "XTP":
-                case "EXTAP":
-                case "BXT":
-                case "BXTAP":
-                    if (parts.Length >= 4 && TryParseBarTickPos(parts, resolution, out var tBar, out var tTick, out var tAbs, out var tBtn))
-                    {
-                        var isBreak = op is "BRK" or "BRTAP" or "BXT" or "BXTAP";
-                        var isEx = op is "XTP" or "EXTAP" or "BXT" or "BXTAP";
-                        rawTaps.Add(new Ma2TapNote(tAbs, tBar, tTick, tBtn, isBreak, isEx));
-                        if (tAbs > maxTick) maxTick = tAbs;
-                    }
-                    break;
-
-                case "HLD":
-                case "NMHLD":
-                case "XHO":
-                case "EXHLD":
-                case "BRH":
-                case "BRHLD":
-                case "BXH":
-                case "BXHLD":
-                    if (parts.Length >= 5 &&
-                        TryParseBarTickPos(parts, resolution, out var hBar, out var hTick, out var hAbs, out var hBtn) &&
-                        int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hDur))
-                    {
-                        hDur = Math.Max(0, hDur);
-                        var isBreak = op is "BRH" or "BRHLD" or "BXH" or "BXHLD";
-                        var isEx = op is "XHO" or "EXHLD" or "BXH" or "BXHLD";
-                        rawHolds.Add(new Ma2HoldNote(hAbs, hBar, hTick, hBtn, hDur, isBreak, isEx));
-                        if (hAbs + hDur > maxTick) maxTick = hAbs + hDur;
-                    }
-                    break;
-
-                case "STR":
-                case "NMSTR":
-                case "BST":
-                case "BRSTR":
-                case "XST":
-                case "EXSTR":
-                case "BXS":
-                case "BXSTR":
-                    if (parts.Length >= 4 && TryParseBarTickPos(parts, resolution, out var sBar, out var sTick, out var sAbs, out var sBtn))
-                    {
-                        var isBreak = op is "BST" or "BRSTR" or "BXS" or "BXSTR";
-                        var isEx = op is "XST" or "EXSTR" or "BXS" or "BXSTR";
-                        rawStars.Add(new Ma2StarHead(sAbs, sBar, sTick, sBtn, isBreak, isEx));
-                        if (sAbs > maxTick) maxTick = sAbs;
-                    }
-                    break;
-
-                case "TTP":
-                case "NMTTP":
-                    if (parts.Length >= 6 &&
-                        TryParseBarTickPos(parts, resolution, out var ttBar, out var ttTick, out var ttAbs, out var ttBtn))
-                    {
-                        var group = parts[4].Trim().ToUpperInvariant();
-                        var fw = parts[5].Trim() == "1";
-                        rawTouches.Add(new Ma2TouchNote(ttAbs, ttBar, ttTick, group, ttBtn, 0, fw));
-                        if (ttAbs > maxTick) maxTick = ttAbs;
-                    }
-                    break;
-
-                case "THO":
-                case "NMTHO":
-                    if (parts.Length >= 7 &&
-                        TryParseBarTickPos(parts, resolution, out var thBar, out var thTick, out var thAbs, out var thBtn) &&
-                        int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var thDur))
-                    {
-                        thDur = Math.Max(0, thDur);
-                        var group = parts[5].Trim().ToUpperInvariant();
-                        var fw = parts[6].Trim() == "1";
-                        rawTouches.Add(new Ma2TouchNote(thAbs, thBar, thTick, group, thBtn, thDur, fw));
-                        if (thAbs + thDur > maxTick) maxTick = thAbs + thDur;
-                    }
-                    break;
-
-                default:
-                    if (TryParseSlideOpcode(op, out var shape, out var isBreakSlide, out var isChain) &&
-                        parts.Length >= 7 &&
-                        TryParseBarTickPos(parts, resolution, out var slBar, out var slTick, out var slAbs, out var slStart) &&
-                        int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var waitTicks) &&
-                        int.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out var shootTicks) &&
-                        int.TryParse(parts[6], NumberStyles.Integer, CultureInfo.InvariantCulture, out var endPos))
-                    {
-                        waitTicks = Math.Max(0, waitTicks);
-                        shootTicks = Math.Max(1, shootTicks);
-                        var endBtn = ((endPos % 8) + 8) % 8 + 1;
-                        rawSlides.Add((slAbs, slBar, slTick, slStart, endBtn, waitTicks, shootTicks, shape, isBreakSlide, isChain));
-                        if (slAbs + waitTicks + shootTicks > maxTick) maxTick = slAbs + waitTicks + shootTicks;
-                    }
-                    break;
-            }
-        }
-
-        bpmPoints = bpmPoints
-            .OrderBy(b => b.AbsTick)
-            .GroupBy(b => b.AbsTick)
-            .Select(g => g.Last())
-            .ToList();
-        if (bpmPoints.Count == 0)
-        {
-            bpmPoints.Add(new Ma2BpmPoint(0, 0, 0, defaultBpm));
-        }
-
-        meterPoints = meterPoints
-            .OrderBy(m => m.AbsTick)
-            .GroupBy(m => m.AbsTick)
-            .Select(g => g.Last())
-            .ToList();
-        if (meterPoints.Count == 0)
-        {
-            meterPoints.Add(new Ma2MeterPoint(0, 0, 0, defaultMetDen, defaultMetNum));
-        }
-        else if (meterPoints[0].AbsTick > 0)
-        {
-            meterPoints.Insert(0, new Ma2MeterPoint(0, 0, 0, defaultMetDen, defaultMetNum));
-        }
-
-        var tmpChart = new Ma2Chart
-        {
-            Resolution = resolution,
-            DefaultBpm = defaultBpm,
-            BpmPoints = bpmPoints
-        };
-
-        var slides = new List<Ma2SlideBody>(rawSlides.Count);
-        foreach (var s in rawSlides)
-        {
-            var waitMs = Math.Round(tmpChart.SpanMs(s.AbsTick, s.WaitTicks), 3);
-            var shootMs = Math.Round(tmpChart.SpanMs(s.AbsTick + s.WaitTicks, s.ShootTicks), 3);
-            var effBpm = tmpChart.GetBpmAtTick(s.AbsTick + s.WaitTicks);
-            slides.Add(new Ma2SlideBody(
-                s.AbsTick, s.Bar, s.Tick, s.StartBtn, s.EndBtn,
-                s.WaitTicks, s.ShootTicks, s.Shape, s.IsBreak, s.IsChain,
-                waitMs, shootMs, effBpm));
-        }
-
-        var totalBars = (int)(maxTick / resolution) + 1;
-        var durationMs = Math.Round(tmpChart.TickToMs(maxTick), 2);
-        var rawChart = new Ma2Chart
-        {
-            Resolution = resolution,
-            DefaultBpm = defaultBpm,
-            BpmPoints = bpmPoints,
-            Taps = rawTaps,
-            Holds = rawHolds,
-            Stars = rawStars,
-            Touches = rawTouches,
-            Slides = slides,
-            TotalBars = totalBars,
-            DurationSec = Math.Round(durationMs / 1000.0, 1)
-        };
-
-        return BuildParsedChart(rawChart, meterPoints, maxTick, durationMs);
-    }
+    public static Ma2ParsedChart FromDocument(Ma2Document document) => FromMa2Chart(Ma2ChartParser.Project(document));
 
     public static Ma2ParsedChart FromMa2Chart(Ma2Chart rawChart)
     {
         ArgumentNullException.ThrowIfNull(rawChart);
+        if (rawChart.Document is { } doc)
+        {
+            var r = doc.Header.Resolution;
+            var meters = doc.Clock.EffectiveMeters.Select(m => new Ma2MeterPoint(m.AbsTick,
+                (int)(m.AbsTick / r), (int)(m.AbsTick % r), m.Value.Denominator, m.Value.Numerator)).ToList();
+            return BuildParsedChart(rawChart, meters, doc.LastTick, Math.Round(doc.Clock.TickToMs(doc.LastTick), 2));
+        }
         var maxTick = Math.Max(0L, (long)Math.Max(0, rawChart.TotalBars - 1) * rawChart.Resolution);
         foreach (var n in rawChart.Taps) maxTick = Math.Max(maxTick, n.AbsTick);
         foreach (var n in rawChart.Holds) maxTick = Math.Max(maxTick, n.AbsTick + n.DurationTicks);
@@ -536,7 +285,8 @@ public static partial class Ma2ToMaiPlayAdapter
         long maxTick,
         double durationMs)
     {
-        var measures = BuildMeasureBoundaries(rawChart, meterPoints, maxTick);
+        var measures = rawChart.Document?.Clock.Measures(Math.Max(maxTick, rawChart.Resolution)).ToList()
+            ?? BuildMeasureBoundaries(rawChart, meterPoints, maxTick);
         var parsed = new Ma2ParsedChart
         {
             Resolution = rawChart.Resolution,
@@ -554,50 +304,9 @@ public static partial class Ma2ToMaiPlayAdapter
         var maxBpm = rawChart.BpmPoints.Count > 0 ? rawChart.BpmPoints.Max(b => b.Bpm) : rawChart.DefaultBpm;
         var mainBpm = ComputeMainBpm(rawChart, maxTick);
 
-        // Chain CN* slides onto parent non-chain slides
-        var nonChainSlides = rawChart.Slides.Where(s => !s.IsChain).OrderBy(s => s.AbsTick).ThenBy(s => s.StartButton).ToList();
-        var chainSlides = rawChart.Slides.Where(s => s.IsChain).OrderBy(s => s.AbsTick).ThenBy(s => s.StartButton).ToList();
-
-        var chainLookup = new Dictionary<(long Tick, int Btn), Queue<Ma2SlideBody>>();
-        foreach (var cs in chainSlides)
-        {
-            var key = (cs.AbsTick, cs.StartButton);
-            if (!chainLookup.TryGetValue(key, out var q)) chainLookup[key] = q = new Queue<Ma2SlideBody>();
-            q.Enqueue(cs);
-        }
-
-        var slideChains = new List<(Ma2SlideBody Head, List<Ma2SlideBody> Tail)>(nonChainSlides.Count);
-        foreach (var head in nonChainSlides)
-        {
-            var tail = new List<Ma2SlideBody>();
-            var curEndTick = head.AbsTick + head.WaitTicks + head.ShootTicks;
-            var curEndBtn = head.EndButton;
-            while (TryDequeueChain(chainLookup, curEndTick, curEndBtn, out var next))
-            {
-                tail.Add(next);
-                curEndTick = next.AbsTick + next.WaitTicks + next.ShootTicks;
-                curEndBtn = next.EndButton;
-            }
-
-            slideChains.Add((head, tail));
-        }
-
-        // Handle any orphan CN* slides gracefully (so no slide data is ever dropped)
-        foreach (var q in chainLookup.Values)
-        {
-            while (q.Count > 0)
-            {
-                var orphan = q.Dequeue();
-                slideChains.Add((orphan, []));
-            }
-        }
-
-        // Index star heads by (AbsTick, Button)
-        var starMap = new Dictionary<(long Tick, int Btn), Ma2StarHead>();
-        foreach (var st in rawChart.Stars)
-        {
-            starMap[(st.AbsTick, st.Button)] = st;
-        }
+        var slideChains = Ma2ChartParser.BuildSlideChains(rawChart);
+        var starMap = rawChart.Stars.GroupBy(s => (s.AbsTick, s.Button)).Where(g => g.Count() == 1)
+            .ToDictionary(g => g.Key, g => g.Single());
 
         var draftNotes = new List<Ma2ParsedNote>(
             rawChart.Taps.Count + rawChart.Holds.Count + rawChart.Touches.Count + rawChart.Stars.Count + slideChains.Count);
@@ -621,7 +330,7 @@ public static partial class Ma2ToMaiPlayAdapter
                 IsBreak: t.IsBreak,
                 IsEx: t.IsEx,
                 IsEach: false,
-                Beat: parsed.GetBeatAtTick(t.AbsTick, measure)));
+                Beat: parsed.GetBeatAtTick(t.AbsTick, measure), EventId: t.EventId));
         }
 
         foreach (var h in rawChart.Holds)
@@ -644,7 +353,7 @@ public static partial class Ma2ToMaiPlayAdapter
                 IsBreak: h.IsBreak,
                 IsEx: h.IsEx,
                 IsEach: false,
-                Beat: parsed.GetBeatAtTick(h.AbsTick, measure)));
+                Beat: parsed.GetBeatAtTick(h.AbsTick, measure), EventId: h.EventId));
         }
 
         foreach (var tt in rawChart.Touches)
@@ -669,14 +378,15 @@ public static partial class Ma2ToMaiPlayAdapter
                 IsEx: false,
                 IsEach: false,
                 HasFirework: tt.HasFirework,
-                Beat: parsed.GetBeatAtTick(tt.AbsTick, measure)));
+                Beat: parsed.GetBeatAtTick(tt.AbsTick, measure), EventId: tt.EventId));
         }
 
         var usedStars = new HashSet<(long Tick, int Btn)>();
         var slidesByHead = slideChains.GroupBy(sc => (sc.Head.AbsTick, sc.Head.StartButton));
         foreach (var group in slidesByHead)
         {
-            var hasStar = starMap.TryGetValue(group.Key, out var star);
+            var hasStar = starMap.TryGetValue(group.Key, out var star) &&
+                (rawChart.Document == null || group.Any(branch => branch.Head.HeadId == star.EventId));
             if (hasStar) usedStars.Add(group.Key);
 
             var branchIndex = 0;
@@ -686,7 +396,7 @@ public static partial class Ma2ToMaiPlayAdapter
                 var slideStartTick = head.AbsTick + head.WaitTicks;
                 var totalShootTicks = head.ShootTicks + tail.Sum(x => x.ShootTicks);
                 var slideStartMs = Math.Round(rawChart.TickToMs(slideStartTick), 2);
-                var slideEndMs = Math.Round(rawChart.TickToMs(slideStartTick + totalShootTicks), 2);
+                var slideEndMs = Math.Round(rawChart.TickToMs(slideStartTick + totalShootTicks + tail.Sum(x => x.WaitTicks)), 2);
 
                 var segments = new List<Ma2SlideSegmentData>(1 + tail.Count)
                 {
@@ -732,7 +442,7 @@ public static partial class Ma2ToMaiPlayAdapter
                     HideStarHead: hideHead,
                     WaitTicks: head.WaitTicks,
                     ShootTicks: totalShootTicks,
-                    Beat: parsed.GetBeatAtTick(head.AbsTick, measure)));
+                    Beat: parsed.GetBeatAtTick(head.AbsTick, measure), EventId: head.EventId, HeadId: head.HeadId));
 
                 branchIndex++;
             }
@@ -759,7 +469,7 @@ public static partial class Ma2ToMaiPlayAdapter
                 IsBreak: st.IsBreak,
                 IsEx: st.IsEx,
                 IsEach: false,
-                Beat: parsed.GetBeatAtTick(st.AbsTick, measure)));
+                Beat: parsed.GetBeatAtTick(st.AbsTick, measure), EventId: st.EventId));
         }
 
         // Sort deterministically & compute Each flags
@@ -773,7 +483,8 @@ public static partial class Ma2ToMaiPlayAdapter
             if (cmp != 0) return cmp;
             cmp = string.CompareOrdinal(a.Key, b.Key);
             if (cmp != 0) return cmp;
-            return (a.SlideEndButton ?? 0).CompareTo(b.SlideEndButton ?? 0);
+            cmp = (a.SlideEndButton ?? 0).CompareTo(b.SlideEndButton ?? 0);
+            return cmp != 0 ? cmp : a.EventId.CompareTo(b.EventId);
         });
 
         var headCountByTick = new Dictionary<long, int>();
@@ -981,12 +692,30 @@ public static partial class Ma2ToMaiPlayAdapter
         }
 
         // Spins / rotations
-        if (ContainsAny(kw, "转圈", "加速圈", "变速圈", "大风车", "spin", "rotation"))
+        if (ContainsAny(kw, "转圈", "加速圈", "减速圈", "变速圈", "非匀速圈", "不匀速圈", "大风车", "spin", "rotation"))
         {
-            var geom = Ma2ChartParser.AnalyzeGeometricPatterns(chart.RawChart);
-            var targetTick = ContainsAny(kw, "加速", "变速") && geom.BestAccelSpinStartTick >= 0
-                ? geom.BestAccelSpinStartTick
-                : (geom.LongestSpinStartTick >= 0 ? geom.LongestSpinStartTick : geom.BestAccelSpinStartTick);
+            var speedingUp = ContainsAny(kw, "加速", "accel_spin");
+            var slowingDown = ContainsAny(kw, "减速", "decel_spin");
+            var change = speedingUp || slowingDown || ContainsAny(kw, "变速", "非匀速", "不匀速");
+            if (chart.RawChart.Document is { } doc)
+            {
+                if (change)
+                {
+                    var selector = speedingUp ? "加速圈" : slowingDown ? "减速圈" : "变速圈";
+                    var range = MaiMaiChartGuideCompiler.ResolveRange(doc, selector);
+                    return range.Evidence != null ? SelectEvidence(chart, range.Evidence) :
+                        new(0, 0, 0, 0, "未定位变速段", "", range.Status == EvidenceStatus.NoMatch ? "no_match" : "partial", []);
+                }
+                var target = Ma2Matcher.MatchChart(doc, new(PatternPreset.SpinFamily)).Items
+                    .OrderByDescending(p => p.Geometry[0].StepCount).FirstOrDefault();
+                if (target != null)
+                {
+                    var start = Math.Max(0, chart.TickToMs(target.StartTick) - 5);
+                    return FinalizeSelection(chart, start, start + windowMs, "转圈段", "keyword:转圈", clampByDensity: true);
+                }
+            }
+            if (change) return new(0, 0, 0, 0, "未定位变速段", "", "unsupported", []);
+            var targetTick = Ma2ChartParser.AnalyzeGeometricPatterns(chart.RawChart).LongestSpinStartTick;
             if (targetTick >= 0)
             {
                 var startMs = Math.Max(0, chart.TickToMs(targetTick) - 5.0);
@@ -1089,6 +818,19 @@ public static partial class Ma2ToMaiPlayAdapter
         var (bestS, bestE) = FindBestScoredWindow(chart, 0, durMs, windowMs, n =>
             1.0 + (n.IsBreak || n.SlideIsBreak ? 1.8 : 0.0) + (n.Kind == "slide" ? 1.4 : 0.0) + (n.IsEach ? 0.5 : 0.0));
         return FinalizeSelection(chart, bestS, bestE, label, ruleName, clampByDensity: true);
+    }
+
+    public static Ma2PassageSelection SelectEvidence(Ma2ParsedChart chart, PatternEvidence evidence)
+    {
+        var doc = chart.RawChart.Document;
+        if (doc == null || doc.Key != evidence.Chart || doc.SourceHash != evidence.SourceHash)
+            throw new InvalidOperationException("Stale evidence");
+        var start = chart.TickToMs(evidence.StartTick);
+        var end = chart.TickToMs(evidence.EndTick);
+        var notes = chart.Notes.Where(n => n.AbsTick >= evidence.StartTick && n.AbsTick <= evidence.EndTick).ToList();
+        return new(start, end, chart.GetMeasureAtTick(evidence.StartTick), chart.GetMeasureAtTick(evidence.EndTick),
+            evidence.PlanVersion, $"{FormatMinSecTenth(start)} - {FormatMinSecTenth(end)}",
+            $"evidence:{evidence.EvidenceId}", notes);
     }
 
     private static (double StartMs, double EndMs) FindBestScoredWindow(
@@ -1372,6 +1114,7 @@ public static partial class Ma2ToMaiPlayAdapter
 
     private static bool IsAtBeatBoundary(Ma2ParsedChart chart, Ma2ParsedNote note)
     {
+        if (chart.RawChart.Document is { } doc) return doc.Clock.Position(note.AbsTick).BeatOffset.Numerator == 0;
         if (chart.Measures.Count > 0 && note.Measure >= 0 && note.Measure < chart.Measures.Count)
         {
             var m = chart.Measures[note.Measure];
@@ -1575,6 +1318,12 @@ public static partial class Ma2ToMaiPlayAdapter
 
         var warmupMs = Math.Max(0.0, warmupSeconds) * 1000.0;
         var originChartMs = Math.Max(0.0, selection.StartMs - warmupMs);
+        // Include the original head of any hold, deferred launch or chain crossing the cut.
+        for (var i = parsedChart.Notes.Count - 1; i >= 0; i--)
+        {
+            var note = parsedChart.Notes[i];
+            if (note.TimeMs < originChartMs && note.EndMs > originChartMs) originChartMs = note.TimeMs;
+        }
         var targetIndices = new HashSet<int>(selection.Notes.Select(n => n.Index));
 
         var sliceNotes = parsedChart.Notes
@@ -1811,11 +1560,22 @@ public static partial class Ma2ToMaiPlayAdapter
         try
         {
             slice = BuildMaiPlaySlice(parsedChart, selection, options.WarmupSeconds);
+            if (selection.StartMs - slice.OriginChartMs > options.MaxPrefixSeconds * 1000 ||
+                slice.NoteIdMap.Count - selection.Notes.Count > options.MaxPrefixNotes)
+                return BuildLosslessFallback(parsedChart, selection, sw.Elapsed.TotalMilliseconds, false,
+                    "跨段长条或滑条需要的预热超出预算，保留原谱时间轴");
+            if (parsedChart.RawChart.Document is { } doc && doc.Diagnostics.Any(d =>
+                d.Affects != Ma2Domain.None && (d.Affects != Ma2Domain.Slides ||
+                    doc.Events.Any(e => e.SourceLine == d.SourceLine &&
+                        doc.Clock.TickToMs(e.AbsTick) <= selection.EndMs + 1 &&
+                        doc.Clock.TickToMs(e.AbsTick + e.DurationTicks) >= slice.OriginChartMs - 1))))
+                return BuildLosslessFallback(parsedChart, selection, sw.Elapsed.TotalMilliseconds, false,
+                    "原谱事件或滑条前驱不明确，保留原谱时间轴");
         }
         catch (Exception ex)
         {
             Logger.Warn(ex, "Failed to build MaiPlay slice for passage {0}; falling back to lossless timeline", selection.RangeDisplay);
-            return BuildLosslessFallback(parsedChart, selection, sw.Elapsed.TotalMilliseconds, timedOut: false, $"谱面切片转换失败：{ex.Message}");
+            return BuildLosslessFallback(parsedChart, selection, sw.Elapsed.TotalMilliseconds, timedOut: false, "谱面切片转换失败");
         }
 
         var plannerOptions = new HumanPlannerOptions
@@ -1837,6 +1597,7 @@ public static partial class Ma2ToMaiPlayAdapter
             var token = timeoutCts.Token;
             solveTask = Task.Run(() => plannerFunc(slice.Chart, plannerOptions, token), token);
             plan = await solveTask.WaitAsync(waitBudget, cancellationToken).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
             timeoutCts.Dispose();
         }
         catch (TimeoutException)
@@ -1863,7 +1624,7 @@ public static partial class Ma2ToMaiPlayAdapter
             TryCancelAndDeferDispose(solveTask, timeoutCts);
             Logger.Warn(ex, "HumanPlanner threw {0} on passage {1}; falling back to lossless timeline",
                 ex.GetType().Name, selection.RangeDisplay);
-            return BuildLosslessFallback(parsedChart, selection, sw.Elapsed.TotalMilliseconds, timedOut: false, $"求解异常：{ex.Message}");
+            return BuildLosslessFallback(parsedChart, selection, sw.Elapsed.TotalMilliseconds, timedOut: false, "求解异常，保留原谱时间轴");
         }
 
         return MapPlanToSolvedPassage(parsedChart, selection, slice, plan, sw.Elapsed.TotalMilliseconds);
@@ -1929,7 +1690,7 @@ public static partial class Ma2ToMaiPlayAdapter
             if (note.Kind == "slide")
             {
                 string? headHand = null;
-                var headGap = false;
+                var headGap = !note.HideStarHead;
                 if (!note.HideStarHead && slice.TargetHeadIds.TryGetValue(note.Index, out var headChartId))
                 {
                     (headHand, headGap, _, _) = ResolveChartNoteHand(headChartId, strokesByNote, coveredByDemand, gapIds, missedOrBadIds);
@@ -1944,6 +1705,7 @@ public static partial class Ma2ToMaiPlayAdapter
                     (slideHand, slideGap, slideMethod, isSweep) = ResolveChartNoteHand(slideChartId, strokesByNote, coveredByDemand, gapIds, missedOrBadIds);
                 }
 
+                headGap |= !note.HideStarHead && string.IsNullOrEmpty(headHand);
                 // If slide body has an unsolvable gap -> honest blanking!
                 var isGap = slideGap || string.IsNullOrEmpty(slideHand);
                 var effectiveHand = isGap ? "" : slideHand;
@@ -1954,13 +1716,13 @@ public static partial class Ma2ToMaiPlayAdapter
                 }
 
                 if (isGap || headGap) targetGapCount++;
-                if (!isGap) solvedCount++;
+                if (!isGap && !headGap) solvedCount++;
 
                 solvedNotes.Add(new Ma2SolvedNote(
                     Note: note,
                     Hand: effectiveHand,
                     HeadHand: headGap ? "" : headHand,
-                    IsGap: isGap,
+                    IsGap: isGap || headGap,
                     SolverMethod: slideMethod,
                     IsSweepContinuation: isSweep));
             }
@@ -2010,12 +1772,7 @@ public static partial class Ma2ToMaiPlayAdapter
                 .Select(sn => sn with { Hand = "", HeadHand = sn.Note.Kind == "slide" ? "" : null, IsGap = true })
                 .ToList();
         }
-        else if ((plan.IsSolved || (plan.IsExecutable && plan.Gaps.Count == 0)) && targetGapCount == 0)
-        {
-            tier = Ma2ConfidenceTier.Verified240Hz;
-            solverBadge = "参考手序 · 240Hz 验证";
-        }
-        else if (targetGapCount == 0 && plan.Diagnostics?.Movement.Collisions.Count == 0)
+        else if (plan.IsSolved && targetGapCount == 0 && plan.Diagnostics?.Movement.Collisions.Count == 0)
         {
             tier = Ma2ConfidenceTier.Verified240Hz;
             solverBadge = "参考手序 · 240Hz 验证";
@@ -2035,7 +1792,7 @@ public static partial class Ma2ToMaiPlayAdapter
             ConfidenceTier: tier,
             SolverBadge: solverBadge,
             TechniqueTags: tags,
-            GapCount: targetGapCount,
+            GapCount: solvedNotes.Count(n => n.IsGap),
             SolvedNoteCount: tier == Ma2ConfidenceTier.LosslessTimelineOnly ? 0 : solvedCount,
             TotalTargetNotes: total,
             ElapsedMs: Math.Round(elapsedMs, 1),
@@ -2426,78 +2183,6 @@ public static partial class Ma2ToMaiPlayAdapter
     // Helpers
     // -------------------------------------------------------------------------
 
-    private static (int Denominator, int Numerator) NormalizeMeterPair(int a, int b)
-    {
-        // Official SEGA .ma2 MET is <den> <num> where <den> is typically 4, 8, 12, 16, 24, 32
-        // (e.g. "4 2" = 2/4, "4 6" = 6/4, "8 6" = 6/8, "12 11" = 11/12, "16 13" = 13/16).
-        // Some charts (e.g. 10288_03.ma2 "2 4", 11232_03.ma2 "3 4") write "<num> <den>" instead.
-        if (IsStandardMeterDenominator(a)) return (a, b);
-        if (IsStandardMeterDenominator(b)) return (b, a);
-        if (IsPowerOfTwo(a)) return (a, b);
-        if (IsPowerOfTwo(b)) return (b, a);
-        return (4, Math.Clamp(b, 1, 16));
-    }
-
-    private static bool IsStandardMeterDenominator(int n) => n is 4 or 8 or 12 or 16 or 24 or 32;
-
-    private static bool IsPowerOfTwo(int n) => n > 0 && (n & (n - 1)) == 0;
-
-    private static bool TryParseBarTickPos(string[] parts, int resolution, out int bar, out int tick, out long absTick, out int button)
-    {
-        bar = tick = button = 0;
-        absTick = 0;
-        if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out bar) ||
-            !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out tick) ||
-            !int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var pos))
-        {
-            return false;
-        }
-
-        absTick = (long)bar * resolution + tick;
-        button = ((pos % 8) + 8) % 8 + 1;
-        return true;
-    }
-
-    private static bool TryParseDouble(string s, out double value) =>
-        double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
-
-    private static bool TryParseSlideOpcode(string op, out string shape, out bool isBreak, out bool isChain)
-    {
-        shape = "";
-        isBreak = false;
-        isChain = false;
-
-        string candidate;
-        if (op.Length == 3)
-        {
-            candidate = op;
-        }
-        else if (op.Length == 5)
-        {
-            var prefix = op[..2];
-            candidate = op[2..];
-            if (prefix == "NM") { }
-            else if (prefix is "BR" or "BX") isBreak = true;
-            else if (prefix == "CN") isChain = true;
-            else if (prefix == "BC") { isBreak = true; isChain = true; }
-            else if (prefix == "EX") { }
-            else return false;
-        }
-        else
-        {
-            return false;
-        }
-
-        candidate = NormalizeMa2SlideOpcode(candidate);
-        if (OfficialSlideShapes.Contains(candidate, StringComparer.Ordinal))
-        {
-            shape = candidate;
-            return true;
-        }
-
-        return false;
-    }
-
     public static string NormalizeMa2SlideOpcode(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return "SI_";
@@ -2514,28 +2199,6 @@ public static partial class Ma2ToMaiPlayAdapter
             "SWF" => "SF_",
             _ => upper
         };
-    }
-
-    private static bool TryDequeueChain(
-        Dictionary<(long Tick, int Btn), Queue<Ma2SlideBody>> lookup,
-        long targetTick,
-        int targetBtn,
-        out Ma2SlideBody next)
-    {
-        for (var delta = 0; delta <= 1; delta++)
-        {
-            foreach (var tick in delta == 0 ? new[] { targetTick } : new[] { targetTick - delta, targetTick + delta })
-            {
-                if (lookup.TryGetValue((tick, targetBtn), out var q) && q.Count > 0)
-                {
-                    next = q.Dequeue();
-                    return true;
-                }
-            }
-        }
-
-        next = null!;
-        return false;
     }
 
     private static string NormalizeTouchArea(string group, int button)
@@ -2565,7 +2228,7 @@ public static partial class Ma2ToMaiPlayAdapter
             WaitMs: body.WaitMs,
             ShootMs: body.ShootMs,
             IsBreak: body.IsBreak,
-            IsChain: body.IsChain);
+            IsChain: body.IsChain, EventId: body.EventId);
     }
 
     private static string BuildSimaiSlideNotation(
