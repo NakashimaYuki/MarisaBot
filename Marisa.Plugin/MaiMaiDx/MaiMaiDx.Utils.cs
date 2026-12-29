@@ -24,6 +24,18 @@ namespace Marisa.Plugin.MaiMaiDx;
 
 public partial class MaiMaiDx
 {
+    private IReadOnlyDictionary<long, Ma2SongIdentity> IndexSongIdentities() =>
+        SongDb.SongList.GroupBy(s => s.Id).Where(g => g.Count() == 1).Select(g => g.Single())
+            .ToDictionary(s => s.Id, s => new Ma2SongIdentity(s.Title, s.Type?.ToUpperInvariant() switch
+            {
+                "SD" => "SD", "DX" => "DX", _ => "unknown"
+            }, s.Version, [.. s.Constants]));
+
+    internal static string ChartSide(ChartKey key) => key.Side switch
+    {
+        BuddySide.Left => "L", BuddySide.Right => "R", BuddySide.Solo => "solo", _ => "unknown"
+    };
+
     private async Task<MessageChain> RenderBest(DxRating b50, string? theme = null)
     {
         foreach (var score in b50.OldScores.Concat(b50.NewScores))

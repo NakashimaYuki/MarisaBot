@@ -24,8 +24,9 @@ public partial class MaiMaiDx :
 {
     public MaiMaiDx()
     {
+        var resources = ResourceManager.ResourcePath;
         SongDb = new SongDb<MaiMaiSong>(
-            ResourceManager.ResourcePath + "/aliases.tsv",
+            resources + "/aliases.tsv",
             ResourceManager.TempPath + "/MaiMaiSongAliasTemp.txt",
             () =>
             {
@@ -38,7 +39,7 @@ public partial class MaiMaiDx :
                 catch
                 {
                     var data = JsonConvert.DeserializeObject<ExpandoObject[]>(
-                        File.ReadAllText(ResourceManager.ResourcePath + "/SongInfo.json")
+                        File.ReadAllText(resources + "/SongInfo.json")
                     ) as dynamic[];
                     return data!.Select(d => new MaiMaiSong(d)).ToList();
                 }
@@ -48,12 +49,15 @@ public partial class MaiMaiDx :
         SongGuessMaker = new SongGuessMaker<MaiMaiSong, MaiMaiDxGuess>(SongDb, song => song.Id <= 100000);
     }
 
+    public override Task BackgroundService(CancellationToken cancellationToken) =>
+        Ma2ChartCatalog.Default.Index.StartAsync(IndexSongIdentities, cancellationToken);
+
     public void Reset()
     {
         ResetCaches();
         RecommendationDifficultyCatalog.Reset();
-        Ma2ChartCatalog.Default.Reset();
         SongDb.Reset();
+        Ma2ChartCatalog.Default.Reset();
         _dataFetchers.Clear();
     }
 
