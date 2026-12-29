@@ -203,7 +203,7 @@ public class VersusQueriesTest
     }
 
     [Test]
-    public void ValidEmptyScopeIsAcceptedForRandomButRejectedForBatch()
+    public void ValidEmptyScopeIsRejectedForBothRandomAndBatch()
     {
         var (randomMessage, randomQueue) = Message("2 empty-scope");
         var (batchMessage, batchQueue) = Message("  empty-scope  ");
@@ -213,15 +213,142 @@ public class VersusQueriesTest
 
         Assert.Multiple(() =>
         {
-            Assert.That(random, Is.Not.Null);
-            Assert.That(random!.Charts, Is.Empty);
-            Assert.That(Replies(randomQueue), Is.Empty);
+            Assert.That(random, Is.Null);
+            Assert.That(Replies(randomQueue), Is.EqualTo(new[] { "没有找到 empty-scope 对应的谱面" }));
             Assert.That(batch, Is.Null);
             Assert.That(Replies(batchQueue), Is.EqualTo(new[] { "没有找到 empty-scope 对应的谱面" }));
         });
         return;
 
         static (VersusScopeSelection<int>? Scope, string? Error) EmptyScope(string _) => (new([], "sort"), null);
+    }
+
+    [TestCase("t+pazolite n 10", "10 t+pazolite")]
+    [TestCase("t+pazolite n10", "10 t+pazolite")]
+    [TestCase("DECO*27 14+ n 5", "5 DECO*27 14+")]
+    [TestCase("Team Grimoire N 5", "5 Team Grimoire")]
+    [TestCase("天界区域5 n 3", "3 天界区域5")]
+    [TestCase("万花筒　n5", "5 万花筒")]
+    [TestCase("t+pazolite n 0", "0 t+pazolite")]
+    public void TryRewriteSuffixRandomRewritesTrailingCountAndPreservesScope(string input, string expected)
+    {
+        Assert.That(VersusQueries.TryRewriteSuffixRandom(input, out var rewritten), Is.True, input);
+        Assert.That(rewritten, Is.EqualTo(expected));
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    [TestCase("n 10")]
+    [TestCase("n10")]
+    [TestCase("n3")]
+    [TestCase("season2")]
+    [TestCase("t+pazolite n")]
+    [TestCase("t+pazolite n -5")]
+    [TestCase("t+pazolite n １")]
+    public void TryRewriteSuffixRandomRejectsPrefixAndNonSuffixInputs(string input)
+    {
+        Assert.That(VersusQueries.TryRewriteSuffixRandom(input, out var rewritten), Is.False, input);
+        Assert.That(rewritten, Is.Empty);
+    }
+
+    [Test]
+    public void BatchTriggerGuardsCompactSongAliasesWhileKeepingSpacedAndCompactScopes()
+    {
+        var scopeCalls = new List<string>();
+        bool ValidCompactScope(string s)
+        {
+            scopeCalls.Add(s);
+            return s is "14+" or "彩代" or "aka";
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(VersusCommands.BatchTrigger(Message("b").Message, ValidCompactScope), Is.True);
+            Assert.That(VersusCommands.BatchTrigger(Message("b t+pazolite").Message, ValidCompactScope), Is.True);
+            Assert.That(VersusCommands.BatchTrigger(Message("B 削除").Message, ValidCompactScope), Is.True);
+            Assert.That(VersusCommands.BatchTrigger(Message("b14+").Message, ValidCompactScope), Is.True);
+            Assert.That(VersusCommands.BatchTrigger(Message("b彩代").Message, ValidCompactScope), Is.True);
+            Assert.That(VersusCommands.BatchTrigger(Message("baka").Message, ValidCompactScope, q => q == "baka"), Is.False);
+            Assert.That(VersusCommands.BatchTrigger(Message("break").Message, ValidCompactScope, _ => false), Is.False);
+            Assert.That(VersusCommands.BatchTrigger(Message("black rose").Message, ValidCompactScope, _ => false), Is.False);
+            Assert.That(VersusCommands.BatchTrigger(Message("t+pazolite").Message, ValidCompactScope), Is.False);
+            Assert.That(scopeCalls, Does.Not.Contain("+pazolite"));
+            Assert.That(scopeCalls, Does.Not.Contain("aka"));
+        });
+    }
+
+    [Test]
+    public async System.Threading.Tasks.Task BattleRandomUsesQueryInBadgeAndRoutesSuffixRandomInSingleAndRoom()
+    {
+        (string Title, string Version, string Sort, int Count)? batchReply = null;
+        (VersusRoomPlan<int> Plan, VersusRoomPresentation Presentation)? roomOpened = null;
+        var fetchCalled = false;
+
+        var battle = new VersusBattle<int, int>
+        {
+            CommandPrefix = "mai",
+            MatchScope = _ => true,
+            ResolvePlayer = (_, qq) => (new VersusPlayerBinding<int>(qq, () =>
+            {
+                fetchCalled = true;
+                return System.Threading.Tasks.Task.FromResult(new VersusFetchResult<int>(
+                    new(qq, $"p{qq}", new Dictionary<(long, int), int> { [(1, 3)] = 100, [(2, 3)] = 99 }), null));
+            }), null),
+            IsOpponentBindingError = _ => false,
+            SelectSingle = _ => throw new AssertionException("suffix n 不应进入 SelectSingle"),
+            ParseRandom = (msg, usage) => VersusQueries.ParseRandom<int>(
+                msg, usage, 20, Difficulty, _ => [1, 2],
+                q => q == "empty-scope"
+                    ? (new([], "定数降序"), null)
+                    : (new([1, 2], "定数降序"), null),
+                q => $"invalid: {q}"),
+            ParseBatch = msg => VersusQueries.ParseBatch<int>(msg, _ => (new([1, 2], "定数降序"), null)),
+            ChartKey = id => (id, 3),
+            VersionOf = charts => charts.Count > 0 ? "maimai でらっくす PRiSM PLUS" : string.Empty,
+            ReplySingle = (_, _, _, _) => throw new AssertionException("不应调用单曲回复"),
+            ReplyBatch = (_, title, version, sort, charts, _, _) =>
+            {
+                batchReply = (title, version, sort, charts.Count);
+                return System.Threading.Tasks.Task.CompletedTask;
+            },
+            OpenRoom = (_, _, plan, presentation) => roomOpened = (plan, presentation)
+        };
+
+        // 1. 2P suffix `<scope> n <count>` -> routes to Random and puts query + version on badge
+        await battle.Single(GroupMessage("t+pazolite n 2", atTarget: 2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(batchReply, Is.Not.Null);
+            Assert.That(batchReply!.Value.Title, Is.EqualTo("t+pazolite 随机 2 首"));
+            Assert.That(batchReply.Value.Version, Is.EqualTo("maimai でらっくす PRiSM PLUS"));
+            Assert.That(batchReply.Value.Sort, Is.EqualTo("随机"));
+            Assert.That(batchReply.Value.Count, Is.EqualTo(2));
+        });
+
+        // 2. 2P bare prefix `n 2` (empty query) keeps default random badge text
+        batchReply = null;
+        await battle.Random(GroupMessage("2", atTarget: 2));
+        Assert.That(batchReply!.Value.Title, Is.EqualTo("随机 2 首共同谱面"));
+
+        // 3. Room suffix `<scope> n <count>` -> routes to RandomRoom
+        await battle.SingleRoom(GroupMessage("万花筒 n 5", atTarget: 2), botQq: 999);
+        Assert.Multiple(() =>
+        {
+            Assert.That(roomOpened, Is.Not.Null);
+            Assert.That(roomOpened!.Value.Plan.Title, Is.EqualTo("万花筒 随机 5 首"));
+            Assert.That(roomOpened.Value.Plan.PickCount, Is.EqualTo(5));
+            Assert.That(roomOpened.Value.Presentation.View, Is.EqualTo(VersusRoomView.Batch));
+        });
+
+        // 4. Empty scope in suffix `n` fails fast before fetching player scores
+        fetchCalled = false;
+        var (emptyMsg, emptyQueue) = GroupMessageWithQueue("empty-scope n 3", atTarget: 2);
+        await battle.Single(emptyMsg);
+        Assert.Multiple(() =>
+        {
+            Assert.That(fetchCalled, Is.False);
+            Assert.That(Replies(emptyQueue), Is.EqualTo(new[] { "没有找到 empty-scope 对应的谱面" }));
+        });
     }
 
     [Test]
@@ -273,6 +400,23 @@ public class VersusQueriesTest
         {
             Type = MessageType.FriendMessage,
             Sender = new SenderInfo(100, "tester"),
+            Command = command.AsMemory()
+        };
+        return (message, queue);
+    }
+
+    private static Message GroupMessage(string command, long atTarget) =>
+        GroupMessageWithQueue(command, atTarget).Message;
+
+    private static (Message Message, MessageQueueProvider Queue) GroupMessageWithQueue(string command, long atTarget)
+    {
+        var queue = new MessageQueueProvider();
+        var message = new Message(new MessageSenderProvider(queue), new MessageDataId(1, 1),
+            new MessageDataText(command), new MessageDataAt(atTarget))
+        {
+            Type = MessageType.GroupMessage,
+            GroupInfo = new GroupInfo(1000, "group", null),
+            Sender = new SenderInfo(1, "self"),
             Command = command.AsMemory()
         };
         return (message, queue);

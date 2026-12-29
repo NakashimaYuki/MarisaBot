@@ -43,6 +43,8 @@ public partial class MaiMaiDx
     {
         CommandPrefix = "mai",
         MatchScope = query => ParseVersusScopeQuery(query).Scope is not null,
+        MatchCompactScope = query => PlateData.TryParseScope(query, out _, out _),
+        IsExactSong = query => SongDb.SearchSongExact(query.AsMemory()).Count > 0,
         ResolvePlayer = ResolveBattlePlayer,
         IsOpponentBindingError = IsOpponentBindingError,
         SelectSingle = SelectVersusSingle,
@@ -78,23 +80,165 @@ public partial class MaiMaiDx
 
     private async Task<VersusSingleSelection<MaiBattleChart>?> SelectVersusSingle(Message message)
     {
-        var selection = ResolveVersusQuery(SongDb, message.Command.Trim().ToString());
-        var level = selection.LevelIndex;
-        var levelName = MaiMaiSong.LevelNameZh[level];
-        if (selection.Random)
+        var query = message.Command.Trim().ToString();
+
+        // 1 & 2. 空查询 / 纯难度词 -> 随机单曲；精确 ID / 歌名 / 别名（含难度前后缀剥离）-> 单曲对战
+        if (VersusQueries.ResolveExactSongQuery(SongDb, query, DifficultyOf, StripBattleDifficulty) is { } exact)
         {
-            return new(VersusLevelCharts(level), true,
-                level == 3 ? "随机单曲" : $"随机单曲（{levelName}谱）", string.Empty);
+            if (exact.Random)
+            {
+                var levelName = MaiMaiSong.LevelNameZh[exact.LevelIndex];
+                return new(VersusLevelCharts(exact.LevelIndex), true,
+                    exact.LevelIndex == 3 ? "随机单曲" : $"随机单曲（{levelName}谱）", string.Empty);
+            }
+
+            return await SelectVersusSingleSong(message, exact.Songs, exact.LevelIndex);
         }
 
-        var song = await SongDb.MultiPageSelectResult(selection.Songs, message, false, true);
+        // 3. 无歧义裸范围（显式区域，或匹配 ≥2 首歌曲的精确曲师/曲师别名）优先于模糊搜歌
+        if (TrySelectBareScopeBeforeFuzzy(message, query, out var bareSelection))
+            return bareSelection;
+
+        // 4. 模糊搜歌（整串优先，再剥离难度前后缀）-> 单曲对战
+        var (fuzzySongs, fuzzyLevel) = VersusQueries.ResolveFuzzySongQuery(SongDb, query, StripBattleDifficulty);
+        if (fuzzySongs.Count > 0)
+            return await SelectVersusSingleSong(message, fuzzySongs, fuzzyLevel);
+
+        // 5. 搜歌无结果时回落通用范围解析（单曲曲师、部分曲师名、谱师、多版本、复合条件如 "t+pazolite 紫谱" 等）
+        if (ParseVersusScopeQuery(query).Scope is { } fallbackScope)
+        {
+            if (fallbackScope.Charts.Count == 0)
+            {
+                message.Reply($"没有找到 {query} 对应的谱面");
+                return null;
+            }
+            return new(fallbackScope.Charts, false, query, VersusVersion(fallbackScope.Charts), fallbackScope.SortLabel);
+        }
+
+        _ = await SongDb.MultiPageSelectResult([], message, false, true);
+        return null;
+    }
+
+    private async Task<VersusSingleSelection<MaiBattleChart>?> SelectVersusSingleSong(
+        Message message, List<MaiMaiSong> songs, int level)
+    {
+        var song = await SongDb.MultiPageSelectResult(songs, message, false, true);
         if (song is null) return null;
+
+        var levelName = MaiMaiSong.LevelNameZh[level];
         if (level >= song.Levels.Count)
         {
             message.Reply($"该歌曲没有{levelName}谱");
             return null;
         }
         return new([(song.Constants[level], level, song)], false, $"{song.Title}（{levelName}谱）", song.Version);
+    }
+
+    private bool TrySelectBareScopeBeforeFuzzy(
+        Message message, string query, out VersusSingleSelection<MaiBattleChart>? selection)
+    {
+        selection = null;
+        var (_, artists) = ChartersAndArtists();
+        if (!TryMatchBareScopeTarget(query, artists, out var isArea, out var target))
+            return false;
+
+        var (scope, _) = ParseVersusScopeQuery(query);
+        if (scope is null) return false;
+
+        if (!isArea)
+        {
+            var baseScope = target == query ? scope : ParseVersusScopeQuery(target).Scope;
+            var distinctSongs = baseScope?.Charts.Select(c => c.Song.Id).Distinct().Count() ?? 0;
+            // 含正则元字符的精确曲师（如 P*Light）即便仅 1 首也优先命中曲师，防止落入模糊搜索被 UserRegex 误匹 *Light* 歌曲。
+            var hasRegexMeta = target.IndexOfAny(['*', '+', '?', '(', ')', '[', ']']) >= 0;
+            if (distinctSongs < 2 && !(distinctSongs == 1 && hasRegexMeta))
+                return false;
+        }
+
+        if (scope.Charts.Count == 0)
+        {
+            message.Reply($"没有找到 {query} 对应的谱面");
+            return true;
+        }
+
+        selection = new(scope.Charts, false, query, VersusVersion(scope.Charts), scope.SortLabel);
+        return true;
+    }
+
+    private static bool TryMatchBareScopeTarget(
+        string query, IReadOnlyCollection<string> artists, out bool isArea, out string target)
+    {
+        if (PlateData.TryMatchAreaOnly(query, out _))
+        {
+            isArea = true;
+            target = query;
+            return true;
+        }
+
+        if (PlateData.TryMatchExactArtistOrAlias(query, artists, out _))
+        {
+            isArea = false;
+            target = query;
+            return true;
+        }
+
+        if (TryStripExplicitDifficultyAffix(query, out var remaining))
+        {
+            if (PlateData.TryMatchAreaOnly(remaining, out _))
+            {
+                isArea = true;
+                target = remaining;
+                return true;
+            }
+
+            if (PlateData.TryMatchExactArtistOrAlias(remaining, artists, out _))
+            {
+                isArea = false;
+                target = remaining;
+                return true;
+            }
+        }
+
+        isArea = false;
+        target = string.Empty;
+        return false;
+    }
+
+    /// <summary>仅剥离显式难度别名（不含单字色名，避免与「白」「紫」等版本代字歧义）。</summary>
+    private static bool TryStripExplicitDifficultyAffix(string input, out string remaining)
+    {
+        remaining = string.Empty;
+        if (PlateData.DifficultyAliasMap.ContainsKey(input)) return false;
+
+        foreach (var token in PlateData.DifficultyAliasMap.Keys.OrderByDescending(k => k.Length))
+        {
+            if (input.Length <= token.Length) continue;
+            var needBoundary = token.Any(char.IsAsciiLetter);
+
+            if (input.StartsWith(token, StringComparison.OrdinalIgnoreCase)
+                && !(needBoundary && char.IsAsciiLetter(input[token.Length])))
+            {
+                var rest = input[token.Length..].Trim();
+                if (rest.Length > 0)
+                {
+                    remaining = rest;
+                    return true;
+                }
+            }
+
+            if (input.EndsWith(token, StringComparison.OrdinalIgnoreCase)
+                && !(needBoundary && char.IsAsciiLetter(input[input.Length - token.Length - 1])))
+            {
+                var rest = input[..^token.Length].Trim();
+                if (rest.Length > 0)
+                {
+                    remaining = rest;
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private async Task ReplyVersusSingle(Message message, MaiBattleChart chart,
@@ -164,7 +308,8 @@ public partial class MaiMaiDx
 
     private (VersusScopeSelection<MaiBattleChart>? Scope, string? Error) ParseVersusScopeQuery(string query)
     {
-        if (!PlateData.TryParseScope(query, out var scope, out _))
+        var (charters, artists) = ChartersAndArtists();
+        if (!PlateData.TryParseScope(query, charters, artists, out var scope, out _))
             return (null, $"无法解析完成表范围：{query}");
         var charts = PlateData.SelectScopeCharts(scope, SongDb.SongList);
         var sortLabel = scope.Selectors.Any(x => x is PlateData.Selector.Constant or PlateData.Selector.ConstantRange)
@@ -203,7 +348,7 @@ public partial class MaiMaiDx
 
     private List<(double Constant, int LevelIdx, MaiMaiSong Song)> VersusLevelCharts(int levelIdx) =>
         SongDb.SongList
-            .Where(song => song.Levels.Count > levelIdx && song.Constants.Count > levelIdx && song.Charts.Count > levelIdx)
+            .Where(song => song.Id < 100000 && song.Levels.Count > levelIdx && song.Constants.Count > levelIdx && song.Charts.Count > levelIdx)
             .Select(song => (song.Constants[levelIdx], levelIdx, song))
             .ToList();
 

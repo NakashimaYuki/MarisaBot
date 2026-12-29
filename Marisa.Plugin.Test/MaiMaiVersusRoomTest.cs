@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Dynamic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -11,11 +13,15 @@ using Marisa.BotDriver.Entity.MessageData;
 using Marisa.BotDriver.Entity.MessageSender;
 using Marisa.BotDriver.Plugin;
 using Marisa.Plugin.Shared.Dialog;
+using Marisa.Plugin.Shared.Interface;
 using Marisa.Plugin.Shared.MaiMaiDx;
+using Marisa.Plugin.Shared.Util.SongDb;
 using Marisa.Plugin.Shared.Versus;
+using Newtonsoft.Json;
 using Room = Marisa.Plugin.Shared.Versus.VersusRoom<Marisa.Plugin.Shared.MaiMaiDx.SongScore>;
 using NUnit.Framework;
 using static Marisa.Plugin.Test.MaiMaiVersusMultiTest;
+using MaiBattleChart = (double Constant, int LevelIdx, Marisa.Plugin.Shared.MaiMaiDx.MaiMaiSong Song);
 
 namespace Marisa.Plugin.Test;
 
@@ -365,6 +371,98 @@ public class MaiMaiVersusRoomTest
         Assert.That(session.TextReplies(), Is.EqualTo("房间已解散"));
         Assert.That(session.Open(), Is.True);
         await session.Close();
+    }
+
+    [Test]
+    public async Task SingleRoom_SupportsSuffixRandomAndBareChihoOrComposerScopes()
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "..", "..", "..", ".."));
+        var assetsDir = Path.Join(repoRoot, "Marisa.Frontend", "public", "assets", "maimai");
+        var songs = JsonConvert.DeserializeObject<ExpandoObject[]>(
+                File.ReadAllText(Path.Join(assetsDir, "SongInfo.json")))!
+            .Select(d => new MaiMaiSong(d)).ToList();
+        var db = new SongDb<MaiMaiSong>(
+            Path.Join(assetsDir, "aliases.tsv"),
+            Path.Join(assetsDir, "nonexistent_temp_aliases.txt"),
+            () => songs);
+        var plugin = (MaiMaiDx.MaiMaiDx)RuntimeHelpers.GetUninitializedObject(typeof(MaiMaiDx.MaiMaiDx));
+        typeof(MaiMaiDx.MaiMaiDx).GetField("<SongDb>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(plugin, db);
+        var adapter = (VersusBattle<SongScore, MaiBattleChart>)((ICanBattleWithOthers)plugin).Battle;
+
+        (VersusRoomPlan<MaiBattleChart> Plan, VersusRoomPresentation Presentation)? opened = null;
+        var battle = new VersusBattle<SongScore, MaiBattleChart>
+        {
+            CommandPrefix = adapter.CommandPrefix,
+            MatchScope = adapter.CanParseScope,
+            MatchCompactScope = adapter.CanParseCompactScope,
+            IsExactSong = adapter.MatchesExactSong,
+            ResolvePlayer = (_, qq) => (new VersusPlayerBinding<SongScore>(qq, () => Task.FromResult(
+                new VersusFetchResult<SongScore>(new(qq, $"p{qq}", new Dictionary<(long, int), SongScore>()), null))), null),
+            IsOpponentBindingError = adapter.IsOpponentBindingError,
+            SelectSingle = adapter.SelectSingle,
+            ParseRandom = adapter.ParseRandom,
+            ParseBatch = adapter.ParseBatch,
+            ChartKey = adapter.ChartKey,
+            VersionOf = adapter.VersionOf,
+            ReplySingle = (_, _, _, _) => throw new NotSupportedException(),
+            ReplyBatch = (_, _, _, _, _, _, _) => throw new NotSupportedException(),
+            OpenRoom = (_, _, plan, presentation) => opened = (plan, presentation)
+        };
+
+        Message RoomMsg(string command)
+        {
+            var queue = new MessageQueueProvider();
+            return new Message(new MessageSenderProvider(queue), new MessageDataId(1, 1),
+                new MessageDataText(command), new MessageDataAt(2))
+            {
+                Sender = new SenderInfo(1, "host"),
+                GroupInfo = new GroupInfo(Interlocked.Increment(ref _nextGroup), "group", null),
+                Type = MessageType.GroupMessage,
+                Command = command.AsMemory()
+            };
+        }
+
+        await battle.SingleRoom(RoomMsg("万花筒 n 5"), botQq: 999);
+        var kscopeRandom = opened!.Value;
+
+        await battle.SingleRoom(RoomMsg("t+pazolite n 10"), botQq: 999);
+        var tpzRandom = opened!.Value;
+
+        await battle.SingleRoom(RoomMsg("天界区域5 n 3"), botQq: 999);
+        var tenkai5Random = opened!.Value;
+
+        await battle.SingleRoom(RoomMsg("真超檄 n 5"), botQq: 999);
+        var multiVerRandom = opened!.Value;
+
+        await battle.SingleRoom(RoomMsg("万花筒"), botQq: 999);
+        var kscopeBare = opened!.Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(kscopeRandom.Plan.Title, Is.EqualTo("万花筒 随机 5 首"));
+            Assert.That(kscopeRandom.Plan.PickCount, Is.EqualTo(5));
+            Assert.That(kscopeRandom.Plan.Charts, Is.Not.Empty);
+            Assert.That(kscopeRandom.Presentation.View, Is.EqualTo(VersusRoomView.Batch));
+
+            Assert.That(tpzRandom.Plan.Title, Is.EqualTo("t+pazolite 随机 10 首"));
+            Assert.That(tpzRandom.Plan.PickCount, Is.EqualTo(10));
+            Assert.That(tpzRandom.Plan.Charts.All(c => PlateData.MatchArtist(c.Song.Info.Artist, "t+pazolite", bounded: true)), Is.True);
+
+            Assert.That(tenkai5Random.Plan.Title, Is.EqualTo("天界区域5 随机 3 首"));
+            Assert.That(tenkai5Random.Plan.PickCount, Is.EqualTo(3));
+            Assert.That(tenkai5Random.Plan.Charts, Is.Not.Empty);
+
+            Assert.That(multiVerRandom.Plan.Title, Is.EqualTo("真超檄 随机 5 首"));
+            Assert.That(multiVerRandom.Plan.PickCount, Is.EqualTo(5));
+            Assert.That(multiVerRandom.Plan.Charts, Is.Not.Empty);
+
+            Assert.That(kscopeBare.Plan.Title, Is.EqualTo("万花筒"));
+            Assert.That(kscopeBare.Plan.PickCount, Is.Null);
+            Assert.That(kscopeBare.Plan.Charts, Is.Not.Empty);
+            Assert.That(kscopeBare.Presentation.View, Is.EqualTo(VersusRoomView.Batch));
+        });
+        db.Reset();
     }
 
     private static VersusPlayer<SongScore> ToRoomPlayer(MaiVersusMulti.Player player) =>

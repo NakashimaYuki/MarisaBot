@@ -17,6 +17,8 @@ public sealed record VersusBatchSelection<TChart>(string Query, string SortLabel
 public abstract class VersusBattle
 {
     public abstract bool CanParseScope(string query);
+    public virtual bool CanParseCompactScope(string query) => CanParseScope(query);
+    public virtual bool MatchesExactSong(string query) => false;
     public abstract Task<MarisaPluginTaskState> Single(Message message);
     public abstract Task<MarisaPluginTaskState> Random(Message message);
     public abstract Task<MarisaPluginTaskState> Batch(Message message);
@@ -29,6 +31,8 @@ public abstract class VersusBattle
 public sealed class VersusBattle<TScore, TChart> : VersusBattle
 {
     public required Func<string, bool> MatchScope { get; init; }
+    public Func<string, bool>? MatchCompactScope { get; init; }
+    public Func<string, bool>? IsExactSong { get; init; }
     public required string CommandPrefix { get; init; }
     public required Func<Message, long, (VersusPlayerBinding<TScore>? Player, string? Error)> ResolvePlayer { get; init; }
     public required Func<string, bool> IsOpponentBindingError { get; init; }
@@ -43,8 +47,17 @@ public sealed class VersusBattle<TScore, TChart> : VersusBattle
 
     public override bool CanParseScope(string query) => MatchScope(query);
 
+    public override bool CanParseCompactScope(string query) =>
+        MatchCompactScope is not null ? MatchCompactScope(query) : MatchScope(query);
+
+    public override bool MatchesExactSong(string query) =>
+        IsExactSong is not null && IsExactSong(query);
+
     public override async Task<MarisaPluginTaskState> Single(Message message)
     {
+        if (VersusQueries.TryRewriteSuffixRandom(message.Command.ToString(), out var rewritten))
+            return await Random(message with { Command = rewritten.AsMemory() });
+
         if (ResolvePlayers(message) is not { } players) return MarisaPluginTaskState.CompletedTask;
         if (await SelectSingle(message) is not { } selection) return MarisaPluginTaskState.CompletedTask;
         if (await FetchScores(message, players) is not { } sides) return MarisaPluginTaskState.CompletedTask;
@@ -81,7 +94,10 @@ public sealed class VersusBattle<TScore, TChart> : VersusBattle
         var shared = SharedCharts(parsed.Charts, sides);
         if (shared.Length == 0) return ReplyNoSharedCharts(message);
         var picked = shared.OrderBy(_ => System.Random.Shared.Next()).Take(parsed.Count).ToArray();
-        await ReplyBatch(message, $"随机 {picked.Length} 首共同谱面", string.Empty, "随机", picked, sides.Self, sides.Opponent);
+        var title = parsed.Query.Length == 0
+            ? $"随机 {picked.Length} 首共同谱面"
+            : $"{parsed.Query} 随机 {picked.Length} 首";
+        await ReplyBatch(message, title, VersionOf(picked), "随机", picked, sides.Self, sides.Opponent);
         return MarisaPluginTaskState.CompletedTask;
     }
 
@@ -98,6 +114,9 @@ public sealed class VersusBattle<TScore, TChart> : VersusBattle
 
     public override async Task<MarisaPluginTaskState> SingleRoom(Message message, long botQq)
     {
+        if (VersusQueries.TryRewriteSuffixRandom(message.Command.ToString(), out var rewritten))
+            return RandomRoom(message with { Command = rewritten.AsMemory() }, botQq);
+
         if (ResolveRoomMembers(message, botQq) is not { } members) return MarisaPluginTaskState.CompletedTask;
         if (await SelectSingle(message) is not { } selection) return MarisaPluginTaskState.CompletedTask;
 
