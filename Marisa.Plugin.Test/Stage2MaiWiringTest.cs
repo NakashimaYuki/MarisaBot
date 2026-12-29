@@ -83,6 +83,7 @@ public class Stage2MaiWiringTest
         DateTimeOffset createdAt) =>
         Activator.CreateInstance(KadaiViewType, goal, filter, charts, recent, assignerId, assignerName, createdAt)!;
 
+    private Flurl.Http.Testing.HttpTest _http = null!;
     private string _testRoot = null!;
     private string _sourceConfig = null!;
     private object?[] _savedDispatcherCaches = null!;
@@ -99,11 +100,15 @@ public class Stage2MaiWiringTest
         WebApi.DisableWebApi = true;
 
         WriteIsolatedConfig();
+        _http = new Flurl.Http.Testing.HttpTest();
+        var file = Path.Combine(ConfigurationManager.Configuration.MaiMai.ResourcePath, "SongInfo.json");
+        _http.ForCallsTo("*/music_data").RespondWith(File.ReadAllText(file));
     }
 
     [TearDown]
     public void TearDown()
     {
+        _http?.Dispose();
         WebApi.DisableWebApi = _savedDisableWebApi;
         ClearActiveInstance();
         MaiMaiPlayerScoreCache.Default.Clear();
@@ -708,7 +713,7 @@ public class Stage2MaiWiringTest
     {
         var tempDir = Path.Combine(_testRoot, "temp");
         Directory.CreateDirectory(tempDir);
-        var resourceDir = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../..", "Marisa.StartUp/resource"));
+        var resourceDir = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../..", "Marisa.Frontend/public/assets"));
         var cfgPath = Path.Combine(_testRoot, "config.yaml");
         var dbPath = Path.Combine(tempDir, "isolated-test.db").Replace("\\", "/");
         var tempEsc = tempDir.Replace("\\", "/");
@@ -721,7 +726,7 @@ public class Stage2MaiWiringTest
             tempPath: '{tempEsc}'
             resourceRoot: '{resEsc}'
             maimai:
-              resourcePath: '{resEsc}/MaiMaiDx'
+              resourcePath: '{resEsc}/maimai'
               tempPath: '{tempEsc}'
             """);
         ConfigurationManager.SetConfigFilePath(cfgPath);

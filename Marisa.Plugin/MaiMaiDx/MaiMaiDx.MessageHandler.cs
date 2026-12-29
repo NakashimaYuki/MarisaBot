@@ -1019,7 +1019,7 @@ public partial class MaiMaiDx
 
         var b35 = new DxRating
         {
-            Nickname = nickname,
+            Nickname = nickname ?? string.Empty,
             OldScores = scores.Take(DivingFishDataFetcher.OldScoreLimit).ToList(),
             NewScores = scores.Skip(DivingFishDataFetcher.OldScoreLimit).Take(DivingFishDataFetcher.NewScoreLimit).ToList()
         };

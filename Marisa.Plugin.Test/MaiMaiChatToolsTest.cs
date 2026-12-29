@@ -434,7 +434,7 @@ public class MaiMaiChatToolsTest
         Assert.That(remaster["notes"]?["trueBreakRatioPct"], Is.Null);
         Assert.That(remaster["fitting"], Is.Null);
         Assert.That(remaster["chartProfile"], Is.Not.Null);
-        Assert.That(remaster["chartProfile"]?["tempo"]?.Value<string>(), Does.Contain("150 BPM"));
+        Assert.That(remaster["chartProfile"]?["tempo"]?.Value<string>(), Does.Not.Match(@"\d"));
 
         Assert.That(detail["unlockableTitles"]?[0]?["name"]?.Value<string>(), Is.EqualTo("PANDORA BOXXX"));
 
@@ -572,7 +572,7 @@ public class MaiMaiChatToolsTest
         Assert.That(chutenMas["danCourses"]?.Select(x => x.Value<string>()),
             Is.EquivalentTo(new[] { "1.55 真皆伝", "1.60 真皆伝" }));
         Assert.That(chutenMas["chartProfile"]?["source"]?.Value<string>(), Is.EqualTo("ma2"));
-        Assert.That(chutenMas["chartProfile"]?["tempo"]?.Value<string>(), Does.Contain("125 BPM"));
+        Assert.That(chutenMas["chartProfile"]?["tempo"]?.Value<string>(), Is.EqualTo("中低速"));
         Assert.That(chutenMas["chartProfile"]?["danCourses"]?.Select(x => x.Value<string>()),
             Is.EquivalentTo(new[] { "1.55 真皆伝", "1.60 真皆伝" }));
 
@@ -582,7 +582,7 @@ public class MaiMaiChatToolsTest
         Assert.That(((JArray)sunanekoDefault["danCourses"]!).Count, Is.EqualTo(0));
         var sunanekoMas = sunanekoDefault["charts"]?[3]!;
         Assert.That(sunanekoMas["chartProfile"]?["source"]?.Value<string>(), Is.EqualTo("note_composition"));
-        Assert.That(sunanekoMas["chartProfile"]?["tempo"]?.Value<string>(), Does.Contain("低速").And.Contain("92 BPM"));
+        Assert.That(sunanekoMas["chartProfile"]?["tempo"]?.Value<string>(), Is.EqualTo("低速"));
         var traitsText = string.Join(" ", sunanekoMas["chartProfile"]?["prominentTraits"]?.Select(x => x.Value<string>()) ?? []);
         Assert.That(traitsText, Does.Contain("Touch"));
         Assert.That(sunanekoMas["chartProfile"]!.ToString(Formatting.None), Does.Not.Contain("防蹭").And.Not.Contain("%"));
@@ -834,7 +834,7 @@ public class MaiMaiChatToolsTest
     }
 
     [Test]
-    public void BreakBreakdown_Tools_Should_Support_Detail_Simai_SearchSorts_Patterns_And_PreFestivalFallback()
+    public async Task BreakBreakdown_Tools_Should_Support_Detail_Inspection_SearchSorts_Patterns_And_PreFestivalFallback()
     {
         var chartsRoot = Path.Combine(_tempDir, "break-charts");
         Directory.CreateDirectory(Path.Combine(chartsRoot, "charts", "11820"));
@@ -873,7 +873,9 @@ public class MaiMaiChatToolsTest
         ]
         """);
 
-        var catalog = new Ma2ChartCatalog(chartsRoot);
+        var catalog = new Ma2ChartCatalog(chartsRoot, Path.Combine(_tempDir, "index"));
+        using var index = catalog.Index;
+        await index.StartAsync();
         var aliasPath = Path.Combine(_tempDir, "break_aliases.tsv");
         File.WriteAllText(aliasPath, "Xaleid◆scopiX\t万花筒\n");
 
@@ -945,35 +947,13 @@ public class MaiMaiChatToolsTest
         Assert.That(fmNotes["break"]?.Value<long>(), Is.EqualTo(50));
         Assert.That(fmNotes["trueBreak"], Is.Null);
 
-        // 3. GetChartSimai: non-break/non-anti-rub query trims 7 break fields and antiRubSlideCount from featureSummary; explicit queries include them
-        var simaiNonBreak = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["pattern"] = "peak" });
-        var fsNonBreak = simaiNonBreak["featureSummary"]!;
-        Assert.That(fsNonBreak["mainBpm"], Is.Not.Null);
-        Assert.That(fsNonBreak["peakDensityNps"], Is.Not.Null);
-        Assert.That(fsNonBreak["antiRubSlideCount"], Is.Null, "Non-anti-rub simai query must not leak noisy antiRubSlideCount");
-        Assert.That(fsNonBreak["totalBreakCount"], Is.Null);
-        Assert.That(fsNonBreak["trueBreakCount"], Is.Null);
-        Assert.That(fsNonBreak["plainBreakTapCount"], Is.Null);
-        Assert.That(fsNonBreak["plainBreakStarCount"], Is.Null);
-        Assert.That(fsNonBreak["plainBreakHoldCount"], Is.Null);
-        Assert.That(fsNonBreak["exBreakCount"], Is.Null);
-        Assert.That(fsNonBreak["breakSlideCount"], Is.Null);
-
-        var simaiAntiRubPattern = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["pattern"] = "anti_rub" });
-        Assert.That(simaiAntiRubPattern["featureSummary"]?["antiRubSlideCount"]?.Value<int>(), Is.EqualTo(2));
-        var simaiAntiRubPassage = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["passage"] = "防蹭" });
-        Assert.That(simaiAntiRubPassage["featureSummary"]?["antiRubSlideCount"]?.Value<int>(), Is.EqualTo(2));
-
-        var simai = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["pattern"] = "ex_break" });
-        var fs = simai["featureSummary"]!;
-        Assert.That(fs["totalBreakCount"]?.Value<int>(), Is.EqualTo(25));
-        Assert.That(fs["trueBreakCount"]?.Value<int>(), Is.EqualTo(18));
-        Assert.That(fs["plainBreakTapCount"]?.Value<int>(), Is.EqualTo(10));
-        Assert.That(fs["plainBreakStarCount"]?.Value<int>(), Is.EqualTo(4));
-        Assert.That(fs["plainBreakHoldCount"]?.Value<int>(), Is.EqualTo(4));
-        Assert.That(fs["exBreakCount"]?.Value<int>(), Is.EqualTo(5));
-        Assert.That(fs["breakSlideCount"]?.Value<int>(), Is.EqualTo(2));
-        Assert.That(((JArray)simai["matchedBars"]!).Select(x => x.Value<int>()), Does.Contain(30));
+        var builtTools = tools.BuildTools().ToDictionary(t => t.Name);
+        var inspect = builtTools["inspect_maimai_chart"];
+        var plain = await inspect.Handler(new JObject { ["song_id"] = 11820, ["preset"] = "peak" }, default);
+        Assert.That(plain.ToString(), Does.Not.Contain("antiRub").And.Not.Contain("trueBreak"));
+        var ex = await inspect.Handler(new JObject { ["song_id"] = 11820, ["preset"] = "ex_break" }, default);
+        Assert.That((int?)ex["coverage"]?["total"], Is.EqualTo(5));
+        Assert.That((long?)ex["items"]?[0]?["tick"]?[0], Is.EqualTo(30 * 384));
 
         // 4. SearchSongs: true_break_desc, true_break_asc, ex_break_desc, fake_break_ratio_desc, break_desc
         var tbDesc = tools.SearchSongs(new JObject { ["sort_by"] = "true_break_desc", ["level_index"] = 3 });
@@ -1005,35 +985,17 @@ public class MaiMaiChatToolsTest
         Assert.That(breakDesc["songs"]?[2]?["charts"]?[0]?["notes"]?["exBreak"]?.Value<int>(), Is.EqualTo(22));
         Assert.That(breakDesc["songs"]?[2]?["charts"]?[0]?["notes"]?["breakSlide"]?.Value<int>(), Is.EqualTo(6));
 
-        // 5. QueryChartPatterns: true_break, ex_break, fake_break_ratio, break_slide
-        var patTrue = tools.QueryChartPatterns(new JObject { ["pattern"] = "true_break" });
-        Assert.That(((JArray)patTrue["items"]!).Select(x => x["songId"]!.Value<long>()).ToArray(),
-            Is.EqualTo(new[] { 11820L, 11452L }));
-        Assert.That(patTrue["items"]?[0]?["totalBreakCount"]?.Value<int>(), Is.EqualTo(25));
-        Assert.That(patTrue["items"]?[0]?["trueBreakCount"]?.Value<int>(), Is.EqualTo(18));
-        Assert.That(patTrue["items"]?[0]?["exBreakCount"]?.Value<int>(), Is.EqualTo(5));
-        Assert.That(patTrue["items"]?[0]?["breakSlideCount"]?.Value<int>(), Is.EqualTo(2));
-        Assert.That(patTrue["items"]?[0]?["trueBreakRatioPct"]?.Value<double>(), Is.EqualTo(72.0).Within(0.05));
-
-        var patEx = tools.QueryChartPatterns(new JObject { ["pattern"] = "保护套绝赞" });
-        Assert.That(((JArray)patEx["items"]!).Select(x => x["songId"]!.Value<long>()).ToArray(),
-            Is.EqualTo(new[] { 11452L, 11663L, 11820L }));
-        Assert.That(patEx["items"]?[0]?["exBreakCount"]?.Value<int>(), Is.EqualTo(22));
-
-        var patFake = tools.QueryChartPatterns(new JObject { ["pattern"] = "fake_break_ratio" });
-        Assert.That(((JArray)patFake["items"]!).Select(x => x["songId"]!.Value<long>()).ToArray(),
-            Is.EqualTo(new[] { 11452L, 11820L }));
-        Assert.That(patFake["items"]?[0]?["metricValue"]?.Value<double>(), Is.EqualTo(93.33).Within(0.05));
-        Assert.That(patFake["items"]?[0]?["trueBreakRatioPct"]?.Value<double>(), Is.EqualTo(6.7).Within(0.05));
-
-        var patBreakSlide = tools.QueryChartPatterns(new JObject { ["pattern"] = "break_slide" });
-        Assert.That(patBreakSlide["items"]?[0]?["songId"]?.Value<long>(), Is.EqualTo(11452L));
-        Assert.That(patBreakSlide["items"]?[0]?["totalBreakCount"]?.Value<int>(), Is.EqualTo(30));
-        Assert.That(patBreakSlide["items"]?[0]?["trueBreakCount"]?.Value<int>(), Is.EqualTo(2));
-        Assert.That(patBreakSlide["items"]?[0]?["trueBreakRatioPct"]?.Value<double>(), Is.EqualTo(6.7).Within(0.05));
-
-        // 6. Detoxed tool schemas & SystemPrompt check
-        var builtTools = tools.BuildTools().ToDictionary(t => t.Name);
+        var find = builtTools["find_maimai_patterns"];
+        foreach (var (preset, key, count) in new[] { ("true_break", "11820/3/solo", 18),
+            ("ex_break", "11452/3/solo", 22), ("break_slide", "11452/3/solo", 6),
+            ("anti_rub", "11820/3/solo", 2) })
+        {
+            var result = await find.Handler(new JObject { ["preset"] = preset }, default);
+            Assert.That((string?)result["items"]?[0]?["chart_key"], Is.EqualTo(key), preset);
+            Assert.That((int?)result["items"]?[0]?["count"], Is.EqualTo(count), preset);
+        }
+        var ratio = await find.Handler(JObject.Parse("""{"preset":"fake_break_ratio","order":"ratio"}"""), default);
+        Assert.That((string?)ratio["items"]?[0]?["chart_key"], Is.EqualTo("11663/3/solo"));
         Assert.That(builtTools["search_maimai_songs"].Description, Does.Not.Contain("无保护绝赞").And.Not.Contain("trueBreak"));
         Assert.That(builtTools["get_maimai_song_detail"].Description,
             Does.Contain("chartProfile")
@@ -1047,38 +1009,9 @@ public class MaiMaiChatToolsTest
         Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_break_detail"]?["type"]?.Value<string>(), Is.EqualTo("BOOLEAN"));
         Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_break_detail"]?["description"]?.Value<string>(), Does.Contain("仅当用户明确追问"));
 
-        var patternToolDesc = builtTools["query_maimai_chart_patterns"].Description;
-        var patternParamDesc = builtTools["query_maimai_chart_patterns"].ParametersSchema["properties"]?["pattern"]?["description"]?.Value<string>() ?? "";
-        Assert.That(patternToolDesc,
-            Does.Contain("仅限全库单特征极值/排行榜查询")
-                .And.Contain("严禁用于“推荐类似手感的谱面 / 同类练习曲”")
-                .And.Contain("google_search")
-                .And.Contain("search_maimai_songs")
-                .And.Not.Contain("防蹭")
-                .And.Not.Contain("无保护绝赞"));
-        Assert.That(patternToolDesc.IndexOf("accel_spin", StringComparison.Ordinal), Is.LessThan(patternToolDesc.IndexOf("true_break", StringComparison.Ordinal)));
-        Assert.That(patternParamDesc.IndexOf("accel_spin", StringComparison.Ordinal), Is.LessThan(patternParamDesc.IndexOf("true_break", StringComparison.Ordinal)));
-        Assert.That(patternParamDesc.IndexOf("peak_density", StringComparison.Ordinal), Is.LessThan(patternParamDesc.IndexOf("true_break", StringComparison.Ordinal)));
-        Assert.That(patternParamDesc.IndexOf("peak_density", StringComparison.Ordinal), Is.LessThan(patternParamDesc.IndexOf("anti_rub", StringComparison.Ordinal)));
-
-        // Explicit anti_rub / anti_rub_slide / 防蹭 backend query handling remains intact with real positive matches
-        foreach (var antiRubKey in new[] { "anti_rub", "anti_rub_slide", "防蹭" })
-        {
-            var patAntiRub = tools.QueryChartPatterns(new JObject { ["pattern"] = antiRubKey });
-            Assert.That(patAntiRub["found"]?.Value<bool>(), Is.True, antiRubKey);
-            Assert.That(patAntiRub["totalMatchedCharts"]?.Value<int>(), Is.EqualTo(2), antiRubKey);
-            Assert.That(patAntiRub["items"]?[0]?["songId"]?.Value<long>(), Is.EqualTo(11820L), antiRubKey);
-            Assert.That(patAntiRub["items"]?[0]?["metricValue"]?.Value<double>(), Is.EqualTo(2.0), antiRubKey);
-            Assert.That(patAntiRub["items"]?[1]?["songId"]?.Value<long>(), Is.EqualTo(11452L), antiRubKey);
-            Assert.That(patAntiRub["items"]?[1]?["metricValue"]?.Value<double>(), Is.EqualTo(1.0), antiRubKey);
-        }
-
-        Assert.That(builtTools["get_maimai_chart_simai"].ParametersSchema["properties"]?["pattern"]?["description"]?.Value<string>(),
-            Does.Contain("true_break").And.Contain("ex_break").And.Not.Contain("无保护绝赞"));
-        Assert.That(builtTools["get_maimai_chart_simai"].ParametersSchema["properties"]?["passage"]?["type"]?.Value<string>(),
-            Is.EqualTo("STRING"));
-        Assert.That(builtTools["get_maimai_chart_simai"].ParametersSchema["properties"]?["include_hand_order"]?["type"]?.Value<string>(),
-            Is.EqualTo("BOOLEAN"));
+        Assert.That(builtTools.Keys, Does.Not.Contain("get_maimai_chart_simai").And.Not.Contain("query_maimai_chart_patterns"));
+        Assert.That(find.ParametersSchema["properties"]?["preset"]?["enum"]?.Count(), Is.EqualTo(27));
+        Assert.That((string?)inspect.ParametersSchema["properties"]?["passage"]?["type"], Is.EqualTo("STRING"));
 
         Assert.That(MarisaChat.SystemPrompt,
             Does.Contain("戒掉四件套复读")
@@ -1086,14 +1019,8 @@ public class MaiMaiChatToolsTest
                 .And.Contain("严禁串台")
                 .And.Contain("chartProfile")
                 .And.Contain("google_search")
-                .And.Contain("query_maimai_chart_patterns"));
+                .And.Contain("find_maimai_patterns"));
         Assert.That(MarisaChat.SystemPrompt, Does.Not.Contain("trueBreak").And.Not.Contain("exBreak").And.Not.Contain("breakSlide").And.Not.Contain("无保护绝赞"));
-
-        // 7. Synchronous GetChartSimai wrapper also attaches 240Hz handOrderAnalysis for pattern/passage queries
-        var syncAnalysis = simai["handOrderAnalysis"] as JObject;
-        Assert.That(syncAnalysis, Is.Not.Null);
-        Assert.That(syncAnalysis!["verification"]?.Value<string>(), Is.EqualTo("240Hz验证通过"));
-        Assert.That(syncAnalysis["panels"] as JArray, Is.Not.Null.And.Not.Empty);
     }
 
     [Test, Explicit("Requires MARISA_LIVE_MAIMAI_RES and MARISA_LIVE_CONFIG env vars")]

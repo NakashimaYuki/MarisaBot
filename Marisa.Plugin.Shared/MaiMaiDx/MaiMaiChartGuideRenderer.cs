@@ -20,6 +20,9 @@ public sealed class MaiMaiChartGuideSpec
     public string? ChartType { get; set; }
     public double? Bpm { get; set; }
     public string? CoverPath { get; set; }
+    public string? ActualRange { get; set; }
+    public int Page { get; set; } = 1;
+    public int Pages { get; set; } = 1;
     public string? SolverBadge { get; set; }
     public IReadOnlyList<string>? TechniqueTags { get; set; }
     public List<MaiMaiChartGuidePanel> Panels { get; set; } = [];
@@ -41,6 +44,7 @@ public sealed class MaiMaiChartGuidePanel
 
 public sealed class MaiMaiChartGuideStep
 {
+    public int? EventId { get; set; }
     public string Key { get; set; } = "1";
     public int? Order { get; set; }
     public string Hand { get; set; } = "N";
@@ -54,6 +58,9 @@ public sealed class MaiMaiChartGuideStep
 
 public sealed class MaiMaiChartGuideSlide
 {
+    public int? HeadId { get; set; }
+    public int[] EventIds { get; set; } = [];
+    public string HeadHand { get; set; } = "N";
     public string? Notation { get; set; }
     public int? StartKey { get; set; }
     public int? EndKey { get; set; }
@@ -1425,6 +1432,9 @@ html, body {
         }
 
         var solverBadge = string.IsNullOrWhiteSpace(spec.SolverBadge) ? null : spec.SolverBadge.Trim();
+        if (spec.Pages > 1) solverBadge = $"第 {spec.Page}/{spec.Pages} 页 · 仅本页 {solverBadge}";
+        if (spec.ActualRange != null && spec.Subtitle != spec.ActualRange)
+            solverBadge = $"{spec.ActualRange} · {solverBadge}";
         var techniqueTags = (spec.TechniqueTags ?? [])
             .Where(t => !string.IsNullOrWhiteSpace(t))
             .Select(t => t.Trim())
@@ -1527,7 +1537,8 @@ html, body {
 
     private static (string CssClass, string DotColor) ResolveSolverBadgeStyle(string badge)
     {
-        if (badge.Contains("留白", StringComparison.Ordinal) ||
+        if (badge.Contains("未复验", StringComparison.Ordinal) || badge.Contains("未验证", StringComparison.Ordinal) ||
+            badge.Contains("留白", StringComparison.Ordinal) ||
             badge.Contains("局部", StringComparison.Ordinal) ||
             badge.Contains("冲突", StringComparison.Ordinal))
         {
@@ -1748,17 +1759,21 @@ html, body {
             {
                 var isDoubleStar = IsDoubleStarForStep(ps, doubleStarOrderKeys, multiNotationStartKeys);
                 double? innerSameKeyGap = holdInnerSameKeyGaps.TryGetValue(ps.OriginalIndex, out var g) ? g : null;
+                var sourceId = steps[ps.OriginalIndex].EventId;
+                if (sourceId.HasValue) bodySb.AppendLine($"<g data-event-id=\"{sourceId}\">");
                 AppendStepNote(bodySb, ps, isDoubleStar, innerSameKeyGap, skin, globalUsedSprites);
+                if (sourceId.HasValue) bodySb.AppendLine("</g>");
             }
             else if (item.AutoStar is { } star)
             {
                 var orderAttr = star.Order.HasValue ? star.Order.Value.ToString(CultureInfo.InvariantCulture) : "";
                 bodySb.AppendLine($"          <g data-star-key=\"{star.StartKey}\" data-star-order=\"{orderAttr}\" data-star-radius=\"{Fmt(star.RadialRadius)}\">");
+                bodySb.AppendLine($"<g data-star-hand=\"{star.Hand}\">");
                 AppendStarHead(
                     bodySb, star.Pos, star.Hand, star.IsBreak, star.IsEx, star.Order,
                     isEach: star.IsEach, isDoubleStar: star.IsDoubleStar, noteScale: star.NoteScale,
                     skin: skin, globalUsedSprites: globalUsedSprites);
-                bodySb.AppendLine("          </g>");
+                bodySb.AppendLine("          </g></g>");
             }
         }
 
@@ -2035,7 +2050,7 @@ html, body {
                 var ord = sl.Spec.Order.Value;
                 var candidate = handSteps
                     .Where(s => s.ButtonKey == startKey && s.Order == ord && !slideByStepIndex.ContainsKey(s.OriginalIndex))
-                    .Where(s => sl.Hand == hand || (sl.Hand == "N" && s.Kind is "star" or "break_star"))
+                    .Where(s => sl.Hand == hand)
                     .OrderByDescending(s => s.Kind is "star" or "break_star")
                     .FirstOrDefault();
 
@@ -2197,7 +2212,7 @@ html, body {
             var isEach = IsEachSlide(sl, slideOrderCounts);
             var slideKindTag = sl.IsBreak ? "break" : (isEach ? "each" : "normal");
 
-            sb.AppendLine($"          <g data-slide-kind=\"{slideKindTag}\" data-slide-hand=\"{sl.Hand}\" data-slide-start=\"{sl.Track.StartKey}\" data-slide-end=\"{sl.Track.EndKey}\">");
+            sb.AppendLine($"          <g data-slide-kind=\"{slideKindTag}\" data-slide-hand=\"{sl.Hand}\" data-slide-start=\"{sl.Track.StartKey}\" data-slide-end=\"{sl.Track.EndKey}\" data-event-ids=\"{string.Join(',', sl.Spec.EventIds)}\" data-head-id=\"{sl.Spec.HeadId}\">");
 
             if (sl.Track.IsWifi)
             {
@@ -3611,7 +3626,7 @@ html, body {
                 SortIndex: idx++,
                 StartKey: startKey,
                 Order: ord,
-                Hand: sl.Hand,
+                Hand: NormalizeHand(sl.Spec.HeadHand),
                 IsBreak: sl.IsBreak,
                 IsEx: sl.IsEx,
                 IsEach: IsEachSlide(sl, slideOrderCounts),

@@ -347,7 +347,7 @@ public sealed class MaiMaiPlayerChatTools
         var includeBreakDetail = includeBreakDetailArg || IsBreakSortMode(effectiveSortForFlags);
         var includeStats = includeStatsArg || IsStatsSortMode(effectiveSortForFlags);
 
-        var chartCatalog = includeBreakDetail ? _chartCatalogProvider() : null;
+        var chartCatalog = includeBreakDetail ? _chartCatalogProvider().Capture() : null;
         var diffCatalog = _difficultyCatalogProvider();
         var divingFishStats = await ResolveDivingFishStatsAsync(awaitIfUncached: true, cancellationToken);
 
@@ -591,7 +591,7 @@ public sealed class MaiMaiPlayerChatTools
         int limit,
         bool includeStats,
         bool includeBreakDetail,
-        Ma2ChartCatalog? chartCatalog,
+        Ma2CatalogSnapshot? chartCatalog,
         RecommendationDifficultyCatalog? diffCatalog,
         DivingFishChartStatsCatalog divingFishStats)
     {
@@ -1684,14 +1684,14 @@ public sealed class MaiMaiPlayerChatTools
         int levelIdx,
         SongScore? score,
         ComputedB50 computed,
-        Ma2ChartCatalog? chartCatalog,
+        Ma2CatalogSnapshot? chartCatalog,
         RecommendationDifficultyCatalog? diffCatalog,
         DivingFishChartStatsCatalog? divingFishStats = null,
         bool includeBreakDetail = false)
     {
         var songId = song?.Id ?? score!.Id;
         var title = song?.Title ?? score?.Title ?? $"ID:{songId}";
-        var type = song?.Type ?? score?.Type ?? (songId >= 10000 && songId < 100000 ? "DX" : "SD");
+        var type = song?.Type ?? score?.Type ?? "unknown";
         var ds = song is not null && levelIdx >= 0 && levelIdx < song.Constants.Count
             ? song.Constants[levelIdx]
             : (score?.Constant ?? 0.0);
@@ -1726,7 +1726,7 @@ public sealed class MaiMaiPlayerChatTools
         }
         else if (includeBreakDetail &&
                  chartCatalog is { IsAvailable: true } &&
-                 chartCatalog.TryGetFeature(songId, levelIdx, out var ma2Feat) &&
+                 chartCatalog.Score(songId, levelIdx) is { } ma2Feat &&
                  ma2Feat.TotalBreakCount > 0)
         {
             totalBreak = ma2Feat.TotalBreakCount;

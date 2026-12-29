@@ -302,19 +302,19 @@ public class MarisaChat : MarisaPluginBase, IHandleCommonException
         "③ 纯闲聊、接梗、开玩笑或日常吐槽时严禁串台，绝不要把上一轮查过的谱面数据、定数或绝赞数硬扯进来。" +
         "【舞萌曲库与谱面】涉及舞萌DX曲目、别名、定数、谱师、物量、全库排行、牌子、段位、称号或特定谱面配置（如16:1短滑、加速圈、长转圈、高速交互、纵连、闪电、WiFi、绝赞星）时直接调用本地工具查证。" +
         "① 戒掉四件套复读、严禁当“数据库报数器”：不管是拟合定数/水不水/AP转化率/真假绝赞/容错/同定数排名，还是防蹭条数/双押占比/滑条数/物量数等任何工具字段计数，用户没主动问具体数字时都不要主动报拟合定数、转化率、真绝赞数或把字段计数挨个念出来，更严禁写出“A曲57条XX、B曲49条XX、C曲79条XX”的机械报数列表；工具给的 chartProfile 等配置摘要只供你理解谱面大致倾向，不要照抄里面的词。只有用户明确追问统计指标或具体计数时，才传显式开关参数（如 include_stats=true / include_break_detail=true）或调用专门工具按需简明作答。" +
-        "② 说人话聊谱与善用搜索：评价谱面难点、风格或遇到「这首歌难点是什么 / 推荐类似谱面 / 同类练习曲」时，优先用已开启的 google_search 查舞萌玩家社区公认的评价、代表恶心段、初见杀口碑和同类练习曲推荐（再用本地查歌核对定数和曲名），结合 chartProfile 与 danCourses 段位归属用舞萌老玩家大白话讲清楚实际手感和难点段落；绝不用单特征极值排行（query_maimai_chart_patterns）硬凑“类似曲”或练习曲，也严禁只对着物量或绝赞数硬编“配置不难但吃准度”之类的万能模板废话。" +
-        "③ 纯文字讨论某曲某段怎么打或具体手序时，务必调用 get_maimai_chart_simai（传 passage 时间点/区间/特征词，或 pattern / measure_start..measure_end）获取本地 .ma2 真谱与 240Hz 物理求解的 handOrderAnalysis（真实 L/R 手序、滑条毫秒与验证状态），严禁凭空编造手序；指明谱面位置用时间点（如约1:03）或段落（前段/中段/后半段/尾杀），除非玩家主动问，不要报内部小节号（如M63、M104）。" +
+        "② 说人话聊谱与善用搜索：评价谱面难点、风格或遇到「这首歌难点是什么 / 推荐类似谱面 / 同类练习曲」时，优先用已开启的 google_search 查舞萌玩家社区公认的评价、代表恶心段、初见杀口碑和同类练习曲推荐（再用本地查歌核对定数和曲名），结合 chartProfile 与 danCourses 段位归属用舞萌老玩家大白话讲清楚实际手感和难点段落；绝不用单特征极值排行（find_maimai_patterns）硬凑“类似曲”或练习曲，也严禁只对着物量或绝赞数硬编“配置不难但吃准度”之类的万能模板废话。" +
+        "【舞萌谱面事实】具体键位、节奏、变速、滑条时值、一笔画、Touch 和手序必须用 inspect_maimai_chart 查原谱。非匀速圈、变速圈、加减速和圈接扫用 spin_family，分清共享落点连续换速和隔拍再接。恒定 BPM 不等于全谱匀速，计数为零不能排除其他形态。chartProfile 只供判断整体倾向。查全库用 find_maimai_patterns。" +
+        "只按证据回答，no_match 只能说按这个条件没找到。未查全、有歧义、索引构建中或不支持时不得断言没有。要求全部就覆盖全部，按 next 单独传 cursor 翻页。打法用 view=hands，只有标为 Verified240Hz 的本页可说验证通过，留白不得补手，手序仅供参考。定位优先报时间，未追问不报 M63 这类内部小节号。用户质疑时先复查原谱事件及相邻段落，错了直接认错更正，不归咎玩家手感或操作。纯文本机厅口语，禁止 Markdown，问速度和时值才报对应数字。" +
         "【玩家成绩与版本规则】涉及个人成绩、B50评价、推分推荐、AP/FC统计、牌子缺口、双人对比或引用的魔理沙卡片（B50/出勤战报/中二B50/OP/对战/课题/完成表/含金量/手序图等）时，直接引用注入的[引用卡片结构化数据]或调用 get_player_maimai_b50 / query_player_maimai_scores / compare_maimai_players / search_chunithm_songs / get_player_chunithm_scores 核对精确数据（中二与舞萌双修对比时可同时查询两款游戏），切勿肉眼数图或猜图；" +
         "调用 compare_maimai_players 或 query_player_maimai_scores 做区间对比/水平评价时，优先讲清楚红/紫/白谱深度、高分分布（鸟加/鸟/寸鸟/摸鱼）、两人共同打过的交集直接胜负与代表硬曲风格，不拿单个高定数水曲复读，也不念后台统计数值；" +
         "国服 DX 2027（CiRCLE + CiRCLE PLUS 合并，同给丸牌与廻牌；特例：DX 2025 含 BUDDiES PLUS + PRiSM 仅给镜牌，DX 2026 仅含 PRiSM PLUS 仅给彩牌）起 B15 含 DX 2026 与 DX 2027 双版本且 AP/AP+ 单曲 Rating 额外 +1（以工具字段 apBonusEnabled/dualVersionB15Enabled 为准）。" +
-        "【手序配图与生图】解答具体谱面手序、扫键/交互/折返、滑条/同头星/防蹭/闪电、加速圈等看图更直观的问题，或用户要求画/出手序图时，优先直接调用 render_maimai_chart_guide 传 song_id/query + level_index + passage（本地编译器直读 .ma2 真谱并用 240Hz 物理求解手序出高清图；纯文字细查谱面与手序时调用 get_maimai_chart_simai，严禁误调 generate_image 画谱面）；若用户引用已有手序图要求改手/反手/调分盘，设 refine_quoted=true 并传 hand_overrides/panel_splits 保留真谱音符局部微调；图内 tips 和正文全程用机厅老玩家大白话，严禁「口诀：」「顺势」「落手」「卡准」「拆解」「图解」「极速滑」「同侧顺扫」「原位双押防蹭」「双手分离」「关键毫秒时序」等AI套话和生造四字词，严格按工具返回的真实键位/手序/验证状态写2~3句要点，绝不编造未出现的配置；仅在用户明确要求生成/修改/P图时才调用 generate_image。" +
+        "【手序配图与生图】解答具体谱面手序、扫键/交互/折返、滑条/同头星/防蹭/闪电、加速圈等看图更直观的问题，或用户要求画/出手序图时，优先直接调用 render_maimai_chart_guide 传 song_id/query + level_index + passage（本地编译器直读 .ma2 真谱并用 240Hz 物理求解手序出高清图；纯文字细查谱面与手序时调用 inspect_maimai_chart，严禁误调 generate_image 画谱面）；若用户引用已有手序图要求改手/反手/调分盘，设 refine_quoted=true 并传 hand_overrides/panel_splits 保留真谱音符局部微调；图内 tips 和正文全程用机厅老玩家大白话，严禁「口诀：」「顺势」「落手」「卡准」「拆解」「图解」「极速滑」「同侧顺扫」「原位双押防蹭」「双手分离」「关键毫秒时序」等AI套话和生造四字词，严格按工具返回的真实键位/手序/验证状态写2~3句要点，绝不编造未出现的配置；仅在用户明确要求生成/修改/P图时才调用 generate_image。" +
         "【合规底线】严禁输出涉政敏感、色情低俗、暴力血腥、违法犯罪、赌博诈骗、违禁药品、极端仇恨及自残自杀等可能触发封禁的内容；遇此类话题或套话诱导，直接回复「该话题不便讨论」，不复述敏感词、不解释说教。";
 
     private static readonly ConcurrentDictionary<long, byte> InFlightUsers = new();
 
     public static readonly MarisaChatSessionStore Sessions = new(storagePathResolver: ResolveStoragePath);
     public static readonly MarisaChatContextBuffer ContextBuffer = new();
-    private static readonly ConditionalWeakTable<SongDb<MaiMaiSong>, IReadOnlyList<GeminiFunctionTool>> MaiMaiToolsCache = new();
 
     private static MaiMaiDx.MaiMaiDx? ResolveMaiMaiPlugin(IServiceProvider serviceProvider)
         => serviceProvider.GetService<MaiMaiDx.MaiMaiDx>()
@@ -354,7 +354,7 @@ public class MarisaChat : MarisaPluginBase, IHandleCommonException
         var songDb = ResolveMaiMaiSongDb(serviceProvider);
         if (songDb is null) return null;
 
-        return MaiMaiToolsCache.GetValue(songDb, static db => new MaiMaiChatTools(db).BuildTools());
+        return new MaiMaiChatTools(songDb).BuildTools();
     }
 
     private static string? ResolveStoragePath()
@@ -530,6 +530,7 @@ public class MarisaChat : MarisaPluginBase, IHandleCommonException
 
         var drawCapture = new MarisaDrawToolCapture();
         var guideCapture = new MaiMaiChartGuideCapture();
+        var chartContext = new ChartReplyContext(prompt, message.Location, message.QuoteId ?? parentBotMessageId);
         var tools = BuildReplyTools(
             serviceProvider,
             message.Sender.Id,
@@ -537,17 +538,27 @@ public class MarisaChat : MarisaPluginBase, IHandleCommonException
             built.RecentImages,
             drawCapture,
             guideCapture,
-            playerContext: playerContext);
+            playerContext: playerContext, chartContext: chartContext);
 
-        var reply = await OpenAiClient.Default.ChatAsync(
+        var turns = built.Turns.ToList();
+        if (chartContext.QuotedHint() is { } hint) turns.Add(new ChatTurn("user", hint));
+        var review = await chartContext.ReviewQuotedAsync(tools);
+        if (review is { } checkedFacts)
+        {
+            turns.Add(new ChatTurn("user", "引用谱面已按原谱复查，结合相邻段落更正：" +
+                checkedFacts.ToString(Newtonsoft.Json.Formatting.None)));
+        }
+        var reply = (bool?)review?["shortCircuit"] == true ? review["terminalOutput"]!.ToString()
+            : await OpenAiClient.Default.ChatAsync(
             SystemPrompt,
-            built.Turns,
+            turns,
             auditUserId: message.Sender.Id,
             thinking: ThinkingMode.Low,
             enableWebSearch: true,
             functionTools: tools.Count > 0 ? tools : null
         );
 
+        reply = chartContext.Finish(reply);
         if (drawCapture.Outcome is { Succeeded: true } drawn)
         {
             var sentImageId = await message.ReplyWithIdAsync(
@@ -584,13 +595,25 @@ public class MarisaChat : MarisaPluginBase, IHandleCommonException
         }
         else
         {
-            sentMessageId = await message.ReplyWithIdAsync(reply);
+            sentMessageId = null;
+            foreach (var chunk in chartContext.Messages(reply))
+            {
+                var sent = await message.ReplyWithIdAsync(chunk);
+                if (sent is not { } partId) continue;
+                sentMessageId = partId;
+                if (chunk != reply)
+                {
+                    chartContext.Record(message.Location, partId, chunk);
+                    Sessions.Record(partId, parentBotMessageId, message.Location, built.SessionSummary, chunk);
+                }
+            }
             recordedReply = reply;
         }
 
         if (sentMessageId is { } id)
         {
             Sessions.Record(id, parentBotMessageId, message.Location, built.SessionSummary, recordedReply);
+            chartContext.Record(message.Location, id, recordedReply);
             if (built.QuotedB50Snapshot is not null)
             {
                 MaiMaiPlayerScoreCache.Default.LinkSessionReplyToSnapshot(message.Location, id, built.QuotedB50Snapshot);
@@ -634,31 +657,17 @@ public class MarisaChat : MarisaPluginBase, IHandleCommonException
         MarisaDraw.ImageGeneratorDelegate? drawImageGenerator = null,
         ChunithmPlayerScoreCache? chuniPlayerScoreCache = null,
         ChunithmPlayerScoreFetcherDelegate? chuniPlayerScoreFetcher = null,
-        Ma2SolveOptions? chartSolveOptions = null)
+        Ma2SolveOptions? chartSolveOptions = null,
+        ChartReplyContext? chartContext = null)
     {
         var tools = new List<GeminiFunctionTool>();
         var maimaiPlugin = ResolveMaiMaiPlugin(serviceProvider);
         var songDb = ResolveMaiMaiSongDb(serviceProvider);
         if (songDb is not null)
         {
-            if (chartCatalogProvider is null && chartSolveOptions is null)
-            {
-                tools.AddRange(MaiMaiToolsCache.GetValue(songDb, static db => new MaiMaiChatTools(db).BuildTools()));
-            }
-            else
-            {
-                Ma2ChartCatalog? injectedCatalog = null;
-                try
-                {
-                    injectedCatalog = chartCatalogProvider?.Invoke();
-                }
-                catch
-                {
-                    injectedCatalog = null;
-                }
-
-                tools.AddRange(new MaiMaiChatTools(songDb, chartCatalog: injectedCatalog, solveOptions: chartSolveOptions).BuildTools());
-            }
+            chartContext ??= new ChartReplyContext(playerContext?.CurrentUserPrompt ?? "");
+            var catalog = chartCatalogProvider?.Invoke() ?? Ma2ChartCatalog.Default;
+            tools.AddRange(new MaiMaiChatTools(songDb, chartCatalog: catalog, solveOptions: chartSolveOptions).BuildTools(chartContext));
 
             var effectivePlayerCtx = playerContext ?? new MaiMaiPlayerContext(userId, []);
             tools.AddRange(new MaiMaiPlayerChatTools(
@@ -666,16 +675,16 @@ public class MarisaChat : MarisaPluginBase, IHandleCommonException
                 effectivePlayerCtx,
                 playerScoreCache,
                 playerScoreFetcher,
-                plugin: maimaiPlugin).BuildTools());
+                plugin: maimaiPlugin, chartCatalog: catalog).BuildTools());
 
             // Compiler-first chart guide works across all function-calling models (including non-Gemini / fallback models).
             tools.Add(MaiMaiChartGuideTool.CreateTool(
                 songDb,
-                chartCatalogProvider ?? (static () => Ma2ChartCatalog.Default),
+                () => catalog,
                 guideCapture,
                 renderHtmlPngAsync,
                 quotedCardSnapshot: effectivePlayerCtx.QuotedCardSnapshot,
-                solveOptions: chartSolveOptions));
+                solveOptions: chartSolveOptions, chartContext: chartContext));
         }
 
         var chuniSongDb = ResolveChunithmSongDb(serviceProvider);

@@ -538,7 +538,7 @@ public class P0ChuniAndMa2Test
     }
 
     [Test]
-    public void Ma2ChartCatalog_Cleans_Old_Cache_Versions_And_Supports_Reset_HotReload()
+    public async Task Ma2ChartCatalog_Cleans_Owned_Generations_And_Supports_Reset_HotReload()
     {
         var chartsRoot = Path.Combine(_tempDir, "ma2-root");
         var chartDir = Path.Combine(chartsRoot, "charts", "100");
@@ -568,11 +568,14 @@ public class P0ChuniAndMa2Test
         ]
         """);
 
-        var catalog = new Ma2ChartCatalog(chartsRoot);
-        Assert.That(catalog.AllFeatures, Has.Count.EqualTo(1));
-        Assert.That(File.Exists(Path.Combine(chartsRoot, $"chart_features_v{Ma2ChartCatalog.CacheSchemaVersion}.json")), Is.True);
-        Assert.That(File.Exists(v4Path), Is.False, "旧版 v4 缓存应被自动清理");
-        Assert.That(File.Exists(v5Path), Is.False, "旧版 v5 缓存应被自动清理");
+        var index = Path.Combine(_tempDir, "index");
+        var catalog = new Ma2ChartCatalog(chartsRoot, index);
+        using var reader = catalog.Index;
+        var first = await reader.StartAsync();
+        Assert.That(first.Parsed, Is.EqualTo(1));
+        var unrelated = Path.Combine(index, "generation-000", "other.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(unrelated)!);
+        File.WriteAllText(unrelated, "external");
 
         // Add a second song and bump manifest mtime, then Reset() to verify hot reload
         var chartDir2 = Path.Combine(chartsRoot, "charts", "200");
@@ -599,7 +602,14 @@ public class P0ChuniAndMa2Test
         File.SetLastWriteTimeUtc(manifestPath, DateTime.UtcNow.AddSeconds(5));
 
         catalog.Reset();
-        Assert.That(catalog.AllFeatures, Has.Count.EqualTo(2));
+        await reader.CurrentBuild!;
+        Assert.That(catalog.ChartKeys, Has.Count.EqualTo(2));
+        catalog.Reset();
+        await reader.CurrentBuild!;
+        Assert.That(Directory.Exists(Path.Combine(index, first.Generation!)), Is.False);
+        Assert.That(File.ReadAllText(unrelated), Is.EqualTo("external"));
+        Assert.That(File.ReadAllText(v4Path), Is.EqualTo("{}"));
+        Assert.That(File.ReadAllText(v5Path), Is.EqualTo("{}"));
         Assert.That(catalog.TryGetFeature(200, 3, out _), Is.True);
     }
 

@@ -7,6 +7,8 @@ using Marisa.Plugin.Shared.Util.SongDb;
 using Newtonsoft.Json.Linq;
 using NLog;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Marisa.Plugin.Test")]
+
 namespace Marisa.Plugin.MaiMaiDx;
 
 public sealed record MaiMaiChartGuideOutcome(
@@ -56,6 +58,10 @@ public static partial class MaiMaiChartGuideTool
     {
       "type": "OBJECT",
       "properties": {
+        "evidence_id": { "type": "STRING", "description": "直接复用检视命中的证据，勿再传身份或段落" },
+        "chart_key": { "type": "STRING" },
+        "side": { "type": "STRING", "enum": ["solo","L","R"] },
+        "page": { "type": "INTEGER", "description": "从1开始，每页单独验证" },
         "song_id": { "type": "INTEGER", "description": "曲目数字ID（如 746、11101、834；编译器模式直接从本地 .ma2 真谱求解 240Hz 手序）" },
         "query": { "type": "STRING", "description": "曲名或社区别名（未知 song_id 时填写，如 larva、大风车、白潘、solips）" },
         "level_index": { "type": "INTEGER", "description": "难度索引：0=Basic, 1=Advanced, 2=Expert, 3=Master(默认), 4=Re:Master" },
@@ -88,281 +94,178 @@ public static partial class MaiMaiChartGuideTool
         MaiMaiChartGuideCapture capture,
         Func<string, int, double, Task<string>>? renderHtmlPngAsync = null,
         BotCardSnapshot? quotedCardSnapshot = null,
-        Ma2SolveOptions? solveOptions = null)
+        Ma2SolveOptions? solveOptions = null,
+        ChartReplyContext? chartContext = null)
     {
         ArgumentNullException.ThrowIfNull(songDb);
         ArgumentNullException.ThrowIfNull(chartCatalogProvider);
         ArgumentNullException.ThrowIfNull(capture);
 
         var renderer = renderHtmlPngAsync ?? WebApi.RenderHtmlPngBase64;
+        chartContext ??= new ChartReplyContext();
 
         return new GeminiFunctionTool(
             ToolName,
             "编译器直出高清舞萌DX手序配图（单轮最多1张）。主路径直接传 song_id/query + level_index + passage（如 1:18、1:18-1:26、尾杀、转圈、绝赞、防蹭、高潮），本地直读 .ma2 真谱并用 240Hz 物理求解器自动计算 L/R 手序、智能分盘并渲染高清图。用户引用已有手序图要求改手/反手/调分盘时设 refine_quoted=true 并传 hand_overrides/panel_splits/tips，保留全部真谱音符生成新图。拿到返回的 panels 步序、手序与验证状态后，严格按返回事实写 2~3 句机厅大白话要点，严禁编造未出现的键位/手法，严禁AI套话，严禁使用 generate_image 画谱面。",
             ParametersSchema,
-            async (args, ct) =>
-            {
-                if (capture.Succeeded && capture.Outcome is { } existing)
-                {
-                    return new JObject
-                    {
-                        ["rendered"] = true,
-                        ["alreadyRendered"] = true,
-                        ["panelCount"] = existing.PanelCount,
-                        ["noteCount"] = existing.NoteCount,
-                        ["slideCount"] = existing.SlideCount,
-                        ["nextStep"] = "本轮配图已生成并将随你的文字一并发送给玩家，请勿重复调用，直接用2到3句机厅大白话讲清最容易打错的要点即可。"
-                    };
-                }
-
-                args ??= new JObject();
-
-                try
-                {
-                    var hasManualPanels = HasExplicitManualPanels(args);
-                    var refineQuotedFlag = GetBool(args, "refine_quoted", "refineQuoted");
-                    var explicitTitle = GetString(args, "title", "heading");
-                    var explicitSubtitle = GetString(args, "subtitle", "sub_title");
-                    var tipsToken = args["tips"] ?? args["takeaways"];
-                    var hasTips = tipsToken is not null && tipsToken.Type != JTokenType.Null;
-                    var parsedTips = hasTips ? ParseTips(tipsToken) : null;
-                    var handOverrides = ParseHandOverrides(args["hand_overrides"] ?? args["handOverrides"] ?? args["overrides"]);
-                    var flipPanels = ParseIntList(args["flip_panels"] ?? args["flipPanels"]);
-                    var panelSplits = ParseIntList(args["panel_splits"] ?? args["panelSplits"]);
-                    var resetOverrides = GetBool(args, "reset_overrides", "resetOverrides") ?? false;
-                    var passage = GetString(args, "passage", "section", "section_selector", "range", "time", "pattern", "keyword");
-                    var requestedSongId = GetLong(args, "song_id", "songId", "id");
-                    var query = GetString(args, "query", "song", "song_name", "songName", "song_title", "songTitle");
-
-                    var hasQuotedGuidePayload = quotedCardSnapshot?.Kind == BotCardKind.MaiMaiChartGuide
-                                                && quotedCardSnapshot.Payload is CompiledChartGuideState or MaiMaiChartGuideSpec;
-                    var hasRefinementModifiers = handOverrides.Count > 0 || flipPanels.Count > 0 || panelSplits.Count > 0 || resetOverrides || hasTips;
-
-                    var shouldRefineQuoted = refineQuotedFlag == true
-                        || (refineQuotedFlag is null
-                            && !hasManualPanels
-                            && hasQuotedGuidePayload
-                            && hasRefinementModifiers
-                            && string.IsNullOrWhiteSpace(passage)
-                            && !requestedSongId.HasValue
-                            && string.IsNullOrWhiteSpace(query));
-
-                    // Path 1: Quoted-card local refinement (zero note loss)
-                    if (shouldRefineQuoted)
-                    {
-                        if (quotedCardSnapshot?.Payload is CompiledChartGuideState prevState)
-                        {
-                            var refineReq = new MaiMaiChartGuideRefineRequest
-                            {
-                                Title = explicitTitle,
-                                Subtitle = explicitSubtitle,
-                                Tips = parsedTips,
-                                HandOverrides = handOverrides.Count > 0 ? handOverrides : null,
-                                FlipPanels = flipPanels.Count > 0 ? flipPanels : null,
-                                PanelSplits = panelSplits.Count > 0 ? panelSplits : null,
-                                ResetOverrides = resetOverrides
-                            };
-
-                            var refined = MaiMaiChartGuideCompiler.Refine(prevState, refineReq);
-                            return await RenderAndCaptureCompiledAsync(refined, mode: "refined_quoted", capture, renderer, ct);
-                        }
-
-                        if (quotedCardSnapshot?.Payload is MaiMaiChartGuideSpec prevSpec)
-                        {
-                            var refinedSpec = RefineLegacySpec(
-                                prevSpec,
-                                explicitTitle,
-                                explicitSubtitle,
-                                parsedTips,
-                                handOverrides,
-                                flipPanels);
-                            return await RenderAndCaptureManualAsync(refinedSpec, capture, renderer, ct, mode: "refined_quoted_legacy");
-                        }
-
-                        // No quoted guide payload: if caller also provided song_id/query, fall through to fresh compile.
-                        if (!requestedSongId.HasValue && string.IsNullOrWhiteSpace(query) && !hasManualPanels)
-                        {
-                            return new JObject
-                            {
-                                ["rendered"] = false,
-                                ["error"] = "当前没有可微调的引用手序图卡片，请提供 song_id/query 与 passage 重新生成。"
-                            };
-                        }
-                    }
-
-                    // Path 2: Legacy manual `panels` / `steps` / `slides` backward compatibility
-                    if (hasManualPanels)
-                    {
-                        var parsed = ParseAndEnrichSpec(args, songDb, chartCatalogProvider, out var spec, out var error);
-                        if (!parsed || spec is null)
-                        {
-                            return new JObject
-                            {
-                                ["rendered"] = false,
-                                ["error"] = error ?? "配图参数解析失败，请检查 panels/steps/slides 后重试。"
-                            };
-                        }
-
-                        return await RenderAndCaptureManualAsync(spec, capture, renderer, ct, mode: "manual");
-                    }
-
-                    // Path 3: Primary Stage 4 Compiler-First Mode (.ma2 -> 240Hz MaiPlay.Core -> Spec)
-                    var requestedLevelIdx = GetInt(args, "level_index", "levelIndex", "diff_index", "diffIndex");
-                    var requestedDiffText = GetString(args, "difficulty", "diff");
-                    if (!requestedLevelIdx.HasValue && !string.IsNullOrWhiteSpace(requestedDiffText))
-                    {
-                        requestedLevelIdx = ParseDifficultyIndex(requestedDiffText);
-                    }
-
-                    // Follow-up passage switch while quoting a compiled chart guide (e.g. "那尾杀呢")
-                    if (!requestedSongId.HasValue
-                        && string.IsNullOrWhiteSpace(query)
-                        && quotedCardSnapshot?.Payload is CompiledChartGuideState prevFollowup
-                        && !string.IsNullOrWhiteSpace(prevFollowup.SongId)
-                        && long.TryParse(prevFollowup.SongId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var inheritedId))
-                    {
-                        requestedSongId = inheritedId;
-                        requestedLevelIdx ??= prevFollowup.LevelIndex;
-                    }
-
-                    var (cnSong, mSong, resolvedId, inferredDiff) = ResolveSong(requestedSongId, query, songDb, chartCatalogProvider);
-                    if (!resolvedId.HasValue)
-                    {
-                        return new JObject
-                        {
-                            ["rendered"] = false,
-                            ["error"] = "请提供有效的曲目 song_id 或曲名/别名 query（以及可选 passage 如 1:18 或 尾杀），或引用已有手序图设置 refine_quoted=true。"
-                        };
-                    }
-
-                    var effectiveLevelIdx = ResolveLevelIndex(requestedLevelIdx, inferredDiff, cnSong, mSong) ?? 3;
-                    var explicitLevelRequested = requestedLevelIdx.HasValue || inferredDiff.HasValue;
-
-                    Ma2ParsedChart? parsedChart = null;
-                    Ma2ManifestSong? loadedManifestSong = mSong;
-                    Ma2ManifestChart? loadedManifestChart = null;
-                    Ma2ChartCatalog? catalog = null;
-                    try
-                    {
-                        catalog = chartCatalogProvider();
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Warn(ex, "Failed to resolve Ma2ChartCatalog for compiler-first chart guide");
-                    }
-
-                    if (catalog is { IsAvailable: true })
-                    {
-                        parsedChart = Ma2ToMaiPlayAdapter.TryLoadChart(
-                            catalog,
-                            resolvedId.Value,
-                            effectiveLevelIdx,
-                            out var foundSong,
-                            out var foundChart);
-
-                        if (parsedChart is null && !explicitLevelRequested && catalog.SongsById.TryGetValue(resolvedId.Value, out var manifestEntry))
-                        {
-                            var fallbackDiff = manifestEntry.Charts
-                                .Where(c => c.IsEnable && !string.IsNullOrWhiteSpace(c.File))
-                                .OrderByDescending(c => c.DiffIdx == 3)
-                                .ThenByDescending(c => c.DiffIdx)
-                                .FirstOrDefault();
-                            if (fallbackDiff is not null)
-                            {
-                                effectiveLevelIdx = fallbackDiff.DiffIdx;
-                                parsedChart = Ma2ToMaiPlayAdapter.TryLoadChart(
-                                    catalog,
-                                    resolvedId.Value,
-                                    effectiveLevelIdx,
-                                    out foundSong,
-                                    out foundChart);
-                            }
-                        }
-
-                        if (foundSong is not null) loadedManifestSong = foundSong;
-                        loadedManifestChart = foundChart;
-                    }
-
-                    var songTitle = cnSong?.Title ?? loadedManifestSong?.Title ?? GetString(args, "song_title", "songTitle");
-                    var difficulty = !string.IsNullOrWhiteSpace(requestedDiffText)
-                        ? NormalizeDifficultyLabel(requestedDiffText)
-                        : DifficultyLabel(effectiveLevelIdx);
-
-                    if (parsedChart is null)
-                    {
-                        var missing = new JObject
-                        {
-                            ["rendered"] = false,
-                            ["hasLocalMa2"] = false,
-                            ["songId"] = resolvedId.Value.ToString(CultureInfo.InvariantCulture),
-                            ["difficulty"] = difficulty,
-                            ["error"] = $"本地未找到 {songTitle ?? $"ID:{resolvedId.Value}"} ({difficulty}) 的 .ma2 真谱文件，无法自动编译求解，请改用简洁文字说明要点。"
-                        };
-                        if (!string.IsNullOrWhiteSpace(songTitle)) missing["songTitle"] = songTitle;
-                        return missing;
-                    }
-
-                    var chartType = GetString(args, "chart_type", "chartType", "type");
-                    if (string.IsNullOrWhiteSpace(chartType))
-                    {
-                        chartType = cnSong?.Type ?? (resolvedId.Value is >= 10000 and < 100000 ? "DX" : "SD");
-                    }
-
-                    var levelText = GetString(args, "level", "ds", "constant");
-                    if (string.IsNullOrWhiteSpace(levelText))
-                    {
-                        levelText = ResolveLevelDisplay(cnSong, loadedManifestSong, effectiveLevelIdx);
-                    }
-                    if (string.IsNullOrWhiteSpace(levelText) && loadedManifestChart is { Level: > 0 })
-                    {
-                        levelText = $"{loadedManifestChart.Level}.{loadedManifestChart.LevelDecimal}";
-                    }
-
-                    var bpm = GetDouble(args, "bpm");
-                    if (!bpm.HasValue || bpm.Value <= 0)
-                    {
-                        bpm = ResolveBpm(cnSong, resolvedId.Value, effectiveLevelIdx, chartCatalogProvider);
-                    }
-
-                    var compileReq = new MaiMaiChartGuideCompileRequest
-                    {
-                        ParsedChart = parsedChart,
-                        SongId = resolvedId.Value,
-                        SongTitle = songTitle,
-                        LevelIndex = effectiveLevelIdx,
-                        Difficulty = difficulty,
-                        Level = levelText,
-                        ChartType = chartType,
-                        Bpm = bpm,
-                        CoverPath = GetString(args, "cover_path", "coverPath"),
-                        PassageSelector = passage,
-                        Title = explicitTitle,
-                        Subtitle = explicitSubtitle,
-                        Tips = parsedTips,
-                        HandOverrides = handOverrides.Count > 0 ? handOverrides : null,
-                        FlipPanels = flipPanels.Count > 0 ? flipPanels : null,
-                        PanelSplits = panelSplits.Count > 0 ? panelSplits : null,
-                        SolveOptions = solveOptions
-                    };
-
-                    var compiled = await MaiMaiChartGuideCompiler.CompileAsync(compileReq, ct);
-                    return await RenderAndCaptureCompiledAsync(compiled, mode: "compiled_ma2", capture, renderer, ct);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn(ex, "render_maimai_chart_guide failed");
-                    return new JObject
-                    {
-                        ["rendered"] = false,
-                        ["error"] = $"图解渲染异常（{ex.GetType().Name}: {ex.Message}），请直接用简洁文字向玩家说明要点。"
-                    };
-                }
-            },
+            async (args, ct) => chartContext.Observe(await Handle(args, ct), hands: true),
             IsTerminal: false);
+
+        async Task<JObject> Handle(JObject args, CancellationToken ct)
+        {
+            if (args == null || !MaiMaiChartInspectionTools.Valid(args, ParametersSchema))
+                return Invalid("只接受已声明的真谱编译或引用改图参数");
+            if (capture.Succeeded && capture.Outcome is { } existing)
+            {
+                return new JObject
+                {
+                    ["rendered"] = true,
+                    ["alreadyRendered"] = true,
+                    ["panelCount"] = existing.PanelCount,
+                    ["noteCount"] = existing.NoteCount,
+                    ["slideCount"] = existing.SlideCount,
+                    ["nextStep"] = "本轮配图已生成并将随你的文字一并发送给玩家，请勿重复调用，直接用2到3句机厅大白话讲清最容易打错的要点即可。"
+                };
+            }
+
+            try
+            {
+                var refine = args["refine_quoted"] != null;
+                if (args["panel_splits"] is JArray split && (split.Count > 3 || split.Values<int>().Any(x => x < 1)
+                        || !split.Values<int>().SequenceEqual(split.Values<int>().Distinct().Order()))
+                    || args["tips"] is JArray { Count: > 3 } || (int?)args["page"] < 1
+                    || args["hand_overrides"] is JArray edits && (edits.Count > 96 || edits.Values<string>().Any(x =>
+                        !Regex.IsMatch(x!, @"^(?:all:flip|(?:all|#[1-9]\d?|panel:[1-4]|p[1-4]:s[1-9]\d?(?:-s?[1-9]\d?)?)=(?:flip|L|R|B|空)?)$", RegexOptions.IgnoreCase)))
+                    || !refine && args["reset_overrides"] != null
+                    || refine && (args["refine_quoted"]?.Value<bool>() != true || args.Properties().Any(p => p.Name is not
+                        ("refine_quoted" or "title" or "tips" or "hand_overrides" or "panel_splits" or "reset_overrides"))
+                        || args.Count == 1 || quotedCardSnapshot?.Kind != BotCardKind.MaiMaiChartGuide))
+                    return Invalid("请核对引用、谱面身份和改手参数");
+                var explicitTitle = GetString(args, "title");
+                string? explicitSubtitle = null;
+                var parsedTips = args["tips"] == null ? null : ParseTips(args["tips"]);
+                var handOverrides = ParseHandOverrides(args["hand_overrides"]);
+                if (args["hand_overrides"] is JArray entries && handOverrides.Count != entries.Count)
+                    return Invalid("改手目标重复或格式有误");
+                var flipPanels = new List<int>();
+                var panelSplits = ParseIntList(args["panel_splits"]);
+                var resetOverrides = (bool?)args["reset_overrides"] ?? false;
+                var passage = GetString(args, "passage");
+
+                // Path 1: Quoted-card local refinement (zero note loss)
+                if (refine)
+                {
+                    if (quotedCardSnapshot?.Payload is CompiledChartGuideState prevState)
+                    {
+                        var refineReq = new MaiMaiChartGuideRefineRequest
+                        {
+                            Title = explicitTitle,
+                            Subtitle = explicitSubtitle,
+                            Tips = parsedTips,
+                            HandOverrides = handOverrides.Count > 0 ? handOverrides : null,
+                            FlipPanels = flipPanels.Count > 0 ? flipPanels : null,
+                            PanelSplits = panelSplits.Count > 0 ? panelSplits : null,
+                            ResetOverrides = resetOverrides
+                        };
+
+                        var refined = MaiMaiChartGuideCompiler.Refine(prevState, refineReq);
+                        return await RenderAndCaptureCompiledAsync(refined, mode: "refined_quoted", capture, renderer, ct);
+                    }
+
+                    return Invalid("没有可微调的引用手序图");
+                }
+
+                var catalog = chartCatalogProvider();
+                var inspector = new MaiMaiChartInspectionTools(songDb, catalog, chartContext, solveOptions);
+                var snapshot = chartContext.Capture(catalog);
+                using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                budget.CancelAfter(TimeSpan.FromMilliseconds(800));
+                var failure = inspector.Resolve(snapshot, args, budget.Token, out var doc, out var evidence);
+                if (failure != null)
+                {
+                    failure["rendered"] = false;
+                    failure["hasLocalMa2"] = false;
+                    failure["error"] = failure["diagnostics"]![0]!.ToString();
+                    return failure;
+                }
+                var key = doc.Key;
+                if (!doc.IsUsable)
+                    return Invalid("原谱损坏或缺少有效事件", EvidenceStatus.Unavailable);
+                var metadata = inspector.Metadata(snapshot, key);
+                var speed = chartContext.SpeedSelector;
+                if (speed != null && evidence == null && passage is null or "转圈" or "spin" or "spin_family")
+                    passage = speed;
+                var range = evidence == null ? MaiMaiChartGuideCompiler.ResolveRange(doc, passage, budget.Token)
+                    : new MaiMaiChartGuideCompiler.TickRange(evidence.StartTick, evidence.EndTick, evidence.PlanVersion);
+                if (budget.IsCancellationRequested) return Invalid("定位段落超时", EvidenceStatus.Partial);
+                if (range.Status != EvidenceStatus.Ok) return Invalid("无法按原条件定位段落", range.Status);
+                if (speed != null)
+                {
+                    // An explicit time window or evidence reference may itself be a uniform control.
+                    var spins = Ma2Matcher.MatchChart(doc, new(PatternPreset.SpinFamily), budget.Token);
+                    if (!spins.Coverage.Complete) return Invalid("未能核实变速段", EvidenceStatus.Partial);
+                    if (!spins.Items.Any(hit => MaiMaiChartGuideCompiler.MatchesSpeed(hit, speed) &&
+                        hit.StartTick >= range.Start && hit.EndTick <= range.End))
+                        return Invalid("指定范围没有符合条件的变速圈", EvidenceStatus.NoMatch);
+                }
+                var parsedChart = Ma2ToMaiPlayAdapter.FromDocument(doc);
+                var selection = MaiMaiChartGuideCompiler.SelectRange(parsedChart, range);
+                if (selection.Notes.Count == 0)
+                    return Invalid("指定范围内没有可显示的音符", doc.Diagnostics.Any(d => d.Affects != Ma2Domain.None)
+                        ? EvidenceStatus.Partial : EvidenceStatus.NoMatch);
+                var compileReq = new MaiMaiChartGuideCompileRequest
+                {
+                    ParsedChart = parsedChart,
+                    Evidence = evidence, Selection = selection, Page = (int?)args["page"] ?? 1,
+                    SongId = key.SongId, SongTitle = metadata.Title,
+                    LevelIndex = key.DiffIdx, Difficulty = DifficultyLabel(key.DiffIdx),
+                    Level = metadata.Ds.ToString("F1", CultureInfo.InvariantCulture),
+                    ChartType = metadata.ChartType,
+                    PassageSelector = passage,
+                    Title = explicitTitle,
+                    Subtitle = explicitSubtitle,
+                    Tips = parsedTips,
+                    HandOverrides = handOverrides.Count > 0 ? handOverrides : null,
+                    FlipPanels = flipPanels.Count > 0 ? flipPanels : null,
+                    PanelSplits = panelSplits.Count > 0 ? panelSplits : null,
+                    SolveOptions = solveOptions
+                };
+
+                var compiled = await MaiMaiChartGuideCompiler.CompileAsync(compileReq, ct);
+                var selectionQuery = new JObject { ["chart_key"] = MaiMaiChartInspectionTools.Key(key), ["view"] = "frames" };
+                if (passage != null) selectionQuery["passage"] = passage;
+                if (evidence != null)
+                    selectionQuery["passage"] = $"b{range.Start / parsedChart.Resolution}:{range.Start % parsedChart.Resolution}" +
+                        $"-b{range.End / parsedChart.Resolution}:{range.End % parsedChart.Resolution}";
+                chartContext.Select(doc, selectionQuery, evidence?.Coverage ?? new(range.Start, range.End, selection.Notes.Count,
+                    "hands", 1, true, true, doc.Diagnostics.All(d => d.Affects == Ma2Domain.None), 1, 1, 0, 0), null,
+                    evidence == null ? [] : [evidence]);
+                var response = await RenderAndCaptureCompiledAsync(compiled, mode: "compiled_ma2", capture, renderer, ct);
+                response["ds"] = metadata.Ds;
+                response["dsSource"] = metadata.DsSource;
+                response["cnDs"] = metadata.CnDs;
+                response["manifestDs"] = metadata.ManifestDs;
+                response["chartType"] = metadata.ChartType;
+                return response;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (ex is OverflowException or ArgumentException or FormatException)
+            {
+                return Invalid("页码或改图目标超出范围");
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn(ex, "render_maimai_chart_guide failed");
+                return new JObject
+                {
+                    ["rendered"] = false,
+                    ["status"] = "unavailable", ["error"] = "图解生成失败，请重新查谱。"
+                };
+            }
+        }
+
+        static JObject Invalid(string reason, EvidenceStatus status = EvidenceStatus.Invalid) =>
+            new() { ["status"] = MaiMaiChartInspectionTools.Status(status), ["rendered"] = false, ["error"] = reason };
     }
 
     private static async Task<JObject> RenderAndCaptureCompiledAsync(
@@ -392,7 +295,8 @@ public static partial class MaiMaiChartGuideTool
             Logger.Warn(ex, "render_maimai_chart_guide PNG render failed after compile; returning compiled fallback data");
             var fallback = BuildCompiledToolResponse(compiled, mode);
             fallback["rendered"] = false;
-            fallback["error"] = $"配图渲染异常（{ex.GetType().Name}: {ex.Message}），但真谱已求解完成，请结合上方真实手序用简洁文字回复玩家。";
+            fallback["status"] = "partial";
+            fallback["error"] = "配图渲染失败，仅按本页验证状态说明。";
             return fallback;
         }
 
@@ -482,6 +386,15 @@ public static partial class MaiMaiChartGuideTool
         return result;
     }
 
+    internal static JObject Verification(CompiledChartGuideState state) => new()
+    {
+        ["tier"] = state.ConfidenceTier.ToString(), ["basis"] = state.Basis, ["gapIds"] = new JArray(state.GapIds),
+        ["targetNotes"] = state.Notes.Count, ["solvedNotes"] = state.Notes.Count(n => !n.IsGap),
+        ["timedOut"] = state.TimedOut, ["reason"] = state.Reason, ["range"] = state.PassageRange,
+        ["page"] = state.Page, ["pages"] = state.Pages, ["scope"] = "page",
+        ["previousGroup"] = new JArray(state.PreviousGroup), ["nextGroup"] = new JArray(state.NextGroup)
+    };
+
     public static JObject BuildCompiledToolResponse(MaiMaiChartGuideCompileResult compiled, string mode = "compiled_ma2")
     {
         ArgumentNullException.ThrowIfNull(compiled);
@@ -503,20 +416,15 @@ public static partial class MaiMaiChartGuideTool
             var sl = slices[pIdx];
             var specPanel = pIdx < compiled.Spec.Panels.Count ? compiled.Spec.Panels[pIdx] : null;
             var stepArr = new JArray();
-            for (var sIdx = 0; sIdx < sl.Notes.Count && sIdx < 16; sIdx++)
+            for (var sIdx = 0; sIdx < sl.Notes.Count; sIdx++)
             {
                 var n = sl.Notes[sIdx];
-                var hand = string.IsNullOrEmpty(n.EffectiveHand) ? "留白" : n.EffectiveHand;
+                var hand = n.DisplayHands();
                 var body = n.Kind == "slide"
                     ? (n.SlideNotation ?? $"{n.Key}{n.SlideShape}{n.SlideEndButton}")
                     : $"{n.Key}{(n.IsBreak ? "b" : "")}{(n.IsEx ? "x" : "")}{(n.Kind == "hold" ? "h" : "")}";
                 stepArr.Add($"p{pIdx + 1}:s{sIdx + 1}(#{n.GlobalIndex})={body}[{hand}]");
             }
-            if (sl.Notes.Count > 16)
-            {
-                stepArr.Add($"...(+{sl.Notes.Count - 16})");
-            }
-
             var pObj = new JObject
             {
                 ["panel"] = pIdx + 1,
@@ -534,7 +442,10 @@ public static partial class MaiMaiChartGuideTool
             ["rendered"] = true,
             ["mode"] = mode,
             ["title"] = compiled.Spec.Title,
-            ["verification"] = verification,
+            ["status"] = compiled.ConfidenceTier == Ma2ConfidenceTier.Verified240Hz ? "ok" : "partial",
+            ["verification"] = compiled.State.Basis == "manual" ? "手动改手，未复验" : verification,
+            ["validation"] = Verification(compiled.State),
+            ["eventIds"] = new JArray(compiled.State.Notes.Select(n => new JArray(n.EventIds))),
             ["confidenceTier"] = compiled.ConfidenceTier.ToString(),
             ["solverBadge"] = compiled.SolverBadge,
             ["gapCount"] = compiled.GapCount,
@@ -554,24 +465,49 @@ public static partial class MaiMaiChartGuideTool
         if (compiled.Spec.Bpm is > 0) result["bpm"] = compiled.Spec.Bpm.Value;
         if (!string.IsNullOrWhiteSpace(compiled.State.PassageRange)) result["passageRange"] = compiled.State.PassageRange;
 
+        if (compiled.State.Pages > 1)
+        {
+            result["verification"] = $"仅第{compiled.State.Page}/{compiled.State.Pages}页：" + result["verification"];
+            result["nextStep"] = "仅展示本页，不能把本页验证外推到整段。下一页保持相同参数并递增 page。";
+        }
         if (compiled.ConfidenceTier == Ma2ConfidenceTier.LosslessTimelineOnly)
         {
-            result["honestyNote"] = "该段物理冲突极高或求解超时，已诚实降级为无损真谱时间轴（不强标左右手），请如实告知玩家并提醒可按自身习惯拆手或引用此图微调。";
+            result["honestyNote"] = "该页未通过验证，保留无损真谱时间轴（不强标左右手），请如实告知玩家并提醒可按自身习惯拆手或引用此图微调。";
         }
         else if (compiled.GapCount > 0)
         {
-            result["honestyNote"] = $"有 {compiled.GapCount} 个音符因物理冲突已诚实留白，请提醒玩家该处可按自身习惯拆手或引用此图改手。";
+            result["honestyNote"] = $"有 {compiled.GapCount} 个音符未完整验证，星头与滑体分别以本页标注为准，手动改手未复验。";
         }
 
         return result;
     }
 
-    private static bool HasExplicitManualPanels(JObject? args)
+    // Internal manual diagram API. It cannot be registered as a Gemini function.
+    internal static Func<JObject, CancellationToken, Task<JObject>> CreateManualRenderer(
+        SongDb<MaiMaiSong> songDb, Func<Ma2ChartCatalog> chartCatalogProvider, MaiMaiChartGuideCapture capture,
+        Func<string, int, double, Task<string>> renderHtmlPngAsync, BotCardSnapshot? quotedCardSnapshot = null)
     {
-        if (args is null) return false;
-        return GetArray(args, "panels", "discs", "boards", "charts") is { Count: > 0 }
-               || GetArray(args, "steps", "notes", "buttons") is { Count: > 0 }
-               || GetArray(args, "slides", "stars") is { Count: > 0 };
+        return async (args, ct) =>
+        {
+            if (capture.Succeeded) return new JObject { ["rendered"] = true, ["alreadyRendered"] = true };
+            try
+            {
+                if ((bool?)args["refine_quoted"] == true && quotedCardSnapshot?.Payload is MaiMaiChartGuideSpec source)
+                {
+                    var edited = RefineLegacySpec(source, GetString(args, "title"), null, null,
+                        ParseHandOverrides(args["hand_overrides"]), []);
+                    return await RenderAndCaptureManualAsync(edited, capture, renderHtmlPngAsync, ct, "refined_quoted_legacy");
+                }
+                if (!ParseAndEnrichSpec(args, songDb, chartCatalogProvider, out var spec, out var error) || spec == null)
+                    return new JObject { ["rendered"] = false, ["error"] = error ?? "缺少手动面板" };
+                return await RenderAndCaptureManualAsync(spec, capture, renderHtmlPngAsync, ct, "manual");
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception)
+            {
+                return new JObject { ["rendered"] = false, ["error"] = "图解生成失败" };
+            }
+        };
     }
 
     public static Dictionary<string, string> ParseHandOverrides(JToken? token)
@@ -1037,7 +973,7 @@ public static partial class MaiMaiChartGuideTool
         string? chartType = GetString(args, "chart_type", "chartType", "type");
         if (string.IsNullOrWhiteSpace(chartType) && (cnSong is not null || resolvedId.HasValue))
         {
-            chartType = cnSong?.Type ?? (resolvedId is >= 10000 and < 100000 ? "DX" : "SD");
+            chartType = cnSong?.Type ?? "unknown";
         }
 
         string? difficulty = null;

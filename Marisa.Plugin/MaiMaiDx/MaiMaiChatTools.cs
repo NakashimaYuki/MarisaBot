@@ -94,7 +94,7 @@ public sealed class MaiMaiChatTools
                   : DivingFishChartStatsProvider.Default);
     }
 
-    public IReadOnlyList<GeminiFunctionTool> BuildTools()
+    public IReadOnlyList<GeminiFunctionTool> BuildTools(ChartReplyContext? context = null)
     {
         var tools = new List<GeminiFunctionTool>
         {
@@ -136,7 +136,18 @@ public sealed class MaiMaiChatTools
               }
             }
             """),
-            (args, ct) => GetSongDetailAsync(args, ct)),
+            async (args, ct) =>
+            {
+                if (context?.QualitativeOnly == true)
+                {
+                    args = (JObject)args.DeepClone();
+                    args.Remove("include_stats");
+                    args.Remove("include_break_detail");
+                }
+                var detail = await GetSongDetailAsync(args, ct);
+                context?.RememberProfile(detail, args);
+                return detail;
+            }),
 
         new GeminiFunctionTool(
             "query_maimai_difficulty_rank",
@@ -190,52 +201,7 @@ public sealed class MaiMaiChatTools
             (args, _) => Task.FromResult(QueryDan(args)))
         };
 
-        if (_chartCatalogProvider().IsAvailable)
-        {
-            tools.Add(new GeminiFunctionTool(
-                "get_maimai_chart_simai",
-                "读取舞萌DX官方原始谱面(.ma2)转出的精确simai谱面切片、BPM变速表、星星毫秒级时值标注与配置特征摘要，并运行本地 240Hz MaiPlay.Core 物理求解器返回该段落的真实 L/R 手序分析(handOrderAnalysis：含验证状态、每步时间点、滑条等待/滑行毫秒与防蹭提示、手法标签)。纯文字讨论单曲某段怎么打（如 1:18 怎么打、尾杀、转圈、星星、防蹭）或核对星星时值(16:1)、闪电/WiFi、变速配置时务必调用此工具，严禁凭空编造手序。",
-                JObject.Parse("""
-                {
-                  "type": "OBJECT",
-                  "properties": {
-                    "song_id": { "type": "INTEGER", "description": "曲目数字ID（如 larva=746、白潘=834、Xaleid=11820）" },
-                    "query": { "type": "STRING", "description": "曲名或社区别名，如 larva、白潘、紫larva（未知ID时使用）" },
-                    "level_index": { "type": "INTEGER", "description": "难度索引：0=Basic, 1=Advanced, 2=Expert(红), 3=Master(紫，默认), 4=Re:Master(白)" },
-                    "passage": { "type": "STRING", "description": "可选：段落位置，支持时间点/区间（如 1:18、1:18-1:26）、小节（如 m40-m48）或特征词（尾杀、高潮、转圈、星星、防蹭、绝赞、交互、纵连）；传此项会自动对齐 simai 小节切片并默认启用 240Hz 手序求解" },
-                    "include_hand_order": { "type": "BOOLEAN", "description": "可选：是否对该段落运行 240Hz 物理求解器输出真实 L/R 手序分析（handOrderAnalysis）；传了 passage、pattern 或 <=12 小节范围时默认 true，设 false 可跳过求解" },
-                    "pattern": { "type": "STRING", "description": "可选：按特征或键序自动定位小节切片：peak(最密难点段)、ending(尾杀后20%)、spin(长转圈)、accel_spin(加速圈)、offbeat_accel_spin(非正拍加速圈)、trill(高速长交互)、jack(高速纵连)、16:1、fast_slide(<=100ms短滑)、thunder(闪电)、wifi、chain_slide(一笔画)、anti_rub(防蹭)、bpm_change(变速)、custom_wait(延迟星)、high_div(24/32分高细分)；查绝赞段落时可用 break_slide、true_break、ex_break；或直接传按键序列如 7878、21876543（自动忽略拍号逗号且支持跨小节匹配）" },
-                    "measure_start": { "type": "INTEGER", "description": "可选：起始小节号（0起）" },
-                    "measure_end": { "type": "INTEGER", "description": "可选：结束小节号（含）" },
-                    "max_bars": { "type": "INTEGER", "description": "最多返回小节数，默认24，最大60" }
-                  }
-                }
-                """),
-                (args, ct) => GetChartSimaiAsync(args, ct)));
-
-            tools.Add(new GeminiFunctionTool(
-                "query_maimai_chart_patterns",
-                "【仅限全库单特征极值/排行榜查询】按官方谱面特征索引检索“全库之最/最多/最长”排行，例如全库转圈最长的歌(long_spin)、加速圈(accel_spin/offbeat_accel_spin)、高速长交互(fast_trill)、纵连最长的歌(jack)、一笔画最多的歌(chain_slide)、16:1或<=100ms极速短滑、闪电、WiFi、变速次数、延迟星、24/32分高细分或峰值密度最高的谱面（仅当用户明确追问绝赞分类时支持 break_slide/true_break/ex_break/fake_break_ratio），可按版本/牌子代字、BPM、定数与国服过滤。严禁用于“推荐类似手感的谱面 / 同类练习曲”（如海底捞练习曲、类似某曲手感的推荐）；推荐类似谱面或练习曲必须先用 google_search 查舞萌玩家社区公认推荐，再用 search_maimai_songs 核对曲名与定数。",
-                JObject.Parse("""
-                {
-                  "type": "OBJECT",
-                  "properties": {
-                    "pattern": { "type": "STRING", "description": "极值排行特征指标：accel_spin(加速圈)、offbeat_accel_spin(非正拍/非整圈加速圈)、long_spin(最长连续同向转圈)、fast_trill(最长高速双键交互)、jack(最长高速单键纵连)、slide_16_1(16:1短滑)、fast_slide(<=100ms极速短滑)、fast_slide_120ms(<=120ms短滑)、min_slide_ms(最快单条星星毫秒)、thunder(闪电)、wifi(WiFi)、chain_slide(一笔画拼接段)、bpm_change(变速次数)、custom_wait(非1拍延迟星)、high_div(24分及以上细分小节)、peak_density(峰值密度NPS)；仅当用户明确追问对应冷门极值排行时才使用：anti_rub(防蹭最多的歌)、break_slide(绝赞星)、true_break(无EX保护套绝赞)、ex_break(保护套绝赞)、fake_break_ratio(假绝赞占比，需总绝赞>=20)" },
-                    "version": { "type": "STRING", "description": "可选版本名或牌子代字，如 桃、樱、白、辉、彩、镜、FiNALE、MAGiCAL" },
-                    "min_bpm": { "type": "NUMBER", "description": "可选最低主BPM，如 140（用于排除低BPM歌曲）" },
-                    "max_bpm": { "type": "NUMBER", "description": "可选最高主BPM" },
-                    "min_ds": { "type": "NUMBER", "description": "可选最低定数" },
-                    "max_ds": { "type": "NUMBER", "description": "可选最高定数" },
-                    "level_index": { "type": "INTEGER", "description": "可选难度：2=Expert, 3=Master, 4=Re:Master" },
-                    "cn_only": { "type": "BOOLEAN", "description": "是否仅限国服现役曲库（默认true；查日服CiRCLE/MAGiCAL新曲时设false）" },
-                    "include_utage": { "type": "BOOLEAN", "description": "是否包含宴谱（默认false）" },
-                    "limit": { "type": "INTEGER", "description": "返回条数，默认10，最大20" }
-                  },
-                  "required": ["pattern"]
-                }
-                """),
-                (args, _) => Task.FromResult(QueryChartPatterns(args))));
-        }
+        tools.AddRange(new MaiMaiChartInspectionTools(_songDb, _chartCatalogProvider(), context ?? new(), _solveOptions).BuildTools());
 
         return tools;
     }
@@ -308,14 +274,14 @@ public sealed class MaiMaiChatTools
         => !string.IsNullOrWhiteSpace(version) && PreFestivalVersions.Contains(version.Trim());
 
     internal static bool TryResolveBreakBreakdown(
-        Ma2ChartCatalog? chartCatalog,
+        Ma2CatalogSnapshot? chartCatalog,
         MaiMaiSong song,
         int levelIdx,
         ChartNoteStats noteStats,
         out BreakBreakdown breakdown)
     {
         breakdown = default;
-        if (chartCatalog is { IsAvailable: true } && chartCatalog.TryGetFeature(song.Id, levelIdx, out var feature))
+        if (chartCatalog is { IsAvailable: true } && chartCatalog.Score(song.Id, levelIdx) is { } feature)
         {
             if (feature.TotalBreakCount <= 0 && noteStats.Break <= 0) return false;
             var totalBreak = feature.TotalBreakCount > 0 ? feature.TotalBreakCount : (int)noteStats.Break;
@@ -333,6 +299,7 @@ public sealed class MaiMaiChatTools
             return true;
         }
 
+        if (chartCatalog?.ResolveChart(song.Id, levelIdx, null, out _) == EvidenceStatus.Ambiguous) return false;
         if (IsPreFestivalVersion(song.Version) && noteStats.Break > 0)
         {
             var brk = (int)noteStats.Break;
@@ -393,7 +360,7 @@ public sealed class MaiMaiChatTools
         "break_ratio_desc";
 
     private static bool TryEvaluateNoteMetric(
-        Ma2ChartCatalog? chartCatalog,
+        Ma2CatalogSnapshot? chartCatalog,
         MaiMaiSong song,
         int levelIdx,
         ChartNoteStats n,
@@ -484,7 +451,7 @@ public sealed class MaiMaiChatTools
             : sortBy.ToLowerInvariant();
         var isNoteSort = IsNoteSortMode(effectiveSort);
         var isBreakSort = IsBreakSortMode(effectiveSort);
-        var chartCatalog = isBreakSort ? _chartCatalogProvider() : null;
+        var chartCatalog = isBreakSort ? _chartCatalogProvider().Capture() : null;
 
         int? inferredDiff = null;
         var exactIds = new HashSet<long>();
@@ -764,11 +731,14 @@ public sealed class MaiMaiChatTools
         {
             var exactIds = new HashSet<long>();
             var candidates = ResolveQueryCandidates(query, exactIds, out inferredDiff);
-            song = candidates
-                .OrderByDescending(s => exactIds.Contains(s.Id))
-                .ThenBy(s => s.Id > 100000 ? 1 : 0)
-                .ThenByDescending(s => s.Constants.Count > 0 ? s.Constants.Max() : 0)
-                .FirstOrDefault();
+            var choices = candidates.Where(s => exactIds.Count == 0 || exactIds.Contains(s.Id)).ToArray();
+            if (choices.Length > 1)
+                return new JObject
+                {
+                    ["status"] = "ambiguous", ["found"] = false,
+                    ["candidates"] = JArray.FromObject(choices.Take(10).Select(s => new { song_id = s.Id, title = s.Title, type = s.Type }))
+                };
+            song = choices.SingleOrDefault();
         }
 
         if (song is null)
@@ -805,7 +775,7 @@ public sealed class MaiMaiChatTools
             }
         }
 
-        var chartCatalog = _chartCatalogProvider();
+        var chartCatalog = _chartCatalogProvider().Capture();
         var danCourses = _danCoursesProvider();
         var songDanEntries = new List<string>();
         var songDanSeen = new HashSet<string>(StringComparer.Ordinal);
@@ -851,11 +821,9 @@ public sealed class MaiMaiChatTools
                     includeTrueBreakDetail: includeBreakDetail);
             }
 
-            Ma2ChartFeatureSummary? ma2Feature = null;
-            if (chartCatalog is { IsAvailable: true } && chartCatalog.TryGetFeature(song.Id, i, out var feature))
-            {
-                ma2Feature = feature;
-            }
+            var document = chartCatalog?.LoadDocument(song.Id, i);
+            var ma2Feature = document == null ? null : Ma2ChartParser.ExtractFeatures(song.Id, i,
+                document.Key.RelativeFile, song.Id >= 100000, Ma2ChartParser.Project(document));
 
             if (hasNotes || ma2Feature is not null)
             {
@@ -869,7 +837,7 @@ public sealed class MaiMaiChatTools
                     song.Bpm,
                     ds,
                     chartDanLabels.Count > 0 ? chartDanLabels : null);
-                chartObj["chartProfile"] = JObject.FromObject(profile);
+                chartObj["chartProfile"] = ChartReplyContext.QualitativeProfile(profile, document);
             }
 
             if (includeStats)
@@ -1322,852 +1290,6 @@ public sealed class MaiMaiChatTools
             },
             ["songs"] = songsArray
         };
-    }
-
-    public JObject GetChartSimai(JObject args)
-        => GetChartSimaiAsync(args, CancellationToken.None).GetAwaiter().GetResult();
-
-    public async Task<JObject> GetChartSimaiAsync(JObject args, CancellationToken ct = default)
-    {
-        var catalog = _chartCatalogProvider();
-        if (!catalog.IsAvailable)
-        {
-            return new JObject { ["found"] = false, ["error"] = "本地谱面库未配置或不可用" };
-        }
-
-        var songId = args["song_id"]?.Value<long?>();
-        var query = args["query"]?.Value<string>()?.Trim();
-        var reqLevel = args["level_index"]?.Value<int?>();
-        var passage = args["passage"]?.Value<string>()?.Trim();
-        var pattern = args["pattern"]?.Value<string>()?.Trim();
-        var measureStart = args["measure_start"]?.Value<int?>();
-        var measureEnd = args["measure_end"]?.Value<int?>();
-        var maxBars = Math.Clamp(args["max_bars"]?.Value<int?>() ?? 24, 4, 60);
-        var includeHandOrderArg = args["include_hand_order"]?.Value<bool?>();
-
-        int? inferredDiff = null;
-        MaiMaiSong? cnSong = null;
-
-        if (songId.HasValue)
-        {
-            cnSong = _songDb.GetSongById(songId.Value);
-        }
-        else if (!string.IsNullOrWhiteSpace(query))
-        {
-            var exactIds = new HashSet<long>();
-            var candidates = ResolveQueryCandidates(query, exactIds, out inferredDiff);
-            cnSong = candidates
-                .OrderByDescending(s => exactIds.Contains(s.Id))
-                .ThenBy(s => s.Id > 100000 ? 1 : 0)
-                .ThenByDescending(s => s.Constants.Count > 0 ? s.Constants.Max() : 0)
-                .FirstOrDefault();
-
-            if (cnSong is not null)
-            {
-                songId = cnSong.Id;
-            }
-            else
-            {
-                var manifestHit = catalog.SearchManifestSongs(query, limit: 1).FirstOrDefault();
-                if (manifestHit is not null) songId = manifestHit.Id;
-            }
-        }
-
-        if (!songId.HasValue)
-        {
-            return new JObject { ["found"] = false, ["error"] = "未找到匹配曲目，请提供准确曲名、别名或曲目ID" };
-        }
-
-        if (!catalog.SongsById.TryGetValue(songId.Value, out var mSong))
-        {
-            return new JObject { ["found"] = false, ["songId"] = songId.Value, ["error"] = "本地原始谱面库中未收录该曲目" };
-        }
-
-        var diffIdx = reqLevel ?? inferredDiff ?? (mSong.Charts.Any(c => c.DiffIdx == 3 && c.IsEnable) ? 3 : mSong.Charts.Where(c => c.IsEnable).Max(c => c.DiffIdx));
-        var chart = catalog.LoadChart(songId.Value, diffIdx, out _, out var mChart);
-        if (chart is null || mChart is null)
-        {
-            var available = string.Join(", ", mSong.Charts.Where(c => c.IsEnable).Select(c => $"{c.DiffIdx}:{DiffLabel(c.DiffIdx)}"));
-            return new JObject { ["found"] = false, ["songId"] = songId.Value, ["error"] = $"该曲无 {DiffLabel(diffIdx)} 谱面（可用难度：{available}）" };
-        }
-
-        var summary = catalog.TryGetFeature(songId.Value, diffIdx, out var cachedSummary)
-            ? cachedSummary
-            : Ma2ChartParser.ExtractFeatures(songId.Value, diffIdx, mChart.File, mSong.IsUtage, chart);
-
-        var hasPassage = !string.IsNullOrWhiteSpace(passage);
-        var hasPattern = !string.IsNullOrWhiteSpace(pattern);
-        var hasMeasureRange = measureStart.HasValue || measureEnd.HasValue;
-        var resolvedMeasureStart = hasMeasureRange
-            ? Math.Max(0, measureStart ?? Math.Max(0, (measureEnd ?? 0) - maxBars + 1))
-            : 0;
-        var resolvedMeasureEnd = hasMeasureRange
-            ? Math.Min(Math.Max(0, chart.TotalBars - 1), measureEnd ?? (resolvedMeasureStart + maxBars - 1))
-            : 0;
-        if (hasMeasureRange && resolvedMeasureEnd - resolvedMeasureStart + 1 > maxBars)
-        {
-            resolvedMeasureEnd = resolvedMeasureStart + maxBars - 1;
-        }
-        var isSmallMeasureSlice = hasMeasureRange && (resolvedMeasureEnd - resolvedMeasureStart + 1) <= 12;
-        var shouldSolveHandOrder = includeHandOrderArg ?? (hasPassage || hasPattern || isSmallMeasureSlice);
-
-        Ma2ParsedChart? parsedChart = null;
-        Ma2ManifestSong? adapterManifestSong = null;
-        Ma2ManifestChart? adapterManifestChart = null;
-        if (hasPassage || shouldSolveHandOrder)
-        {
-            parsedChart = Ma2ToMaiPlayAdapter.TryLoadChart(catalog, songId.Value, diffIdx, out adapterManifestSong, out adapterManifestChart)
-                          ?? Ma2ToMaiPlayAdapter.FromMa2Chart(chart);
-        }
-
-        var simaiLines = new List<string>();
-        var annotations = new List<string>();
-        var matchedBars = new List<int>();
-        string sliceInfo;
-        string? effectivePassageSelector = null;
-        Ma2PassageSelection? preSelectedPassage = null;
-
-        if (hasMeasureRange)
-        {
-            var s = resolvedMeasureStart;
-            var e = resolvedMeasureEnd;
-            var (lines, anns) = Ma2ChartParser.RenderSimaiRange(chart, s, e, maxAnnotations: 25);
-            simaiLines.AddRange(lines);
-            annotations.AddRange(anns);
-            sliceInfo = $"M{s}..M{e} (requested)";
-            effectivePassageSelector = hasPassage
-                ? passage
-                : (parsedChart is not null ? FormatBarRangeAsMeasureSelector(parsedChart, s, e) : $"m{s}-m{e}");
-        }
-        else if (hasPassage && parsedChart is { Notes.Count: > 0 })
-        {
-            effectivePassageSelector = passage;
-            preSelectedPassage = Ma2ToMaiPlayAdapter.SelectPassage(parsedChart, passage);
-            if (preSelectedPassage.Notes.Count > 0)
-            {
-                var minBar = Math.Max(0, preSelectedPassage.Notes.Min(n => n.Bar));
-                var maxBar = Math.Min(chart.TotalBars - 1, preSelectedPassage.Notes.Max(n => n.Bar));
-                if (maxBar - minBar + 1 > maxBars) maxBar = minBar + maxBars - 1;
-                var (lines, anns) = Ma2ChartParser.RenderSimaiRange(chart, minBar, maxBar, maxAnnotations: 25);
-                simaiLines.AddRange(lines);
-                annotations.AddRange(anns);
-                sliceInfo = $"passage '{passage}' -> {preSelectedPassage.RangeDisplay} (M{minBar}..M{maxBar})";
-            }
-            else
-            {
-                var s = Math.Max(0, summary.PeakBar - 4);
-                var e = Math.Min(chart.TotalBars - 1, s + Math.Min(maxBars, 14) - 1);
-                var (lines, anns) = Ma2ChartParser.RenderSimaiRange(chart, s, e, maxAnnotations: 18);
-                simaiLines.AddRange(lines);
-                annotations.AddRange(anns);
-                sliceInfo = $"passage '{passage}' fallback peak window M{s}..M{e}";
-            }
-        }
-        else if (hasPattern)
-        {
-            matchedBars = Ma2ChartParser.FindPatternBars(chart, summary, pattern!);
-            int? firstWinStart = null;
-            int? firstWinEnd = null;
-            if (matchedBars.Count == 0)
-            {
-                sliceInfo = $"pattern '{pattern}' matched 0 bars";
-            }
-            else
-            {
-                // Merge nearby matched bars into up to 3 compact windows with ±1 bar context
-                var windows = new List<(int Start, int End)>();
-                foreach (var b in matchedBars)
-                {
-                    var ws = Math.Max(0, b - 1);
-                    var we = Math.Min(chart.TotalBars - 1, b + 2);
-                    if (windows.Count > 0 && ws <= windows[^1].End + 1)
-                    {
-                        windows[^1] = (windows[^1].Start, Math.Max(windows[^1].End, we));
-                    }
-                    else
-                    {
-                        windows.Add((ws, we));
-                    }
-                }
-
-                if (windows.Count > 0)
-                {
-                    firstWinStart = windows[0].Start;
-                    firstWinEnd = Math.Min(windows[0].End, windows[0].Start + 5);
-                }
-
-                var barsRemaining = maxBars;
-                var renderedRanges = new List<string>();
-                foreach (var (ws, we) in windows.Take(4))
-                {
-                    if (barsRemaining <= 0) break;
-                    var clippedEnd = Math.Min(we, ws + barsRemaining - 1);
-                    var (lines, anns) = Ma2ChartParser.RenderSimaiRange(chart, ws, clippedEnd, maxAnnotations: Math.Max(0, 24 - annotations.Count));
-                    if (simaiLines.Count > 0) simaiLines.Add("...");
-                    simaiLines.AddRange(lines);
-                    annotations.AddRange(anns);
-                    renderedRanges.Add($"M{ws}..M{clippedEnd}");
-                    barsRemaining -= (clippedEnd - ws + 1);
-                }
-                sliceInfo = $"pattern '{pattern}' matched {matchedBars.Count} bar(s), showing {string.Join(", ", renderedRanges)}";
-            }
-
-            effectivePassageSelector = ResolvePatternToPassageSelector(pattern!, parsedChart, firstWinStart, firstWinEnd);
-        }
-        else
-        {
-            // Default: render window around peak density bar so LLM gets real chart context immediately
-            var s = Math.Max(0, summary.PeakBar - 4);
-            var e = Math.Min(chart.TotalBars - 1, s + Math.Min(maxBars, 14) - 1);
-            var (lines, anns) = Ma2ChartParser.RenderSimaiRange(chart, s, e, maxAnnotations: 18);
-            simaiLines.AddRange(lines);
-            annotations.AddRange(anns);
-            sliceInfo = $"default peak window M{s}..M{e} (peakBar=M{summary.PeakBar})";
-            if (shouldSolveHandOrder && parsedChart is not null)
-            {
-                var pStart = Math.Max(0, summary.PeakBar - 1);
-                var pEnd = Math.Min(chart.TotalBars - 1, summary.PeakBar + 3);
-                effectivePassageSelector = FormatBarRangeAsMeasureSelector(parsedChart, pStart, pEnd);
-            }
-        }
-
-        var bpmTimeline = new JArray();
-        double prevBpm = -1;
-        foreach (var bp in chart.BpmPoints)
-        {
-            if (Math.Abs(bp.Bpm - prevBpm) < 0.05) continue;
-            prevBpm = bp.Bpm;
-            bpmTimeline.Add(new JObject
-            {
-                ["bar"] = bp.Bar,
-                ["tick"] = bp.Tick,
-                ["time"] = Ma2ChartParser.FormatTimestamp(chart.TickToMs(bp.AbsTick) / 1000.0),
-                ["bpm"] = Math.Round(bp.Bpm, 2)
-            });
-            if (bpmTimeline.Count >= 30) break;
-        }
-
-        var ds = cnSong is not null && diffIdx >= 0 && diffIdx < cnSong.Constants.Count
-            ? cnSong.Constants[diffIdx]
-            : Math.Round(mChart.Level + mChart.LevelDecimal / 10.0, 1);
-
-        var highDivBars = Ma2ChartParser.FindHighDivBars(chart);
-        var topDenseBars = Ma2ChartParser.FindTopDenseBars(chart, maxClusters: 5);
-        var beatMs = summary.MainBpm > 0 ? 60000.0 / summary.MainBpm : 500.0;
-        var songTitle = cnSong?.Title ?? mSong.Title;
-        var chartType = cnSong?.Type ?? (songId.Value >= 10000 && songId.Value < 100000 ? "DX" : "SD");
-
-        JObject? handOrderAnalysis = null;
-        if (shouldSolveHandOrder && parsedChart is { Notes.Count: > 0 })
-        {
-            try
-            {
-                var selection = preSelectedPassage ?? Ma2ToMaiPlayAdapter.SelectPassage(parsedChart, effectivePassageSelector);
-                if (selection.Notes.Count > 0)
-                {
-                    var solved = await Ma2ToMaiPlayAdapter.SolvePassageAsync(parsedChart, selection, _solveOptions, ct)
-                        .ConfigureAwait(false);
-                    handOrderAnalysis = BuildHandOrderAnalysisJson(
-                        solved,
-                        songId.Value,
-                        songTitle,
-                        diffIdx,
-                        ds,
-                        chartType,
-                        effectivePassageSelector,
-                        adapterManifestSong ?? mSong,
-                        adapterManifestChart ?? mChart);
-                }
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn(ex, "240Hz handOrderAnalysis failed for song {0} diff {1}; continuing with raw simai", songId.Value, diffIdx);
-            }
-        }
-
-        var includeBreakSummary = IsBreakQuery(pattern) || IsBreakQuery(passage);
-        var includeAntiRubSummary = IsAntiRubQuery(pattern) || IsAntiRubQuery(passage);
-        var featureSummary = new JObject
-        {
-            ["mainBpm"] = summary.MainBpm,
-            ["minBpm"] = summary.MinBpm,
-            ["maxBpm"] = summary.MaxBpm,
-            ["bpmChangeCount"] = summary.BpmChangeCount,
-            ["slideCount"] = summary.SlideCount,
-            ["slide16_1Count"] = summary.Slide16_1Count,
-            ["slide8_1Count"] = summary.Slide8_1Count,
-            ["fastSlideUnder100msCount"] = summary.FastSlideUnder100msCount,
-            ["minSlideMs"] = summary.MinSlideMs,
-            ["chainSlideCount"] = summary.ChainSlideCount,
-            ["thunderSlideCount"] = summary.ThunderSlideCount,
-            ["wifiSlideCount"] = summary.WifiSlideCount,
-            ["customWaitSlideCount"] = summary.CustomWaitSlideCount,
-            ["highDiv24PlusBars"] = summary.HighDiv24PlusBars,
-            ["highDivBarNumbers"] = new JArray(highDivBars.Take(20)),
-            ["topDenseBarNumbers"] = new JArray(topDenseBars),
-            ["peakDensityNps"] = summary.PeakDensityNps,
-            ["peakBar"] = summary.PeakBar,
-            ["longestSpinLength"] = summary.LongestSpinLength,
-            ["longestSpinBar"] = summary.LongestSpinBar,
-            ["accelSpinCount"] = summary.AccelSpinCount,
-            ["offbeatAccelSpinCount"] = summary.OffbeatAccelSpinCount,
-            ["bestAccelSpin"] = summary.BestAccelSpinDesc,
-            ["longestFastTrill"] = summary.LongestFastTrillDesc,
-            ["longestJack"] = summary.LongestJackDesc
-        };
-
-        if (includeAntiRubSummary)
-        {
-            featureSummary["antiRubSlideCount"] = summary.AntiRubSlideCount;
-        }
-
-        if (includeBreakSummary)
-        {
-            featureSummary["totalBreakCount"] = summary.TotalBreakCount;
-            featureSummary["trueBreakCount"] = summary.TrueBreakCount;
-            featureSummary["plainBreakTapCount"] = summary.PlainBreakTapCount;
-            featureSummary["plainBreakStarCount"] = summary.PlainBreakStarCount;
-            featureSummary["plainBreakHoldCount"] = summary.PlainBreakHoldCount;
-            featureSummary["exBreakCount"] = summary.ExBreakCount;
-            featureSummary["breakSlideCount"] = summary.BreakSlideCount;
-        }
-
-        var res = new JObject
-        {
-            ["found"] = true,
-            ["songId"] = songId.Value,
-            ["title"] = songTitle,
-            ["type"] = chartType,
-            ["inCnDb"] = cnSong is not null,
-            ["version"] = cnSong?.Version ?? mSong.AddVersion,
-            ["diff"] = DiffLabel(diffIdx),
-            ["ds"] = ds,
-            ["charter"] = cnSong is not null && diffIdx < cnSong.Charters.Count ? cnSong.Charters[diffIdx] : mChart.NotesDesigner,
-            ["totalBars"] = chart.TotalBars,
-            ["durationSec"] = chart.DurationSec,
-            ["durationFormatted"] = Ma2ChartParser.FormatTimestamp(chart.DurationSec),
-            ["bpmTimeline"] = bpmTimeline,
-            ["beatIntervalMs"] = new JObject
-            {
-                ["8th"] = Math.Round(beatMs / 2.0, 1),
-                ["12th"] = Math.Round(beatMs / 3.0, 1),
-                ["16th"] = Math.Round(beatMs / 4.0, 1),
-                ["24th"] = Math.Round(beatMs / 6.0, 1),
-                ["32nd"] = Math.Round(beatMs / 8.0, 1)
-            },
-            ["handOrderHint"] = "优先严格依据 handOrderAnalysis 中 240Hz 物理求解的真实 L/R 手序、滑条 waitMs/shootMs 与验证状态作答，严禁凭空编造或擅自改动已验证手序；若验证状态为「局部留白」或「无损真谱时间轴」，必须如实说明冲突/留白处。舞萌真机手法铁律：连续扫键或半圈由同一只手连扫再双手交替接力（严禁把扫键/转圈写成逐键 R-L-R-L），双键交互或跨区折返时才逐键双手交替。",
-            ["displayRule"] = "向玩家回复时请用歌曲时间点（mm:ss，如约1:03处、1:18附近，每行[]与步骤@后均已给出精确时间）和段落位置（前段/中段/后半段/尾杀）描述位置，切勿直接输出M63/M104等内部小节号（除非玩家主动询问小节号）；小节号仅用于内部调用measure_start/measure_end翻页。",
-            ["featureSummary"] = featureSummary,
-            ["sliceInfo"] = sliceInfo,
-            ["simai"] = new JArray(simaiLines),
-            ["slideTimingAnnotations"] = new JArray(annotations)
-        };
-
-        if (handOrderAnalysis is not null)
-        {
-            res["handOrderAnalysis"] = handOrderAnalysis;
-        }
-
-        if (matchedBars.Count > 0)
-        {
-            res["matchedBars"] = new JArray(matchedBars.Take(40));
-        }
-
-        return res;
-    }
-
-    private static bool IsBreakQuery(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return false;
-        var t = text.Trim();
-        return t.Contains("break", StringComparison.OrdinalIgnoreCase)
-               || t.Contains("绝赞", StringComparison.Ordinal)
-               || t.Contains("保护套", StringComparison.Ordinal);
-    }
-
-    private static bool IsAntiRubQuery(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return false;
-        var t = text.Trim();
-        return t.Contains("anti_rub", StringComparison.OrdinalIgnoreCase)
-               || t.Contains("防蹭", StringComparison.Ordinal);
-    }
-
-    private static string? ResolvePatternToPassageSelector(
-        string pattern,
-        Ma2ParsedChart? parsedChart,
-        int? firstBarStart,
-        int? firstBarEnd)
-    {
-        var key = pattern.Trim().ToLowerInvariant();
-        var mappedKeyword = key switch
-        {
-            "ending" or "尾杀" => "尾杀",
-            "peak" or "高潮" => "高潮",
-            "spin" or "long_spin" or "转圈" => "转圈",
-            "accel_spin" or "offbeat_accel_spin" or "加速圈" or "变速圈" => "加速圈",
-            "anti_rub" or "防蹭" => "防蹭",
-            "thunder" or "闪电" => "闪电",
-            "wifi" => "wifi",
-            "chain_slide" or "一笔画" => "一笔画",
-            "true_break" or "真绝赞" => "真绝赞",
-            "trill" or "交互" => "交互",
-            "jack" or "纵连" => "纵连",
-            _ => null
-        };
-
-        if (mappedKeyword is not null)
-        {
-            return mappedKeyword;
-        }
-
-        if (firstBarStart.HasValue && firstBarEnd.HasValue)
-        {
-            return parsedChart is not null
-                ? FormatBarRangeAsMeasureSelector(parsedChart, firstBarStart.Value, firstBarEnd.Value)
-                : $"m{firstBarStart.Value}-m{firstBarEnd.Value}";
-        }
-
-        return pattern;
-    }
-
-    private static string FormatBarRangeAsMeasureSelector(Ma2ParsedChart parsedChart, int barStart, int barEnd)
-    {
-        var inRange = parsedChart.Notes.Where(n => n.Bar >= barStart && n.Bar <= barEnd).ToList();
-        if (inRange.Count > 0)
-        {
-            var mStart = inRange.Min(n => n.Measure);
-            var mEnd = inRange.Max(n => n.Measure);
-            return mStart == mEnd ? $"m{mStart}" : $"m{mStart}-m{mEnd}";
-        }
-
-        return barStart == barEnd ? $"m{barStart}" : $"m{barStart}-m{barEnd}";
-    }
-
-    private static JObject BuildHandOrderAnalysisJson(
-        Ma2SolvedPassage solved,
-        long songId,
-        string songTitle,
-        int diffIdx,
-        double ds,
-        string chartType,
-        string? passageSelector,
-        Ma2ManifestSong? manifestSong,
-        Ma2ManifestChart? manifestChart)
-    {
-        var localBpm = solved.SolvedNotes.Count > 0
-            ? Math.Round(solved.Chart.GetBpmAtTick(solved.SolvedNotes[0].Note.AbsTick), 2)
-            : Math.Round(solved.Chart.MainBpm, 2);
-
-        var compileReq = new MaiMaiChartGuideCompileRequest
-        {
-            ParsedChart = solved.Chart,
-            SongId = songId,
-            SongTitle = songTitle,
-            LevelIndex = diffIdx,
-            Level = ds > 0 ? ds.ToString("F1", CultureInfo.InvariantCulture) : null,
-            ChartType = chartType,
-            Bpm = localBpm > 0 ? localBpm : solved.Chart.MainBpm,
-            PassageSelector = passageSelector
-        };
-
-        var compiled = MaiMaiChartGuideCompiler.CompileFromSolved(solved, compileReq, manifestSong, manifestChart);
-        var slices = MaiMaiChartGuideCompiler.SliceIntoSemanticPanels(
-            compiled.State.Notes,
-            compiled.State.AppliedPanelSplits);
-
-        var verification = solved.ConfidenceTier switch
-        {
-            Ma2ConfidenceTier.Verified240Hz => "240Hz验证通过",
-            Ma2ConfidenceTier.PartialWithGaps => "局部留白",
-            _ => "无损真谱时间轴"
-        };
-
-        var panelsArr = new JArray();
-        for (var pIdx = 0; pIdx < slices.Count; pIdx++)
-        {
-            var sl = slices[pIdx];
-            var specPanel = pIdx < compiled.Spec.Panels.Count ? compiled.Spec.Panels[pIdx] : null;
-            var absStartMs = compiled.State.SongOffsetMs + sl.StartMs;
-            var absEndMs = compiled.State.SongOffsetMs + sl.EndMs;
-
-            var stepArr = new JArray();
-            for (var sIdx = 0; sIdx < sl.Notes.Count && sIdx < 20; sIdx++)
-            {
-                var n = sl.Notes[sIdx];
-                var absNoteMs = compiled.State.SongOffsetMs + n.RelativeTimeMs;
-                var timeTag = FormatMinSecPrecise(absNoteMs);
-
-                if (n.Kind == "slide")
-                {
-                    var slideHand = string.IsNullOrEmpty(n.EffectiveHand) ? "留白" : n.EffectiveHand;
-                    var headHand = string.IsNullOrEmpty(n.EffectiveHeadHand) ? slideHand : n.EffectiveHeadHand;
-                    var handPart = !string.Equals(headHand, slideHand, StringComparison.Ordinal)
-                        ? $"头{headHand}/滑{slideHand}"
-                        : slideHand;
-                    var waitMs = n.SlideStartMs.HasValue ? Math.Max(0.0, Math.Round(n.SlideStartMs.Value - n.RelativeTimeMs)) : 0.0;
-                    var shootMs = n.SlideStartMs.HasValue && n.SlideEndMs.HasValue
-                        ? Math.Max(0.0, Math.Round(n.SlideEndMs.Value - n.SlideStartMs.Value))
-                        : 0.0;
-                    var timingPart = shootMs > 0 ? $"({waitMs:0}+{shootMs:0}ms)" : "";
-                    var body = n.SlideNotation ?? $"{n.Key}{n.SlideShape}{n.SlideEndButton}";
-                    stepArr.Add($"p{pIdx + 1}:s{sIdx + 1}(#{n.GlobalIndex})@{timeTag}={body}{timingPart}[{handPart}]");
-                }
-                else
-                {
-                    var hand = string.IsNullOrEmpty(n.EffectiveHand) ? "留白" : n.EffectiveHand;
-                    var body = $"{n.Key}{(n.IsBreak ? "b" : "")}{(n.IsEx ? "x" : "")}{(n.Kind == "hold" ? "h" : "")}";
-                    stepArr.Add($"p{pIdx + 1}:s{sIdx + 1}(#{n.GlobalIndex})@{timeTag}={body}[{hand}]");
-                }
-            }
-
-            if (sl.Notes.Count > 20)
-            {
-                stepArr.Add($"...(+{sl.Notes.Count - 20})");
-            }
-
-            var rangeLabel = !string.IsNullOrWhiteSpace(specPanel?.Badge)
-                ? specPanel.Badge
-                : (sl.StartMeasure == sl.EndMeasure ? $"m{sl.StartMeasure}" : $"m{sl.StartMeasure}-m{sl.EndMeasure}");
-
-            panelsArr.Add(new JObject
-            {
-                ["panel"] = pIdx + 1,
-                ["title"] = specPanel?.Title ?? $"第 {pIdx + 1} 盘 · {FormatMinSecPrecise(absStartMs)}",
-                ["timeRange"] = $"{FormatMinSecPrecise(absStartMs)}-{FormatMinSecPrecise(absEndMs)}",
-                ["range"] = rangeLabel,
-                ["steps"] = stepArr
-            });
-        }
-
-        var slidesArr = new JArray();
-        foreach (var n in compiled.State.Notes)
-        {
-            if (n.Kind != "slide") continue;
-            var slideHand = string.IsNullOrEmpty(n.EffectiveHand) ? "留白" : n.EffectiveHand;
-            var headHand = string.IsNullOrEmpty(n.EffectiveHeadHand) ? slideHand : n.EffectiveHeadHand;
-            var waitMs = Math.Round(Math.Max(0.0, (n.SlideStartMs ?? n.RelativeTimeMs) - n.RelativeTimeMs), 1);
-            var shootMs = Math.Round(Math.Max(0.0, (n.SlideEndMs ?? n.SlideStartMs ?? n.RelativeTimeMs) - (n.SlideStartMs ?? n.RelativeTimeMs)), 1);
-
-            var slideObj = new JObject
-            {
-                ["globalIndex"] = n.GlobalIndex,
-                ["notation"] = n.SlideNotation ?? $"{n.Key}{n.SlideShape}{n.SlideEndButton}",
-                ["time"] = FormatMinSecPrecise(compiled.State.SongOffsetMs + n.RelativeTimeMs),
-                ["measure"] = n.Measure,
-                ["headHand"] = headHand,
-                ["slideHand"] = slideHand,
-                ["waitMs"] = waitMs,
-                ["shootMs"] = shootMs
-            };
-
-            if (n.IsBreak || n.SlideIsBreak)
-            {
-                slideObj["isBreak"] = true;
-            }
-
-            var cue = BuildSlideAntiRubCue(n, compiled.State.Notes, headHand, slideHand, shootMs);
-            if (!string.IsNullOrEmpty(cue))
-            {
-                slideObj["antiRubCue"] = cue;
-            }
-
-            slidesArr.Add(slideObj);
-        }
-
-        var analysis = new JObject
-        {
-            ["verification"] = verification,
-            ["confidenceTier"] = solved.ConfidenceTier.ToString(),
-            ["solverBadge"] = solved.SolverBadge,
-            ["gapCount"] = solved.GapCount,
-            ["solvedNoteCount"] = solved.SolvedNoteCount,
-            ["totalTargetNotes"] = solved.TotalTargetNotes,
-            ["passageRange"] = compiled.State.PassageRange,
-            ["localBpm"] = localBpm,
-            ["techniqueTags"] = new JArray(compiled.TechniqueTags),
-            ["panels"] = panelsArr,
-            ["slides"] = slidesArr
-        };
-
-        if (solved.ConfidenceTier == Ma2ConfidenceTier.LosslessTimelineOnly)
-        {
-            analysis["honestyNote"] = "该段物理冲突极高或求解超时，已降级为无损真谱时间轴（未标左右手）。严禁瞎编未验证手序，如实说明留白或冲突点，仅基于真实键位与时间戳给出建议。";
-        }
-        else if (solved.GapCount > 0)
-        {
-            analysis["honestyNote"] = $"有 {solved.GapCount} 个音符因物理冲突已留白。严禁瞎编未验证手序，如实说明留白或冲突点，已标出的 L/R 步骤可直接引用。";
-        }
-
-        if (!string.IsNullOrWhiteSpace(solved.FallbackReason))
-        {
-            analysis["fallbackReason"] = solved.FallbackReason;
-        }
-
-        return analysis;
-    }
-
-    private static string? BuildSlideAntiRubCue(
-        CompiledGuideNoteState slide,
-        IReadOnlyList<CompiledGuideNoteState> allNotes,
-        string headHand,
-        string slideHand,
-        double shootMs)
-    {
-        var cues = new List<string>(2);
-
-        if (headHand is "L" or "R" && slideHand is "L" or "R" && headHand != slideHand)
-        {
-            cues.Add($"慢星换手({headHand}拍头->{slideHand}划星)");
-        }
-
-        if (shootMs is > 0 and <= 105.0)
-        {
-            cues.Add($"极速短滑({shootMs:0}ms)，等拍到立刻甩");
-        }
-
-        var winEnd = slide.SlideEndMs ?? (slide.RelativeTimeMs + 250.0);
-        var hasInterveningNote = allNotes.Any(other =>
-            other.GlobalIndex != slide.GlobalIndex &&
-            other.RelativeTimeMs > slide.RelativeTimeMs + 10.0 &&
-            other.RelativeTimeMs < winEnd - 10.0);
-        if (hasInterveningNote)
-        {
-            cues.Add("等待/滑行期有穿插键，注意抬手防蹭");
-        }
-
-        return cues.Count > 0 ? string.Join("；", cues) : null;
-    }
-
-    private static string FormatMinSecPrecise(double ms)
-    {
-        var safeMs = Math.Max(0.0, ms);
-        var totalTenths = (long)Math.Round(safeMs / 100.0);
-        var minutes = totalTenths / 600;
-        var seconds = (totalTenths % 600) / 10;
-        var tenths = totalTenths % 10;
-        return tenths == 0
-            ? $"{minutes}:{seconds:D2}"
-            : $"{minutes}:{seconds:D2}.{tenths}";
-    }
-
-    public JObject QueryChartPatterns(JObject args)
-    {
-        var catalog = _chartCatalogProvider();
-        if (!catalog.IsAvailable)
-        {
-            return new JObject { ["found"] = false, ["error"] = "本地谱面库未配置或不可用" };
-        }
-
-        var pattern = (args["pattern"]?.Value<string>() ?? "slide_16_1").Trim().ToLowerInvariant();
-        var version = args["version"]?.Value<string>()?.Trim();
-        var minBpm = args["min_bpm"]?.Value<double?>();
-        var maxBpm = args["max_bpm"]?.Value<double?>();
-        var minDs = args["min_ds"]?.Value<double?>();
-        var maxDs = args["max_ds"]?.Value<double?>();
-        var levelIndex = args["level_index"]?.Value<int?>();
-        var cnOnly = args["cn_only"]?.Value<bool?>() ?? true;
-        var includeUtage = args["include_utage"]?.Value<bool?>() ?? false;
-        var limit = Math.Clamp(args["limit"]?.Value<int?>() ?? 10, 1, 20);
-
-        var candidates = new List<(Ma2ChartFeatureSummary Feature, MaiMaiSong? CnSong, Ma2ManifestSong? MSong, double Ds, double Metric, int SampleBar, string? Detail)>();
-
-        foreach (var f in catalog.AllFeatures)
-        {
-            if (f.IsUtage && !includeUtage) continue;
-            if (levelIndex.HasValue && f.DiffIdx != levelIndex.Value) continue;
-            if (minBpm.HasValue && f.MainBpm < minBpm.Value - 0.05) continue;
-            if (maxBpm.HasValue && f.MainBpm > maxBpm.Value + 0.05) continue;
-
-            var cnSong = _songDb.GetSongById(f.SongId);
-            if (cnOnly && cnSong is null) continue;
-
-            catalog.SongsById.TryGetValue(f.SongId, out var mSong);
-            var effectiveVersion = cnSong?.Version ?? mSong?.AddVersion ?? "";
-            if (!MatchesVersionOrAddVersion(effectiveVersion, mSong?.AddVersion, version)) continue;
-
-            double ds = 0;
-            if (cnSong is not null && f.DiffIdx >= 0 && f.DiffIdx < cnSong.Constants.Count)
-            {
-                ds = cnSong.Constants[f.DiffIdx];
-            }
-            else if (mSong is not null)
-            {
-                var mc = mSong.Charts.FirstOrDefault(c => c.DiffIdx == f.DiffIdx);
-                if (mc is not null) ds = Math.Round(mc.Level + mc.LevelDecimal / 10.0, 1);
-            }
-
-            if (minDs.HasValue && ds < minDs.Value - 0.001) continue;
-            if (maxDs.HasValue && ds > maxDs.Value + 0.001) continue;
-
-            var (metric, sampleBar, detail, valid) = pattern switch
-            {
-                "accel_spin" or "加速圈" or "变速圈" => (
-                    (double)f.BestAccelSpinLength + (f.HasStrictOffbeatAccelSpin ? 4.0 : 0.0),
-                    f.BestAccelSpinBar,
-                    f.BestAccelSpinDesc,
-                    f.AccelSpinCount > 0 && f.BestAccelSpinLength >= 10),
-                "offbeat_accel_spin" or "非正拍加速圈" => (
-                    (double)f.BestAccelSpinLength
-                        + (f.HasStrictOffbeatAccelSpin ? 200.0 : 0.0)
-                        + (f.BestAccelSpinMinMs.HasValue && f.BestAccelSpinMinMs.Value <= 65.0 ? 80.0 : 0.0),
-                    f.BestAccelSpinBar,
-                    f.BestAccelSpinDesc,
-                    f.OffbeatAccelSpinCount > 0 && f.BestAccelSpinLength >= 10),
-                "long_spin" or "spin" or "转圈" => (
-                    (double)f.LongestSpinLength,
-                    f.LongestSpinBar,
-                    f.BestAccelSpinDesc,
-                    f.LongestSpinLength >= 8),
-                "fast_trill" or "trill" or "交互" => (
-                    (double)f.LongestFastTrillLength,
-                    f.LongestFastTrillBar,
-                    f.LongestFastTrillDesc,
-                    f.LongestFastTrillLength >= 8),
-                "jack" or "纵连" => (
-                    (double)f.LongestJackLength,
-                    f.LongestJackBar,
-                    f.LongestJackDesc,
-                    f.LongestJackLength >= 4),
-                "slide_16_1" or "16:1"            => ((double)f.Slide16_1Count, f.FirstSlide16_1Bar, (string?)null, f.Slide16_1Count > 0),
-                "fast_slide" or "fast_slide_100ms" => ((double)f.FastSlideUnder100msCount, f.FirstFastSlideBar, (string?)null, f.FastSlideUnder100msCount > 0),
-                "fast_slide_120ms"                => ((double)f.FastSlideUnder120msCount, f.FirstFastSlideBar, (string?)null, f.FastSlideUnder120msCount > 0),
-                "min_slide_ms"                    => (f.MinSlideMs ?? 99999.0, f.FirstFastSlideBar >= 0 ? f.FirstFastSlideBar : f.FirstSlide16_1Bar, (string?)null, f.MinSlideMs.HasValue && f.MinSlideMs.Value > 0),
-                "thunder" or "闪电"                => ((double)f.ThunderSlideCount, f.FirstThunderBar, (string?)null, f.ThunderSlideCount > 0),
-                "wifi"                            => ((double)f.WifiSlideCount, f.FirstWifiBar, (string?)null, f.WifiSlideCount > 0),
-                "true_break" or "真绝赞" or "无保护绝赞" => (
-                    (double)f.TrueBreakCount,
-                    f.PeakBar,
-                    (string?)null,
-                    f.TrueBreakCount > 0),
-                "ex_break" or "保护套绝赞" => (
-                    (double)f.ExBreakCount,
-                    f.PeakBar,
-                    (string?)null,
-                    f.ExBreakCount > 0),
-                "fake_break_ratio" or "假绝赞占比" => (
-                    f.TotalBreakCount > 0 ? Math.Round(100.0 * (f.ExBreakCount + f.BreakSlideCount) / f.TotalBreakCount, 2) : 0.0,
-                    f.FirstBreakSlideBar >= 0 ? f.FirstBreakSlideBar : f.PeakBar,
-                    (string?)null,
-                    f.TotalBreakCount >= 20 && (f.ExBreakCount + f.BreakSlideCount) > 0),
-                "break_slide" or "绝赞星"          => ((double)f.BreakSlideCount, f.FirstBreakSlideBar, (string?)null, f.BreakSlideCount > 0),
-                "chain_slide" or "一笔画"          => ((double)f.ChainSlideCount, f.PeakBar, (string?)null, f.ChainSlideCount > 0),
-                "anti_rub" or "anti_rub_slide" or "防蹭" => ((double)f.AntiRubSlideCount, f.FirstAntiRubBar, (string?)null, f.AntiRubSlideCount > 0),
-                "bpm_change" or "变速"             => ((double)f.BpmChangeCount, 0, (string?)null, f.BpmChangeCount > 0),
-                "custom_wait" or "延迟星"          => ((double)f.CustomWaitSlideCount, f.PeakBar, (string?)null, f.CustomWaitSlideCount > 0),
-                "high_div"                        => ((double)f.HighDiv24PlusBars, f.PeakBar, (string?)null, f.HighDiv24PlusBars > 0),
-                "peak_density"                    => (f.PeakDensityNps, f.PeakBar, (string?)null, f.PeakDensityNps > 0),
-                _                                 => ((double)f.Slide16_1Count, f.FirstSlide16_1Bar, (string?)null, f.Slide16_1Count > 0)
-            };
-
-            if (!valid) continue;
-            candidates.Add((f, cnSong, mSong, ds, metric, sampleBar, detail));
-        }
-
-        var ascending = pattern == "min_slide_ms";
-        var ordered = ascending
-            ? candidates.OrderBy(x => x.Metric).ThenByDescending(x => x.Ds)
-            : candidates.OrderByDescending(x => x.Metric).ThenByDescending(x => x.Ds).ThenByDescending(x => x.Feature.PeakDensityNps);
-
-        // Deduplicate per song so "哪些歌" returns distinct songs (keeping each song's top matching chart)
-        var top = ordered
-            .DistinctBy(x => x.Feature.SongId)
-            .Take(limit)
-            .ToList();
-
-        var items = new JArray();
-        for (var i = 0; i < top.Count; i++)
-        {
-            var (f, cnSong, mSong, ds, metric, sampleBar, detail) = top[i];
-            var obj = new JObject
-            {
-                ["rank"] = i + 1,
-                ["songId"] = f.SongId,
-                ["title"] = cnSong?.Title ?? mSong?.Title ?? $"ID:{f.SongId}",
-                ["type"] = cnSong?.Type ?? (f.SongId >= 10000 && f.SongId < 100000 ? "DX" : "SD"),
-                ["version"] = cnSong?.Version ?? mSong?.AddVersion ?? "",
-                ["inCnDb"] = cnSong is not null,
-                ["diff"] = DiffLabel(f.DiffIdx),
-                ["ds"] = ds,
-                ["mainBpm"] = f.MainBpm,
-                ["metricValue"] = Math.Round(metric, 2),
-                ["slide16_1Count"] = f.Slide16_1Count,
-                ["fastSlideUnder100msCount"] = f.FastSlideUnder100msCount,
-                ["minSlideMs"] = f.MinSlideMs,
-                ["sampleBar"] = sampleBar
-            };
-            if (!string.IsNullOrEmpty(detail))
-            {
-                obj["patternDetail"] = detail;
-            }
-            else if (sampleBar >= 0 && f.MainBpm > 0)
-            {
-                var approxSec = sampleBar * 4.0 * (60.0 / f.MainBpm);
-                obj["approxTime"] = $"约{Ma2ChartParser.FormatTimestamp(approxSec)}({Ma2ChartParser.FormatSongSection(approxSec, f.DurationSec)})";
-            }
-            if (pattern is "accel_spin" or "加速圈" or "变速圈" or "offbeat_accel_spin" or "非正拍加速圈")
-            {
-                obj["accelSpinLength"] = f.BestAccelSpinLength;
-                obj["accelSpinMinMs"] = f.BestAccelSpinMinMs;
-                obj["hasStrictOffbeatAccel"] = f.HasStrictOffbeatAccelSpin;
-            }
-            if (pattern is "true_break" or "真绝赞" or "无保护绝赞"
-                or "ex_break" or "保护套绝赞"
-                or "fake_break_ratio" or "假绝赞占比"
-                or "break_slide" or "绝赞星")
-            {
-                obj["totalBreakCount"] = f.TotalBreakCount;
-                obj["trueBreakCount"] = f.TrueBreakCount;
-                obj["exBreakCount"] = f.ExBreakCount;
-                obj["breakSlideCount"] = f.BreakSlideCount;
-                obj["trueBreakRatioPct"] = f.TotalBreakCount > 0
-                    ? Math.Round(100.0 * f.TrueBreakCount / f.TotalBreakCount, 1)
-                    : 0.0;
-            }
-            items.Add(obj);
-        }
-
-        return new JObject
-        {
-            ["found"] = true,
-            ["pattern"] = pattern,
-            ["cnOnly"] = cnOnly,
-            ["totalMatchedCharts"] = candidates.Count,
-            ["displayRule"] = "向玩家回复时请用时间点（如约1:28处）和段落位置描述位置，不要直接输出M71等内部小节号；sampleBar仅用于需要二次查谱时传给get_maimai_chart_simai。",
-            ["items"] = items
-        };
-    }
-
-    private static bool MatchesVersionOrAddVersion(string songVersion, string? addVersion, string? filter)
-    {
-        if (string.IsNullOrWhiteSpace(filter)) return true;
-        if (MatchesVersionFilter(songVersion, filter)) return true;
-        if (string.IsNullOrWhiteSpace(addVersion)) return false;
-
-        var key = filter.Trim();
-        if (addVersion.Contains(key, StringComparison.OrdinalIgnoreCase)) return true;
-
-        if (VersionLookup.TryGetValue(key, out var mappedVersions))
-        {
-            var compactAdd = addVersion.Replace(" ", "", StringComparison.OrdinalIgnoreCase);
-            foreach (var mv in mappedVersions)
-            {
-                var compactMv = mv.Replace("maimai でらっくす", "", StringComparison.OrdinalIgnoreCase)
-                    .Replace("maimai", "", StringComparison.OrdinalIgnoreCase)
-                    .Replace(" ", "", StringComparison.OrdinalIgnoreCase);
-                if (!string.IsNullOrEmpty(compactMv) &&
-                    compactAdd.Equals(compactMv, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     private List<MaiMaiSong> ResolveQueryCandidates(string query, HashSet<long> exactIds, out int? inferredDiff)

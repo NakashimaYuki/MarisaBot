@@ -489,7 +489,7 @@ public class MarisaChatContextFixTest
             Assert.That(prompt, Does.Contain("danCourses"));
             Assert.That(prompt, Does.Contain("google_search"));
             Assert.That(prompt, Does.Contain("推荐类似谱面 / 同类练习曲"));
-            Assert.That(prompt, Does.Contain("绝不用单特征极值排行（query_maimai_chart_patterns）硬凑“类似曲”"));
+            Assert.That(prompt, Does.Contain("绝不用单特征极值排行（find_maimai_patterns）硬凑“类似曲”"));
             Assert.That(prompt, Does.Contain("配置不难但吃准度"));
 
             // Player band comparison principles

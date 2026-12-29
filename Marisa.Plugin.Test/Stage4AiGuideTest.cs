@@ -254,7 +254,7 @@ public class Stage4AiGuideTest
         var props = (JObject)tool.ParametersSchema["properties"]!;
         foreach (var expectedKey in new[]
                  {
-                     "song_id", "query", "level_index", "passage",
+                     "song_id", "query", "level_index", "passage", "chart_key", "side", "evidence_id", "page",
                      "title", "tips", "hand_overrides", "panel_splits",
                      "refine_quoted", "reset_overrides"
                  })
@@ -291,13 +291,14 @@ public class Stage4AiGuideTest
 
         AssertValidGeminiObjectNodes(tool.ParametersSchema, "render_maimai_chart_guide.parameters");
 
-        // Also validate pure-text get_maimai_chart_simai schema with new passage & include_hand_order parameters
         var chatTools = new MaiMaiChatTools(songDb, chartCatalog: catalog).BuildTools();
-        var simaiTool = chatTools.Single(t => t.Name == "get_maimai_chart_simai");
-        var simaiProps = (JObject)simaiTool.ParametersSchema["properties"]!;
-        Assert.That(simaiProps["passage"]?["type"]?.Value<string>(), Is.EqualTo("STRING"));
-        Assert.That(simaiProps["include_hand_order"]?["type"]?.Value<string>(), Is.EqualTo("BOOLEAN"));
-        AssertValidGeminiObjectNodes(simaiTool.ParametersSchema, "get_maimai_chart_simai.parameters");
+        foreach (var name in new[] { "inspect_maimai_chart", "find_maimai_patterns" })
+        {
+            var schema = chatTools.Single(t => t.Name == name).ParametersSchema;
+            AssertValidGeminiObjectNodes(schema, name);
+            Assert.That(schema.ToString(Formatting.None).Length, Is.LessThan(2200));
+            Assert.That(schema.ToString(), Does.Not.Contain("oneOf").And.Not.Contain("$ref"));
+        }
     }
 
     // ─── 2. Compiler-First Mode (.ma2 -> MaiPlay.Core 240Hz -> PNG + CompiledState) ───
@@ -476,10 +477,7 @@ public class Stage4AiGuideTest
         var res2 = await guideTool2.Handler(JObject.Parse("""
         {
           "refine_quoted": true,
-          "hand_overrides": {
-            "panel:2": "flip",
-            "p1:s1": "L"
-          },
+          "hand_overrides": ["panel:2=flip","p1:s1=L"],
           "tips": ["第2盘已镜像反手"]
         }
         """), CancellationToken.None);
@@ -507,7 +505,7 @@ public class Stage4AiGuideTest
             .Notes.Select(n => n.EffectiveHand).ToList();
         Assert.That(checkOrigPanel2, Is.EqualTo(origPanel2Hands));
 
-        // Verify implicit auto-refinement when fallback model omits refine_quoted=true but provides hand_overrides array
+        // A quote alone must not silently change an existing guide.
         var capture3 = new MaiMaiChartGuideCapture();
         var tool3 = MaiMaiChartGuideTool.CreateTool(
             songDb,
@@ -521,11 +519,10 @@ public class Stage4AiGuideTest
           "hand_overrides": ["panel:2=flip"]
         }
         """), CancellationToken.None);
-        Assert.That(res3["rendered"]?.Value<bool>(), Is.True, res3.ToString());
-        Assert.That(res3["mode"]?.Value<string>(), Is.EqualTo("refined_quoted"));
-        Assert.That(capture3.Outcome!.CompiledState!.Notes.Count, Is.EqualTo(origNoteCount));
+        Assert.That((string?)res3["status"], Is.EqualTo("invalid"));
+        Assert.That(capture3.Succeeded, Is.False);
 
-        // Verify follow-up passage switch while quoting a card ("那尾杀呢" without repeating song_id/query)
+        // Switching passage requires the selected physical chart.
         var capture4 = new MaiMaiChartGuideCapture();
         var tool4 = MaiMaiChartGuideTool.CreateTool(
             songDb,
@@ -536,7 +533,7 @@ public class Stage4AiGuideTest
 
         var res4 = await tool4.Handler(JObject.Parse("""
         {
-          "passage": "尾杀"
+          "chart_key": "11101/3/solo", "passage": "尾杀"
         }
         """), CancellationToken.None);
         Assert.That(res4["rendered"]?.Value<bool>(), Is.True, res4.ToString());
@@ -555,7 +552,7 @@ public class Stage4AiGuideTest
         services.AddSingleton(songDb);
         using var provider = services.BuildServiceProvider();
 
-        // 1. Non-Gemini endpoint with SongDb: render_maimai_chart_guide AND get_maimai_chart_simai ARE mounted, generate_image remains Gemini-only
+        // 1. Non-Gemini endpoint with SongDb: render_maimai_chart_guide AND inspect_maimai_chart ARE mounted, generate_image remains Gemini-only
         var nonGeminiTools = MarisaChat.BuildReplyTools(
             provider,
             userId: 600001,
@@ -568,7 +565,7 @@ public class Stage4AiGuideTest
             renderHtmlPngAsync: (_, _, _) => Task.FromResult("T0s="));
 
         Assert.That(nonGeminiTools.Select(t => t.Name), Does.Contain(MaiMaiChartGuideTool.ToolName));
-        Assert.That(nonGeminiTools.Select(t => t.Name), Does.Contain("get_maimai_chart_simai"));
+        Assert.That(nonGeminiTools.Select(t => t.Name), Does.Contain("inspect_maimai_chart"));
         Assert.That(nonGeminiTools.Select(t => t.Name), Does.Not.Contain("generate_image"));
 
         // 2. BuildGuideReplyMessageChain attaches ONLY image + optional clean reply (zero sandbox suffix!)
@@ -587,8 +584,8 @@ public class Stage4AiGuideTest
         Assert.That(chainNoReply.Messages[0], Is.InstanceOf<MessageDataImage>());
 
         // SystemPrompt documents BOTH channels cleanly with zero sandbox/link wording
-        Assert.That(MarisaChat.SystemPrompt, Does.Contain("get_maimai_chart_simai"));
-        Assert.That(MarisaChat.SystemPrompt, Does.Contain("handOrderAnalysis"));
+        Assert.That(MarisaChat.SystemPrompt, Does.Contain("inspect_maimai_chart"));
+        Assert.That(MarisaChat.SystemPrompt, Does.Contain("view=hands"));
         Assert.That(MarisaChat.SystemPrompt, Does.Contain("render_maimai_chart_guide"));
         Assert.That(MarisaChat.SystemPrompt, Does.Contain("refine_quoted=true"));
         Assert.That(MarisaChat.SystemPrompt, Does.Not.Contain("沙盒"));
@@ -596,13 +593,13 @@ public class Stage4AiGuideTest
 
         // 3. Legacy manual `panels` path remains 100% compatible
         var manualCapture = new MaiMaiChartGuideCapture();
-        var manualTool = MaiMaiChartGuideTool.CreateTool(
+        var manualTool = MaiMaiChartGuideTool.CreateManualRenderer(
             songDb,
             () => catalog,
             manualCapture,
             renderHtmlPngAsync: (_, _, _) => Task.FromResult("TUFOVUFM"));
 
-        var manualRes = await manualTool.Handler(JObject.Parse("""
+        var manualRes = await manualTool(JObject.Parse("""
         {
           "title": "larva · 等号防蹭",
           "song_id": 746,
@@ -628,16 +625,20 @@ public class Stage4AiGuideTest
         // Quoting a legacy manual card with Spec payload also supports refine_quoted hand flips!
         var legacySnap = MaiMaiChartGuideTool.BuildCardSnapshot(manualCapture.Outcome!, 600001, "老玩家", DateTimeOffset.UtcNow);
         Assert.That(legacySnap.Payload, Is.TypeOf<MaiMaiChartGuideSpec>());
+        var registered = MaiMaiChartGuideTool.CreateTool(songDb, () => catalog, new(),
+            renderHtmlPngAsync: (_, _, _) => throw new InvalidOperationException(), quotedCardSnapshot: legacySnap);
+        var refused = await registered.Handler(new JObject { ["refine_quoted"] = true, ["title"] = "test" }, default);
+        Assert.That((string?)refused["status"], Is.EqualTo("invalid"));
 
         var refinedManualCapture = new MaiMaiChartGuideCapture();
-        var refinedManualTool = MaiMaiChartGuideTool.CreateTool(
+        var refinedManualTool = MaiMaiChartGuideTool.CreateManualRenderer(
             songDb,
             () => catalog,
             refinedManualCapture,
             renderHtmlPngAsync: (_, _, _) => Task.FromResult("TUFOVUFMX1Yy"),
             quotedCardSnapshot: legacySnap);
 
-        var refinedManualRes = await refinedManualTool.Handler(JObject.Parse("""
+        var refinedManualRes = await refinedManualTool(JObject.Parse("""
         {
           "refine_quoted": true,
           "hand_overrides": ["panel:1=flip"]
@@ -681,7 +682,7 @@ public class Stage4AiGuideTest
 
         var boomRes = await boomTool.Handler(JObject.Parse("""{"song_id": 11101, "passage": "转圈"}"""), CancellationToken.None);
         Assert.That(boomRes["rendered"]?.Value<bool>(), Is.False);
-        Assert.That(boomRes["error"]?.Value<string>(), Does.Contain("chrome crashed").And.Not.Contain("sandbox_url"));
+        Assert.That(boomRes["error"]?.Value<string>(), Does.Contain("渲染失败").And.Not.Contain("chrome crashed"));
         Assert.That(boomRes["sandbox_url"], Is.Null);
         Assert.That(boomRes["panels"], Is.Not.Null.And.Not.Empty);
         Assert.That(boomCapture.Succeeded, Is.False);
@@ -724,10 +725,10 @@ public class Stage4AiGuideTest
         Assert.That(fromObjArr["p1:s2"], Is.EqualTo("R"));
     }
 
-    // ─── 6. Pure-Text @魔理沙 Channel: get_maimai_chart_simai + 240Hz handOrderAnalysis ───
+    // Pure text requests solve only with view=hands
 
     [Test]
-    public async Task PureTextChartSimai_WithPassage_Should_Return_240Hz_HandOrderAnalysis_Timestamps_Slides_And_AlignedSimai()
+    public async Task Inspection_Separates_Hands_From_Slides_And_Simai()
     {
         var songDb = CreateFixtureSongDb();
         var catalog = CreateIsolatedMa2Catalog();
@@ -746,82 +747,23 @@ public class Stage4AiGuideTest
             endpointOverride: "https://generativelanguage.googleapis.com/v1beta",
             chartCatalogProvider: () => catalog);
 
-        var simaiTool = tools.Single(t => t.Name == "get_maimai_chart_simai");
+        var simaiTool = tools.Single(t => t.Name == "inspect_maimai_chart");
 
-        // 1. Keyword passage ("转圈") -> solved 240Hz L/R hand orders + aligned simai + exact timestamps
-        var spinRes = await simaiTool.Handler(JObject.Parse("""
+        var result = await simaiTool.Handler(JObject.Parse("""
+            {"query":"大风车","passage":"转圈","view":"hands"}
+            """), default);
+        Assert.That((string?)result["verification"]?["tier"], Is.EqualTo("Verified240Hz"), result.ToString());
+        Assert.That(result["items"]![0]!.Any(step => (string?)step[2] is "L" or "R"), Is.True);
+        foreach (var view in new[] { "slides", "simai" })
         {
-          "query": "大风车",
-          "passage": "转圈"
+            var raw = await simaiTool.Handler(new JObject
+            {
+                ["song_id"] = 11101, ["passage"] = "0:03-0:08", ["view"] = view
+            }, default);
+            Assert.That(raw["verification"], Is.Null);
+            Assert.That(raw["items"], Is.Not.Empty);
+            if (view == "slides") Assert.That(raw["items"]![0]!["segments"]![0]![7]!.Value<double>(), Is.Positive);
         }
-        """), CancellationToken.None);
-
-        Assert.That(spinRes["found"]?.Value<bool>(), Is.True, spinRes.ToString());
-        Assert.That(spinRes["songId"]?.Value<long>(), Is.EqualTo(11101));
-        Assert.That(spinRes["sliceInfo"]?.Value<string>(), Does.Contain("passage '转圈'"));
-        Assert.That(((JArray)spinRes["simai"]!).Count, Is.GreaterThan(0));
-
-        var analysis = spinRes["handOrderAnalysis"] as JObject;
-        Assert.That(analysis, Is.Not.Null, "Pure-text passage query must attach 240Hz handOrderAnalysis");
-        Assert.That(analysis!["verification"]?.Value<string>(), Is.EqualTo("240Hz验证通过"));
-        Assert.That(analysis["confidenceTier"]?.Value<string>(), Is.EqualTo(nameof(Ma2ConfidenceTier.Verified240Hz)));
-        Assert.That(analysis["solverBadge"]?.Value<string>(), Is.Not.Null.And.Not.Empty);
-        Assert.That(analysis["gapCount"]?.Value<int>(), Is.EqualTo(0));
-        Assert.That(analysis["solvedNoteCount"]?.Value<int>(), Is.GreaterThanOrEqualTo(8));
-        Assert.That(analysis["totalTargetNotes"]?.Value<int>(), Is.EqualTo(analysis["solvedNoteCount"]?.Value<int>()));
-        Assert.That(analysis["localBpm"]?.Value<double>(), Is.EqualTo(170.0).Within(0.1));
-        Assert.That(analysis["passageRange"]?.Value<string>(), Is.Not.Null.And.Not.Empty);
-        Assert.That(analysis["techniqueTags"], Is.InstanceOf<JArray>());
-        Assert.That(analysis["honestyNote"], Is.Null);
-
-        var panels = analysis["panels"] as JArray;
-        Assert.That(panels, Is.Not.Null.And.Not.Empty);
-        var stepTokens = panels!
-            .SelectMany(p => ((JArray)p["steps"]!).Select(t => t.Value<string>()!))
-            .ToList();
-        Assert.That(stepTokens, Is.Not.Empty);
-        Assert.That(stepTokens[0], Does.Contain("p1:s1(#1)@"));
-        Assert.That(stepTokens.Any(s => s.Contains("[L]") || s.Contains("[R]")), Is.True,
-            "Pure-text handOrderAnalysis must expose real 240Hz solved L/R hands");
-
-        // 2. Time range passage spanning slides ("0:03-0:08" covers bars 2..5 including NMSI_ and NMSCL slides)
-        var slideRes = await simaiTool.Handler(JObject.Parse("""
-        {
-          "song_id": 11101,
-          "level_index": 3,
-          "passage": "0:03-0:08"
-        }
-        """), CancellationToken.None);
-
-        Assert.That(slideRes["found"]?.Value<bool>(), Is.True, slideRes.ToString());
-        var slideAnalysis = slideRes["handOrderAnalysis"] as JObject;
-        Assert.That(slideAnalysis, Is.Not.Null);
-        var slides = slideAnalysis!["slides"] as JArray;
-        Assert.That(slides, Is.Not.Null.And.Count.GreaterThanOrEqualTo(2), "Passage 0:03-0:08 must include the 2 slides from bars 3-4");
-        foreach (JObject sl in slides!)
-        {
-            Assert.That(sl["notation"]?.Value<string>(), Is.Not.Null.And.Not.Empty);
-            Assert.That(sl["time"]?.Value<string>(), Does.Match(@"^\d+:\d{2}(?:\.\d)?$"));
-            Assert.That(sl["headHand"]?.Value<string>(), Is.AnyOf("L", "R"));
-            Assert.That(sl["slideHand"]?.Value<string>(), Is.AnyOf("L", "R"));
-            Assert.That(sl["waitMs"]?.Value<double>(), Is.GreaterThan(0));
-            Assert.That(sl["shootMs"]?.Value<double>(), Is.GreaterThan(0));
-        }
-
-        // 3. Explicit include_hand_order=false skips 240Hz solving while STILL aligning simai bars to passage
-        var noSolveRes = await simaiTool.Handler(JObject.Parse("""
-        {
-          "song_id": 11101,
-          "level_index": 3,
-          "passage": "0:03-0:08",
-          "include_hand_order": false
-        }
-        """), CancellationToken.None);
-
-        Assert.That(noSolveRes["found"]?.Value<bool>(), Is.True);
-        Assert.That(noSolveRes["handOrderAnalysis"], Is.Null);
-        Assert.That(noSolveRes["sliceInfo"]?.Value<string>(), Does.Contain("passage '0:03-0:08'"));
-        Assert.That(((JArray)noSolveRes["simai"]!).Count, Is.GreaterThan(0));
     }
 
     [Test]
@@ -855,30 +797,19 @@ public class Stage4AiGuideTest
             chartCatalogProvider: () => catalog,
             chartSolveOptions: slowSolveOptions);
 
-        var simaiTool = tools.Single(t => t.Name == "get_maimai_chart_simai");
+        var simaiTool = tools.Single(t => t.Name == "inspect_maimai_chart");
         var res = await simaiTool.Handler(JObject.Parse("""
         {
           "song_id": 11101,
           "level_index": 3,
-          "passage": "转圈"
+          "passage": "转圈", "view": "hands"
         }
         """), CancellationToken.None);
 
-        Assert.That(res["found"]?.Value<bool>(), Is.True, res.ToString());
-        Assert.That(((JArray)res["simai"]!).Count, Is.GreaterThan(0), "Raw simai must still be returned on solver timeout");
-
-        var analysis = res["handOrderAnalysis"] as JObject;
-        Assert.That(analysis, Is.Not.Null);
-        Assert.That(analysis!["verification"]?.Value<string>(), Is.EqualTo("无损真谱时间轴"));
-        Assert.That(analysis["confidenceTier"]?.Value<string>(), Is.EqualTo(nameof(Ma2ConfidenceTier.LosslessTimelineOnly)));
-        Assert.That(analysis["honestyNote"]?.Value<string>(), Does.Contain("严禁瞎编未验证手序"));
-
-        var stepTokens = ((JArray)analysis["panels"]!)
-            .SelectMany(p => ((JArray)p["steps"]!).Select(t => t.Value<string>()!))
-            .ToList();
-        Assert.That(stepTokens, Is.Not.Empty);
-        Assert.That(stepTokens.Any(s => s.Contains("[L]") || s.Contains("[R]")), Is.False,
-            "On timeout/LosslessTimelineOnly, pure-text handOrderAnalysis must NOT fabricate L/R hands");
-        Assert.That(stepTokens.All(s => s.Contains("[留白]") || s.StartsWith("...(+")), Is.True);
+        Assert.That((string?)res["status"], Is.EqualTo("partial"));
+        Assert.That((string?)res["verification"]?["tier"], Is.EqualTo("LosslessTimelineOnly"));
+        Assert.That((bool?)res["verification"]?["timedOut"], Is.True);
+        Assert.That(res["items"]![0], Is.Not.Empty);
+        Assert.That(res["items"]![0]!.All(n => (string?)n[2] == ""), Is.True);
     }
 }

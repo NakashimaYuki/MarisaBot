@@ -117,7 +117,7 @@ public class Ma2ChartCatalogTest
     }
 
     [Test]
-    public void ChartCatalog_And_Tools_Should_Index_Cache_And_Filter_By_Version_And_Bpm()
+    public async Task ChartCatalog_And_Tools_Should_Index_Cache_And_Filter_By_Version_And_Bpm()
     {
         var chartsDir = Path.Combine(_tempDir, "charts");
         Directory.CreateDirectory(Path.Combine(chartsDir, "746"));
@@ -160,14 +160,14 @@ public class Ma2ChartCatalogTest
         ]
         """);
 
-        var catalog = new Ma2ChartCatalog(_tempDir);
-        Assert.That(catalog.IsAvailable, Is.True);
-        Assert.That(catalog.AllFeatures.Count, Is.EqualTo(2));
-        Assert.That(File.Exists(Path.Combine(_tempDir, $"chart_features_v{Ma2ChartCatalog.CacheSchemaVersion}.json")), Is.True);
-
-        // Reload from disk cache cleanly
-        var reloaded = new Ma2ChartCatalog(_tempDir);
-        Assert.That(reloaded.AllFeatures.Count, Is.EqualTo(2));
+        var root = MoveSource();
+        var index = Path.Combine(_tempDir, "index");
+        var catalog = new Ma2ChartCatalog(root, index);
+        using var reader = catalog.Index;
+        Assert.That((await reader.StartAsync()).Parsed, Is.EqualTo(2));
+        var reloaded = new Ma2ChartCatalog(root, index);
+        using var reader2 = reloaded.Index;
+        Assert.That((await reader2.StartAsync()).Reused, Is.EqualTo(2));
 
         // Wire into MaiMaiChatTools
         var aliasPath = Path.Combine(_tempDir, "aliases.tsv");
@@ -179,20 +179,19 @@ public class Ma2ChartCatalogTest
         ]);
 
         var tools = new MaiMaiChatTools(songDb, RecommendationDifficultyCatalog.Empty, () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(), () => [], () => [], reloaded);
-        Assert.That(tools.BuildTools().Select(t => t.Name), Does.Contain("get_maimai_chart_simai").And.Contain("query_maimai_chart_patterns"));
-
-        var pink16_1 = tools.QueryChartPatterns(new JObject { ["pattern"] = "slide_16_1", ["version"] = "桃", ["min_bpm"] = 140 });
-        Assert.That(pink16_1["items"]?[0]?["songId"]?.Value<long>(), Is.EqualTo(400));
-        Assert.That(pink16_1["items"]?[0]?["slide16_1Count"]?.Value<int>(), Is.EqualTo(3));
-
-        var simai = tools.GetChartSimai(new JObject { ["query"] = "毛毛虫", ["pattern"] = "16:1" });
-        Assert.That(simai["found"]?.Value<bool>(), Is.True);
-        Assert.That(simai["songId"]?.Value<long>(), Is.EqualTo(746));
-        Assert.That(string.Join("\n", ((JArray)simai["simai"]!).Select(x => x.Value<string>())), Does.Contain("3b-6[16:1]"));
+        var built = tools.BuildTools().ToDictionary(t => t.Name);
+        var pink = await built["find_maimai_patterns"].Handler(
+            JObject.Parse("""{"preset":"slide_16_1","version":"PiNK","min_bpm":140}"""), default);
+        Assert.That((string?)pink["items"]?[0]?["chart_key"], Is.EqualTo("400/3/solo"));
+        Assert.That((int?)pink["items"]?[0]?["count"], Is.EqualTo(3));
+        var simai = await built["inspect_maimai_chart"].Handler(
+            JObject.Parse("""{"query":"毛毛虫","view":"simai","passage":"b10:0-b10:383"}"""), default);
+        Assert.That((string?)simai["chart"]?["key"], Is.EqualTo("746/3/solo"));
+        Assert.That(simai["items"]!.ToString(), Does.Contain("3b-6[16:1]"));
     }
 
     [Test]
-    public void Ma2ChartParser_And_Tools_Should_Locate_Accelerating_Spin_HighDiv_And_ButtonSequence()
+    public async Task Ma2ChartParser_And_Tools_Should_Locate_Accelerating_Spin_HighDiv_And_ButtonSequence()
     {
         var ma2 = """
         VERSION	0.00.00	1.03.00
@@ -278,24 +277,17 @@ public class Ma2ChartCatalogTest
             [MakeSong(411, "初音ミクの消失", "SD", "cosMo@暴走P", 240, "maimai PiNK", [7.0, 10.5, 13.0, 14.6])]);
         var tools = new MaiMaiChatTools(songDb, RecommendationDifficultyCatalog.Empty, () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(), () => [], () => [], catalog);
 
-        var simai = tools.GetChartSimai(new JObject { ["query"] = "初音未来的消失", ["type"] = "SD", ["level_index"] = 3, ["pattern"] = "7,8,7,8" });
-        Assert.That(simai["found"]?.Value<bool>(), Is.True);
-        Assert.That(simai["beatIntervalMs"]?["16th"]?.Value<double>(), Is.EqualTo(62.5).Within(0.1));
-        Assert.That(simai["beatIntervalMs"]?["24th"]?.Value<double>(), Is.EqualTo(41.7).Within(0.1));
-        Assert.That(simai["handOrderHint"]?.Value<string>(), Does.Contain("双手交替"));
-        Assert.That(((JArray)simai["featureSummary"]!["highDivBarNumbers"]!).Select(x => x.Value<int>()), Does.Contain(64));
-        Assert.That(((JArray)simai["featureSummary"]!["topDenseBarNumbers"]!).Select(x => x.Value<int>()), Does.Contain(20).And.Contain(64));
-        Assert.That(simai["featureSummary"]?["bestAccelSpin"]?.Value<string>(), Does.Contain("反拍起手").And.Contain("非整圈").And.Contain("约1:04"));
-        Assert.That(simai["featureSummary"]?["bestAccelSpin"]?.Value<string>(), Does.Not.Contain("M63"));
-        Assert.That(simai["displayRule"]?.Value<string>(), Does.Contain("时间点"));
-        Assert.That(string.Join("\n", ((JArray)simai["simai"]!).Select(x => x.Value<string>())), Does.Contain("[1:04]"));
-
-        // Verify v2 geometric pattern queries (offbeat_accel_spin, accel_spin, FindPatternBars("accel_spin"))
-        Assert.That(Ma2ChartParser.FindPatternBars(chart, features, "accel_spin"), Does.Contain(63));
-        var offbeatRank = tools.QueryChartPatterns(new JObject { ["pattern"] = "offbeat_accel_spin" });
-        Assert.That(offbeatRank["items"]?[0]?["songId"]?.Value<long>(), Is.EqualTo(411L));
-        Assert.That(offbeatRank["items"]?[0]?["hasStrictOffbeatAccel"]?.Value<bool>(), Is.True);
-        Assert.That(offbeatRank["items"]?[0]?["patternDetail"]?.Value<string>(), Does.Contain("16键 CCW"));
+        var inspect = tools.BuildTools().Single(t => t.Name == "inspect_maimai_chart");
+        var sequence = await inspect.Handler(JObject.Parse("""
+            {"query":"初音未来的消失","where":[{"op":"sequence","groups":["7","8","7","8"]}]}
+            """), default);
+        Assert.That((string?)sequence["status"], Is.EqualTo("ok"), sequence.ToString());
+        Assert.That(sequence["items"]![0]!["runs"], Is.Not.Empty);
+        var spin = await inspect.Handler(JObject.Parse("""
+            {"song_id":411,"where":[{"op":"rotate","min_steps":8,"phase":"off_start","speed":"up"}]}
+            """), default);
+        Assert.That((string?)spin["status"], Is.EqualTo("ok"), spin.ToString());
+        Assert.That(spin["items"]![0]!["changes"], Is.Not.Empty);
     }
 
     [Test]
@@ -923,7 +915,7 @@ public class Ma2ChartCatalogTest
     }
 
     [Test]
-    public void Ma2ChartCatalog_CacheV7_Should_Persist_And_Reload_SectionDensity_And_PatternShares()
+    public async Task Ma2ChartCatalog_ShardReload_Should_Preserve_SectionDensity_And_PatternShares()
     {
         var chartsDir = Path.Combine(_tempDir, "charts", "30001");
         Directory.CreateDirectory(chartsDir);
@@ -947,19 +939,25 @@ public class Ma2ChartCatalogTest
         File.WriteAllText(Path.Combine(_tempDir, "manifest.json"), """
         [
           {
-            "id": 30001, "title": "CacheV7Song", "artist": "Tester", "bpm": 180, "addVersion": "PRiSMPLUS", "isUtage": false,
+            "id": 30001, "title": "ShardSong", "artist": "Tester", "bpm": 180, "addVersion": "PRiSMPLUS", "isUtage": false,
             "charts": [{ "diffIdx": 3, "file": "charts/30001/30001_03.ma2", "format": "ma2", "level": 14, "levelDecimal": 0, "notesDesigner": "A", "isEnable": true }]
           }
         ]
         """);
 
-        Assert.That(Ma2ChartCatalog.CacheSchemaVersion, Is.GreaterThanOrEqualTo(7));
-        var first = new Ma2ChartCatalog(_tempDir);
+        var source = MoveSource();
+        var index = Path.Combine(_tempDir, "index");
+        var first = new Ma2ChartCatalog(source, index);
+        using var reader = first.Index;
+        var built = await reader.StartAsync();
+        Assert.That(built.Parsed, Is.EqualTo(1));
+        Assert.That(File.Exists(Path.Combine(index, built.Generation!, "blocks", "00.bin")), Is.True);
         Assert.That(first.TryGetFeature(30001, 3, out var feat1), Is.True);
-        Assert.That(File.Exists(Path.Combine(_tempDir, $"chart_features_v{Ma2ChartCatalog.CacheSchemaVersion}.json")), Is.True);
-
-        var reloaded = new Ma2ChartCatalog(_tempDir);
-        Assert.That(reloaded.TryGetFeature(30001, 3, out var feat2), Is.True);
+        using var other = new Ma2ChartCatalog(source, index).Index;
+        Assert.That((await other.StartAsync()).Reused, Is.EqualTo(1));
+        using var lease = other.Acquire()!;
+        var doc = lease.LoadDocument(lease.Charts.Single().Key)!;
+        var feat2 = Ma2ChartParser.ExtractFeatures(30001, 3, doc.Key.RelativeFile, false, Ma2ChartParser.Project(doc));
         Assert.Multiple(() =>
         {
             Assert.That(feat2.MeanNps, Is.EqualTo(feat1.MeanNps));
@@ -1126,7 +1124,15 @@ public class Ma2ChartCatalogTest
         }
     }
 
-    private static MaiMaiSong MakeSong(long id, string title, string type, string artist, long bpm, string from, double[] constants)
+    private string MoveSource()
+    {
+        var root = Directory.CreateDirectory(Path.Combine(_tempDir, "source")).FullName;
+        File.Move(Path.Combine(_tempDir, "manifest.json"), Path.Combine(root, "manifest.json"));
+        Directory.Move(Path.Combine(_tempDir, "charts"), Path.Combine(root, "charts"));
+        return root;
+    }
+
+    internal static MaiMaiSong MakeSong(long id, string title, string type, string artist, long bpm, string from, double[] constants)
     {
         var obj = new
         {
@@ -1152,18 +1158,19 @@ public class Ma2ChartCatalogTest
             Assert.Ignore("MARISA_LIVE_CHARTS_DIR not set");
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var catalog = new Ma2ChartCatalog(chartsDir);
-        Assert.That(catalog.IsAvailable, Is.True);
-        var count = catalog.AllFeatures.Count;
+        var catalog = new Ma2ChartCatalog(chartsDir, _tempDir);
+        using var first = catalog.Index;
+        await first.StartAsync();
+        var count = catalog.ChartKeys.Count;
         sw.Stop();
         TestContext.Out.WriteLine($"[Real7445] Indexed {count} charts in {sw.ElapsedMilliseconds}ms");
         Assert.That(count, Is.GreaterThan(7000));
 
         var swReload = System.Diagnostics.Stopwatch.StartNew();
-        var cachedCatalog = new Ma2ChartCatalog(chartsDir);
-        Assert.That(cachedCatalog.AllFeatures.Count, Is.EqualTo(count));
+        var cachedCatalog = new Ma2ChartCatalog(chartsDir, _tempDir);
+        using var cache = cachedCatalog.Index;
+        Assert.That((await cache.StartAsync()).Reused, Is.EqualTo(count));
         swReload.Stop();
-        TestContext.Out.WriteLine($"[Real7445] Cache reload: {cachedCatalog.AllFeatures.Count} charts in {swReload.ElapsedMilliseconds}ms");
 
         var songDb = new SongDb<MaiMaiSong>(
             Path.Combine(maiRes!, "aliases.tsv"),
@@ -1179,44 +1186,11 @@ public class Ma2ChartCatalogTest
             () => [],
             cachedCatalog);
 
-        // Ground-truth printouts on REAL 7,445 charts
-        var larva = toolsHost.GetChartSimai(new JObject { ["query"] = "larva", ["level_index"] = 3, ["pattern"] = "16:1" });
-        TestContext.Out.WriteLine("[Real7445 larva 16:1] " + larva["sliceInfo"] + "\n  " +
-            string.Join("\n  ", ((JArray)larva["simai"]!).Select(x => x.Value<string>())));
-
-        var pink16 = toolsHost.QueryChartPatterns(new JObject { ["pattern"] = "slide_16_1", ["version"] = "桃", ["min_bpm"] = 140, ["limit"] = 8 });
-        TestContext.Out.WriteLine("[Real7445 桃代 >=140BPM 16:1 Top8]:");
-        foreach (var it in (JArray)pink16["items"]!)
+        var handlers = toolsHost.BuildTools().ToDictionary(t => t.Name);
+        foreach (var preset in new[] { "slide_16_1", "fast_slide", "spin_family", "trill", "jack" })
         {
-            TestContext.Out.WriteLine($"  #{it["rank"]} {it["title"]} [{it["diff"]} {it["ds"]}, {it["mainBpm"]}BPM] 16:1={it["slide16_1Count"]}, <=100ms={it["fastSlideUnder100msCount"]}, min={it["minSlideMs"]}ms (bar M{it["sampleBar"]})");
-        }
-
-        var fastTop = toolsHost.QueryChartPatterns(new JObject { ["pattern"] = "fast_slide", ["limit"] = 8 });
-        TestContext.Out.WriteLine("[Real7445 国服 <=100ms 极速短滑 Top8]:");
-        foreach (var it in (JArray)fastTop["items"]!)
-        {
-            TestContext.Out.WriteLine($"  #{it["rank"]} {it["title"]} [{it["diff"]} {it["ds"]}, {it["mainBpm"]}BPM, {it["version"]}] <=100ms={it["fastSlideUnder100msCount"]}, 16:1={it["slide16_1Count"]}, min={it["minSlideMs"]}ms");
-        }
-
-        var offbeatSpins = toolsHost.QueryChartPatterns(new JObject { ["pattern"] = "offbeat_accel_spin", ["limit"] = 15 });
-        TestContext.Out.WriteLine($"[Real7445 国服 非正拍/非整圈加速圈 Top15 (total={offbeatSpins["totalMatchedCharts"]})]:");
-        foreach (var it in (JArray)offbeatSpins["items"]!)
-        {
-            TestContext.Out.WriteLine($"  #{it["rank"]} {it["title"]} [{it["type"]} {it["diff"]} {it["ds"]}, {it["mainBpm"]}BPM] strictOffbeat={it["hasStrictOffbeatAccel"]} | {it["patternDetail"]}");
-        }
-
-        var trillTop = toolsHost.QueryChartPatterns(new JObject { ["pattern"] = "fast_trill", ["limit"] = 5 });
-        TestContext.Out.WriteLine("[Real7445 国服 高速长交互 Top5]:");
-        foreach (var it in (JArray)trillTop["items"]!)
-        {
-            TestContext.Out.WriteLine($"  #{it["rank"]} {it["title"]} [{it["diff"]} {it["ds"]}] | {it["patternDetail"]}");
-        }
-
-        var jackTop = toolsHost.QueryChartPatterns(new JObject { ["pattern"] = "jack", ["limit"] = 5 });
-        TestContext.Out.WriteLine("[Real7445 国服 高速纵连 Top5]:");
-        foreach (var it in (JArray)jackTop["items"]!)
-        {
-            TestContext.Out.WriteLine($"  #{it["rank"]} {it["title"]} [{it["diff"]} {it["ds"]}] | {it["patternDetail"]}");
+            var result = await handlers["find_maimai_patterns"].Handler(new JObject { ["preset"] = preset }, default);
+            Assert.That((string?)result["status"], Is.EqualTo("ok"));
         }
 
         if (string.IsNullOrWhiteSpace(cfgPath) || !File.Exists(cfgPath)) return;

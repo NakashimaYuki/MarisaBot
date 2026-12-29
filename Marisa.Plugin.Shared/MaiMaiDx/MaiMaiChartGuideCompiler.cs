@@ -7,6 +7,10 @@ namespace Marisa.Plugin.Shared.MaiMaiDx;
 
 public sealed class MaiMaiChartGuideCompileRequest
 {
+    public Ma2Document? Document { get; init; }
+    public PatternEvidence? Evidence { get; init; }
+    public Ma2PassageSelection? Selection { get; init; }
+    public int Page { get; init; } = 1;
     public string? RawMa2Text { get; set; }
     public Ma2ParsedChart? ParsedChart { get; set; }
     public Ma2ChartCatalog? ChartCatalog { get; set; }
@@ -78,7 +82,23 @@ public sealed record CompiledGuideNoteState(
     bool HideStarHead = false,
     int WaitTicks = 0,
     int ShootTicks = 0,
-    int Beat = 1);
+    int Beat = 1)
+{
+    public int EventId { get; init; } = -1;
+    public int? HeadId { get; init; }
+    public int[] EventIds { get; init; } = [];
+    public bool HeadGap { get; init; }
+    public bool BodyGap { get; init; }
+    public IEnumerable<int> OriginalGapIds => EventIds.Where(id => id == HeadId ? HeadGap : BodyGap);
+
+    public string DisplayHands()
+    {
+        var body = string.IsNullOrEmpty(EffectiveHand) ? "留白" : EffectiveHand;
+        if (Kind != "slide" || HideStarHead) return body;
+        var head = string.IsNullOrEmpty(EffectiveHeadHand) ? "留白" : EffectiveHeadHand;
+        return head == body ? body : $"星头{head}，滑体{body}";
+    }
+}
 
 /// <summary>
 ///     Serializable state stored in <see cref="BotCardSnapshot.Payload" /> so quoting a rendered guide card
@@ -86,6 +106,19 @@ public sealed record CompiledGuideNoteState(
 /// </summary>
 public sealed class CompiledChartGuideState
 {
+    public ChartKey? Chart { get; set; }
+    public string? SourceHash { get; set; }
+    public string? EvidenceId { get; set; }
+    public int Page { get; set; } = 1;
+    public int Pages { get; set; } = 1;
+    public int[] PreviousGroup { get; set; } = [];
+    public int[] NextGroup { get; set; } = [];
+    public string Basis { get; set; } = "timeline";
+    public Ma2ConfidenceTier OriginalTier { get; set; }
+    public string OriginalBadge { get; set; } = "";
+    public bool TimedOut { get; set; }
+    public string? Reason { get; set; }
+    public int[] GapIds => Notes.SelectMany(n => n.OriginalGapIds).Distinct().ToArray();
     public int Version { get; set; } = 1;
     public string? SongId { get; set; }
     public string? SongTitle { get; set; }
@@ -180,7 +213,8 @@ public static partial class MaiMaiChartGuideCompiler
 
         Ma2ManifestSong? manifestSong = null;
         Ma2ManifestChart? manifestChart = null;
-        Ma2ParsedChart? parsedChart = request.ParsedChart;
+        Ma2ParsedChart? parsedChart = request.Document == null ? request.ParsedChart :
+            Ma2ToMaiPlayAdapter.FromDocument(request.Document);
 
         if (parsedChart is null && !string.IsNullOrWhiteSpace(request.RawMa2Text))
         {
@@ -197,12 +231,163 @@ public static partial class MaiMaiChartGuideCompiler
             throw new InvalidOperationException("未找到可用的 .ma2 谱面数据（请提供 RawMa2Text、ParsedChart 或有效的 SongId/ChartCatalog）。");
         }
 
-        var selection = Ma2ToMaiPlayAdapter.SelectPassage(parsedChart, request.PassageSelector, request.DefaultWindowSeconds);
-        var solved = await Ma2ToMaiPlayAdapter.SolvePassageAsync(parsedChart, selection, request.SolveOptions, cancellationToken)
+        var selection = request.Evidence != null ? Ma2ToMaiPlayAdapter.SelectEvidence(parsedChart, request.Evidence)
+            : request.Selection ?? (parsedChart.RawChart.Document is { } doc && request.PassageSelector != null
+                ? SelectRange(parsedChart, ResolveRange(doc, request.PassageSelector, cancellationToken))
+                : Ma2ToMaiPlayAdapter.SelectPassage(parsedChart, request.PassageSelector, request.DefaultWindowSeconds));
+        if (selection.Notes.Count == 0) throw new InvalidOperationException("所选段落没有可显示的音符");
+        var pages = Paginate(parsedChart, selection);
+        if (request.Page < 1 || request.Page > pages.Count) throw new ArgumentOutOfRangeException(nameof(request.Page));
+        var page = pages[request.Page - 1];
+        var solved = await Ma2ToMaiPlayAdapter.SolvePassageAsync(parsedChart, page, request.SolveOptions, cancellationToken)
             .ConfigureAwait(false);
-
         return CompileFromSolved(solved, request, manifestSong, manifestChart);
     }
+
+    public readonly record struct TickRange(long Start, long End, string Label, EvidenceStatus Status = EvidenceStatus.Ok, PatternEvidence? Evidence = null);
+
+    public static bool MatchesSpeed(PatternEvidence hit, string selector) =>
+        hit.Geometry is [{ StepCount: >= 8 }, ..] && hit.Transitions.Any(t => selector switch
+        {
+            "加速圈" or "accel_spin" => t.SpeedRatio > 1 + 1e-7,
+            "减速圈" or "decel_spin" => t.SpeedRatio < 1 - 1e-7,
+            _ => Math.Abs(t.SpeedRatio - 1) > 1e-7
+        });
+
+    // Inclusive endpoints. Convert musical measures through the effective meter map, never file bars.
+    public static TickRange ResolveRange(Ma2Document doc, string? selector, CancellationToken cancellation = default)
+    {
+        if (selector == null) return new(0, doc.LastTick, "全谱");
+        var text = selector.Trim().ToLowerInvariant();
+        var invalid = new TickRange(0, 0, text, EvidenceStatus.Invalid);
+        int r = doc.Header.Resolution;
+        var bar = Regex.Match(text, @"^b(\d+):(\d+)(?:-b(\d+):(\d+))?$");
+        if (bar.Success)
+        {
+            long Point(int i) => int.TryParse(bar.Groups[i].Value, out var b) &&
+                int.TryParse(bar.Groups[i + 1].Value, out var t) && t < r ? (long)b * r + t : -1;
+            long a = Point(1), b = bar.Groups[3].Success ? Point(3) : a;
+            return a < 0 || b < a ? invalid : new(a, b, text);
+        }
+        var m = Regex.Match(text, @"^(?:m|#|第)(\d{1,5})(?:[-~到至](?:m|#)?(\d{1,5}))?(?:小节)?$");
+        if (m.Success)
+        {
+            var a = int.Parse(m.Groups[1].Value);
+            var b = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : a;
+            if (a > b) return invalid;
+            var measures = doc.Clock.Measures(doc.LastTick).TakeWhile(x => x.MeasureIndex <= b)
+                .Where(x => x.MeasureIndex >= a).ToArray();
+            return measures.Length == 0 ? new(0, 0, text, EvidenceStatus.NotFound)
+                : new(measures[0].StartTick, measures[^1].EndTick - 1, text);
+        }
+        const string stamp = @"(?:(?:\d{1,3}[:：][0-5]?\d(?:\.\d+)?)|(?:\d{1,5}(?:\.\d+)?(?:s|秒)))";
+        var time = Regex.Match(text, "^约?(" + stamp + ")(?: *[-~～到至] *(" + stamp + "))?(?:附近)?$");
+        if (time.Success)
+        {
+            double Ms(int i)
+            {
+                var p = time.Groups[i].Value.TrimEnd('s','秒').Split(':','：');
+                return 1000 * (double.Parse(p[^1], CultureInfo.InvariantCulture) + (p.Length == 2 ? 60 * int.Parse(p[0]) : 0));
+            }
+            var point = !time.Groups[2].Success;
+            var start = point ? Math.Max(0, Ms(1) - 2000) : Ms(1);
+            var end = point ? Ms(1) + 2000 : Ms(2);
+            if (end < start) return invalid;
+            long Lower(double ms)
+            {
+                long lo = 0, hi = doc.LastTick + 1;
+                while (lo < hi)
+                {
+                    long mid = (hi + lo) / 2;
+                    if (doc.Clock.TickToMs(mid) < ms) lo = mid + 1;
+                    else hi = mid;
+                }
+                return lo;
+            }
+            return new(Lower(start - 1e-6), Lower(end + 1e-6) - 1, text);
+        }
+        var preset = text switch
+        {
+            "变速圈" or "非匀速圈" or "不匀速圈" or "加速圈" or "减速圈" or "accel_spin" or "decel_spin" => PatternPreset.SpinFamily,
+            "转圈" or "大风车" or "spin" => PatternPreset.Rotation,
+            "扫键" => PatternPreset.Sweep, "交互" => PatternPreset.Trill, "纵连" => PatternPreset.Jack,
+            "防蹭" => PatternPreset.AntiRub, "一笔画" => PatternPreset.ChainSlide,
+            "尾杀" or "结尾" => PatternPreset.Ending, "高潮" or "最密" => PatternPreset.Peak,
+            "闪电" => PatternPreset.Thunder, "内屏" or "touch" => PatternPreset.TouchRun,
+            _ => Enum.GetValues<PatternPreset>().Cast<PatternPreset?>()
+                .FirstOrDefault(p => new Ma2PatternPlan(p).Version == text + "@1")
+        };
+        var plan = text switch
+        {
+            "星星" or "滑条" => new Ma2PatternPlan(Where: [new(PatternOp.Slide)]),
+            "绝赞" => new Ma2PatternPlan(Where: [new(PatternOp.Frame, Flags: [PatternFlag.Break])]),
+            _ => preset.HasValue ? new Ma2PatternPlan(preset) : null
+        };
+        if (plan == null) return invalid;
+        var matches = Ma2Matcher.MatchChart(doc, plan, cancellation);
+        var requireChange = text is "变速圈" or "非匀速圈" or "不匀速圈" or "加速圈" or "减速圈" or "accel_spin" or "decel_spin";
+        var target = matches.Items.Where(p => !requireChange || MatchesSpeed(p, text))
+            .OrderByDescending(p => p.Edges.Length).FirstOrDefault();
+        if (target == null) return new(0, 0, text, matches.Coverage.Complete ? EvidenceStatus.NoMatch : EvidenceStatus.Partial);
+        // A generic slide keyword asks for a playable example. Anchor the window to an actual
+        // matching head and retain the nearby onsets. Explicit evidence always stays exact.
+        if (text is "星星" or "滑条" or "防蹭")
+        {
+            var rows = matches.Items;
+            int best = 0, count = 0;
+            for (int i = 0, j = 0; i < rows.Length; i++)
+            {
+                while (j < rows.Length && rows[j].StartTick < rows[i].StartTick + r * 2) j++;
+                if (j - i > count) (best, count) = (i, j - i);
+            }
+            var anchor = rows[best];
+            return new(anchor.StartTick, Math.Max(anchor.EndTick, Math.Min(doc.LastTick, anchor.StartTick + r * 2 - 1)), text);
+        }
+        return new(target.StartTick, target.EndTick, text, Evidence: target);
+    }
+
+    public static Ma2PassageSelection SelectRange(Ma2ParsedChart chart, TickRange range)
+    {
+        var notes = chart.Notes.Where(n => range.Status == EvidenceStatus.Ok &&
+            n.AbsTick >= range.Start && n.AbsTick <= range.End).ToArray();
+        return new(chart.TickToMs(range.Start), chart.TickToMs(range.End), chart.GetMeasureAtTick(range.Start),
+            chart.GetMeasureAtTick(range.End), range.Label, range.Label, "exact", notes);
+    }
+
+    public static List<Ma2PassageSelection> Paginate(Ma2ParsedChart chart, Ma2PassageSelection selected)
+    {
+        var pages = new List<Ma2PassageSelection>();
+        var batch = new List<Ma2ParsedNote>();
+        foreach (var group in selected.Notes.GroupBy(n => n.AbsTick))
+        {
+            if (batch.Count > 0 && (batch.Count + group.Count() > Ma2ToMaiPlayAdapter.DefaultGuideMaxNotes ||
+                batch.Concat(group).Count(n => n.Kind == "slide") > 8)) Flush();
+            batch.AddRange(group);
+        }
+        if (batch.Count > 0) Flush();
+        for (int i = 0; i < pages.Count; i++)
+            pages[i] = pages[i] with
+            {
+                Page = i + 1, Pages = pages.Count,
+                PreviousGroup = i == 0 ? [] : EventIds(chart, pages[i - 1].Notes[^1].AbsTick),
+                NextGroup = i + 1 == pages.Count ? [] : EventIds(chart, pages[i + 1].Notes[0].AbsTick)
+            };
+        return pages;
+
+        void Flush()
+        {
+            var first = batch[0];
+            var last = batch[^1];
+            string At(double ms) => TimeSpan.FromMilliseconds(Math.Round(ms)).ToString(@"m\:ss\.fff");
+            pages.Add(selected with { Notes = batch, StartMs = first.TimeMs, EndMs = last.TimeMs,
+                StartMeasure = first.Measure, EndMeasure = last.Measure, RangeDisplay = $"{At(first.TimeMs)}–{At(last.TimeMs)} " +
+                    Ma2ToMaiPlayAdapter.FormatMeasureSpan(first.Measure, first.Beat, last.Measure, last.Beat, true) });
+            batch = [];
+        }
+    }
+
+    private static int[] EventIds(Ma2ParsedChart chart, long tick) =>
+        chart.Notes.Where(n => n.AbsTick == tick).SelectMany(n => n.EventIds).Distinct().ToArray();
 
     public static MaiMaiChartGuideCompileResult CompileFromSolved(
         Ma2SolvedPassage solved,
@@ -218,17 +403,14 @@ public static partial class MaiMaiChartGuideCompiler
             : (!string.IsNullOrWhiteSpace(manifestSong?.Title) ? manifestSong.Title.Trim() : null);
         var songIdText = request.SongId?.ToString(CultureInfo.InvariantCulture)
                          ?? (manifestSong is not null ? manifestSong.Id.ToString(CultureInfo.InvariantCulture) : null);
-        var levelIndex = Math.Clamp(request.LevelIndex, 0, 4);
+        var levelIndex = request.LevelIndex;
         var difficulty = !string.IsNullOrWhiteSpace(request.Difficulty)
             ? NormalizeDifficulty(request.Difficulty)
             : DifficultyFromIndex(levelIndex);
         var levelText = !string.IsNullOrWhiteSpace(request.Level)
             ? request.Level.Trim()
             : (manifestChart is { Level: > 0 } ? $"{manifestChart.Level}.{manifestChart.LevelDecimal}" : "");
-        var effectiveSongId = request.SongId ?? manifestSong?.Id;
-        var chartType = !string.IsNullOrWhiteSpace(request.ChartType)
-            ? request.ChartType.Trim().ToUpperInvariant()
-            : (effectiveSongId is >= 10000 and < 100000 ? "DX" : "SD");
+        var chartType = request.ChartType?.Trim().ToUpperInvariant() is ("SD" or "DX") and var type ? type : "unknown";
         var localBpm = solved.Chart.GetPassageBpm(solved.Selection.Notes);
         var bpm = request.Bpm is > 0 ? Math.Round(request.Bpm.Value, 1) : Math.Round(localBpm, 1);
 
@@ -263,7 +445,7 @@ public static partial class MaiMaiChartGuideCompiler
                 SolvedHeadHand: sn.HeadHand,
                 EffectiveHand: sn.Hand,
                 EffectiveHeadHand: sn.HeadHand,
-                IsGap: sn.IsGap,
+                IsGap: sn.HeadGap || sn.BodyGap,
                 SlideStartMs: relSlideStart,
                 SlideEndMs: relSlideEnd,
                 SlideEndButton: n.SlideEndButton,
@@ -276,7 +458,11 @@ public static partial class MaiMaiChartGuideCompiler
                 HideStarHead: n.HideStarHead,
                 WaitTicks: n.WaitTicks,
                 ShootTicks: n.ShootTicks,
-                Beat: n.Beat));
+                Beat: n.Beat)
+            {
+                EventId = n.EventId, HeadId = n.HeadId, EventIds = n.EventIds,
+                HeadGap = sn.HeadGap, BodyGap = sn.BodyGap
+            });
         }
 
         var defaultTitle = !string.IsNullOrWhiteSpace(request.Title)
@@ -285,7 +471,14 @@ public static partial class MaiMaiChartGuideCompiler
 
         var initialState = new CompiledChartGuideState
         {
-            Version = 1,
+            Version = 2,
+            Chart = solved.Chart.RawChart.Document?.Key,
+            SourceHash = solved.Chart.RawChart.Document?.SourceHash,
+            EvidenceId = request.Evidence?.EvidenceId,
+            Page = solved.Selection.Page, Pages = solved.Selection.Pages,
+            PreviousGroup = solved.Selection.PreviousGroup, NextGroup = solved.Selection.NextGroup,
+            TimedOut = solved.TimedOut, Reason = solved.FallbackReason,
+            OriginalTier = solved.ConfidenceTier, OriginalBadge = solved.SolverBadge,
             SongId = songIdText,
             SongTitle = songTitle,
             LevelIndex = levelIndex,
@@ -349,6 +542,11 @@ public static partial class MaiMaiChartGuideCompiler
         var nextState = new CompiledChartGuideState
         {
             Version = previousState.Version,
+            Chart = previousState.Chart, SourceHash = previousState.SourceHash, EvidenceId = previousState.EvidenceId,
+            Page = previousState.Page, Pages = previousState.Pages,
+            PreviousGroup = previousState.PreviousGroup, NextGroup = previousState.NextGroup,
+            TimedOut = previousState.TimedOut, Reason = previousState.Reason,
+            OriginalTier = previousState.OriginalTier, OriginalBadge = previousState.OriginalBadge,
             SongId = previousState.SongId,
             SongTitle = previousState.SongTitle,
             LevelIndex = previousState.LevelIndex,
@@ -790,6 +988,9 @@ public static partial class MaiMaiChartGuideCompiler
         int maxPanels,
         Ma2SolvedPassage? solvedPassage)
     {
+        if (panelSplits?.Any(i => i < 1 || i >= state.Notes.Count ||
+                state.Notes[i - 1].AbsTick == state.Notes[i].AbsTick) == true)
+            throw new ArgumentOutOfRangeException(nameof(panelSplits), "切点必须位于两组完整起音之间");
         var slices = SliceIntoSemanticPanels(state.Notes, panelSplits, maxPanels);
 
         // Apply panel flips FIRST so subsequent step-level HandOverrides cleanly take precedence!
@@ -823,6 +1024,10 @@ public static partial class MaiMaiChartGuideCompiler
         }
 
         state.Notes = mutableNotes;
+        var edited = mutableNotes.Any(n => n.SolvedHand != n.EffectiveHand || n.SolvedHeadHand != n.EffectiveHeadHand);
+        state.Basis = edited ? "manual" : state.OriginalTier == Ma2ConfidenceTier.LosslessTimelineOnly ? "timeline" : "planner";
+        state.ConfidenceTier = edited ? Ma2ConfidenceTier.PartialWithGaps : state.OriginalTier;
+        state.SolverBadge = edited ? "手动改手 · 未复验" : state.OriginalBadge;
         // Re-slice with updated note hands using exact same cuts
         var finalSlices = SliceIntoSemanticPanels(state.Notes, panelSplits, maxPanels);
 
@@ -832,7 +1037,7 @@ public static partial class MaiMaiChartGuideCompiler
         var summary = BuildStructuredSummary(state, finalSlices);
         var stepCount = spec.Panels.Sum(p => p.Steps.Count);
         var slideCount = spec.Panels.Sum(p => p.Slides.Count);
-        var gapCount = state.Notes.Count(n => n.IsGap && string.IsNullOrEmpty(n.EffectiveHand));
+        var gapCount = state.Notes.Count(n => n.IsGap);
 
         return new MaiMaiChartGuideCompileResult(
             Spec: spec,
@@ -927,6 +1132,7 @@ public static partial class MaiMaiChartGuideCompiler
                     }
                 }
             }
+            else throw new ArgumentOutOfRangeException(nameof(key));
             return;
         }
 
@@ -942,7 +1148,8 @@ public static partial class MaiMaiChartGuideCompiler
                 var sEnd = panelStepMatch.Groups[3].Success && int.TryParse(panelStepMatch.Groups[3].Value, out var parsedEnd)
                     ? parsedEnd
                     : sStart;
-                if (sEnd < sStart) (sStart, sEnd) = (sEnd, sStart);
+                if (sEnd < sStart || sStart < 1 || sEnd > slice.Notes.Count)
+                    throw new ArgumentOutOfRangeException(nameof(key));
 
                 for (var s = Math.Max(1, sStart); s <= Math.Min(slice.Notes.Count, sEnd); s++)
                 {
@@ -955,6 +1162,7 @@ public static partial class MaiMaiChartGuideCompiler
                     }
                 }
             }
+            else throw new ArgumentOutOfRangeException(nameof(key));
             return;
         }
 
@@ -965,7 +1173,8 @@ public static partial class MaiMaiChartGuideCompiler
             var gEnd = globalMatch.Groups[2].Success && int.TryParse(globalMatch.Groups[2].Value, out var parsedGEnd)
                 ? parsedGEnd
                 : gStart;
-            if (gEnd < gStart) (gStart, gEnd) = (gEnd, gStart);
+            if (gEnd < gStart || gStart < 1 || gEnd > mutableNotes.Count)
+                throw new ArgumentOutOfRangeException(nameof(key));
 
             for (var g = Math.Max(1, gStart); g <= Math.Min(mutableNotes.Count, gEnd); g++)
             {
@@ -1000,8 +1209,7 @@ public static partial class MaiMaiChartGuideCompiler
         note with
         {
             EffectiveHand = hand,
-            EffectiveHeadHand = note.Kind == "slide" ? hand : note.EffectiveHeadHand,
-            IsGap = string.IsNullOrEmpty(hand)
+            EffectiveHeadHand = note.Kind == "slide" && !note.HideStarHead ? hand : note.EffectiveHeadHand
         };
 
     private static string FlipHandCode(string hand) => hand switch
@@ -1074,7 +1282,7 @@ public static partial class MaiMaiChartGuideCompiler
 
                 if (n.Kind == "slide")
                 {
-                    var headHand = ToRendererHand(n.EffectiveHeadHand ?? n.EffectiveHand);
+                    var headHand = ToRendererHand(n.EffectiveHeadHand ?? "");
                     var handSwap = !string.IsNullOrEmpty(n.EffectiveHeadHand) &&
                                    !string.IsNullOrEmpty(n.EffectiveHand) &&
                                    n.EffectiveHeadHand != n.EffectiveHand &&
@@ -1089,7 +1297,7 @@ public static partial class MaiMaiChartGuideCompiler
                         {
                             Key = n.Key,
                             Order = ord,
-                            Hand = headHand,
+                            Hand = headHand, EventId = n.HeadId,
                             Kind = n.IsBreak ? "break_star" : "star",
                             IsBreak = n.IsBreak,
                             IsEx = n.IsEx
@@ -1111,7 +1319,8 @@ public static partial class MaiMaiChartGuideCompiler
                             EndKey = n.SlideEndButton ?? Ma2SlideGeometry.NormalizeKey(startKey + 4),
                             Shape = n.SlideShape ?? "SI_",
                             MidKey = n.SlideMidButton,
-                            Hand = rendererHand,
+                            Hand = rendererHand, HeadHand = headHand, HeadId = n.HeadId,
+                            EventIds = n.EventIds,
                             Timing = timing,
                             Order = ord,
                             IsEach = n.IsEach,
@@ -1142,7 +1351,7 @@ public static partial class MaiMaiChartGuideCompiler
                     {
                         Key = n.Key,
                         Order = ord,
-                        Hand = rendererHand,
+                        Hand = rendererHand, EventId = n.EventId,
                         Kind = stepKind,
                         IsBreak = n.IsBreak,
                         IsEx = n.IsEx
@@ -1200,6 +1409,7 @@ public static partial class MaiMaiChartGuideCompiler
             Bpm = state.Bpm > 0 ? state.Bpm : null,
             CoverPath = state.CoverPath,
             SolverBadge = state.SolverBadge,
+            Page = state.Page, Pages = state.Pages, ActualRange = state.PassageRange,
             TechniqueTags = filteredTags.Count > 0 ? filteredTags.ToList() : null,
             Panels = panels,
             Timeline = timeline,
@@ -1236,7 +1446,7 @@ public static partial class MaiMaiChartGuideCompiler
             sb.AppendLine().Append("手法标签: ").Append(string.Join("、", state.TechniqueTags));
         }
 
-        var gapCount = state.Notes.Count(n => n.IsGap && string.IsNullOrEmpty(n.EffectiveHand));
+        var gapCount = state.Notes.Count(n => n.IsGap);
         sb.AppendLine().Append($"共 {slices.Count} 盘, 音符 {state.Notes.Count} (留白 {gapCount})");
 
         for (var pIdx = 0; pIdx < slices.Count; pIdx++)
@@ -1248,7 +1458,7 @@ public static partial class MaiMaiChartGuideCompiler
             for (var sIdx = 0; sIdx < sl.Notes.Count && sIdx < 14; sIdx++)
             {
                 var n = sl.Notes[sIdx];
-                var hand = string.IsNullOrEmpty(n.EffectiveHand) ? "留白" : n.EffectiveHand;
+                var hand = n.DisplayHands();
                 var body = n.Kind == "slide"
                     ? (n.SlideNotation ?? $"{n.Key}{n.SlideShape}{n.SlideEndButton}")
                     : $"{n.Key}{(n.IsBreak ? "b" : "")}{(n.IsEx ? "x" : "")}{(n.Kind == "hold" ? "h" : "")}";
@@ -1379,7 +1589,8 @@ public static partial class MaiMaiChartGuideCompiler
         var items = new List<MaiMaiChartGuideTimelineItem>(fastSlides.Count);
         foreach (var (note, shootMs, _) in fastSlides)
         {
-            var hand = note.EffectiveHand is "L" or "R" or "B" ? note.EffectiveHand : null;
+            var atStart = note.HideStarHead ? note.EffectiveHand : note.EffectiveHeadHand;
+            var hand = atStart is "L" or "R" or "B" ? atStart : null;
             items.Add(new MaiMaiChartGuideTimelineItem
             {
                 Time = $"{Math.Round(note.RelativeTimeMs):0}ms",

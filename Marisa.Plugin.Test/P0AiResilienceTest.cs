@@ -668,7 +668,7 @@ public class P0AiResilienceTest
         Assert.That(prompt, Does.Contain("chartProfile"));
         Assert.That(prompt, Does.Contain("danCourses"));
         Assert.That(prompt, Does.Contain("google_search"));
-        Assert.That(prompt, Does.Contain("绝不用单特征极值排行（query_maimai_chart_patterns）硬凑“类似曲”"));
+        Assert.That(prompt, Does.Contain("绝不用单特征极值排行（find_maimai_patterns）硬凑“类似曲”"));
         Assert.That(prompt, Does.Contain("compare_maimai_players"));
         Assert.That(prompt, Does.Not.Contain("trueBreak"));
         Assert.That(prompt, Does.Not.Contain("exBreak"));

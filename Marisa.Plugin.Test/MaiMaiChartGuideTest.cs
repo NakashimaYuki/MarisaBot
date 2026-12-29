@@ -617,7 +617,7 @@ public class MaiMaiChartGuideTest
         // Capture cap (max 1 render per turn) + error recovery
         var capture = new MaiMaiChartGuideCapture();
         var renderCalls = 0;
-        var tool = MaiMaiChartGuideTool.CreateTool(
+        var tool = MaiMaiChartGuideTool.CreateManualRenderer(
             songDb,
             () => new Ma2ChartCatalog(""),
             capture,
@@ -631,13 +631,13 @@ public class MaiMaiChartGuideTest
             });
 
         // First: invalid empty args returns rendered=false without crashing or poisoning capture
-        var badRes = await tool.Handler(new JObject { ["title"] = "空面板" }, CancellationToken.None);
+        var badRes = await tool(new JObject { ["title"] = "空面板" }, CancellationToken.None);
         Assert.That(badRes["rendered"]?.Value<bool>(), Is.False);
         Assert.That(badRes["error"]?.Value<string>(), Is.Not.Empty);
         Assert.That(capture.Succeeded, Is.False);
 
         // Second: valid render succeeds and captures image
-        var okRes = await tool.Handler(grandirArgs, CancellationToken.None);
+        var okRes = await tool(grandirArgs, CancellationToken.None);
         Assert.That(okRes["rendered"]?.Value<bool>(), Is.True);
         Assert.That(okRes["panelCount"]?.Value<int>(), Is.EqualTo(1));
         Assert.That(okRes["noteCount"]?.Value<int>(), Is.EqualTo(5));
@@ -646,21 +646,21 @@ public class MaiMaiChartGuideTest
         Assert.That(renderCalls, Is.EqualTo(1));
 
         // Third: duplicate call in same turn is short-circuited with alreadyRendered=true
-        var dupRes = await tool.Handler(solipsArgs, CancellationToken.None);
+        var dupRes = await tool(solipsArgs, CancellationToken.None);
         Assert.That(dupRes["rendered"]?.Value<bool>(), Is.True);
         Assert.That(dupRes["alreadyRendered"]?.Value<bool>(), Is.True);
         Assert.That(renderCalls, Is.EqualTo(1));
 
         // Fourth: renderer throws -> graceful rendered=false, never crashes chat
         var failCapture = new MaiMaiChartGuideCapture();
-        var failTool = MaiMaiChartGuideTool.CreateTool(
+        var failTool = MaiMaiChartGuideTool.CreateManualRenderer(
             songDb,
             () => new Ma2ChartCatalog(""),
             failCapture,
             renderHtmlPngAsync: (_, _, _) => throw new InvalidOperationException("chrome boom"));
-        var failRes = await failTool.Handler(grandirArgs, CancellationToken.None);
+        var failRes = await failTool(grandirArgs, CancellationToken.None);
         Assert.That(failRes["rendered"]?.Value<bool>(), Is.False);
-        Assert.That(failRes["error"]?.Value<string>(), Does.Contain("chrome boom"));
+        Assert.That(failRes["error"]?.Value<string>(), Does.Contain("图解生成失败").And.Not.Contain("chrome boom"));
         Assert.That(failCapture.Succeeded, Is.False);
     }
 
@@ -697,7 +697,7 @@ public class MaiMaiChartGuideTest
 
         // SystemPrompt guardrails: Plan A guide trigger + Plan B non-fence-sitting + safety
         Assert.That(MarisaChat.SystemPrompt, Does.Contain("render_maimai_chart_guide"));
-        Assert.That(MarisaChat.SystemPrompt, Does.Contain("get_maimai_chart_simai"));
+        Assert.That(MarisaChat.SystemPrompt, Does.Contain("inspect_maimai_chart"));
         Assert.That(MarisaChat.SystemPrompt, Does.Contain("严禁误调 generate_image"));
         Assert.That(MarisaChat.SystemPrompt, Does.Contain("踩一捧一"));
         Assert.That(MarisaChat.SystemPrompt, Does.Contain("该话题不便讨论"));
@@ -1189,8 +1189,8 @@ public class MaiMaiChartGuideTest
             TestContext.WriteLine($"Tool trace:\n  " + string.Join("\n  ", calledTools));
             TestContext.WriteLine($"Model Reply:\n{output}");
 
-            Assert.That(calledTools.Any(t => t.StartsWith("get_maimai_chart_simai(", StringComparison.Ordinal)), Is.True,
-                $"[{label}] Model did not call get_maimai_chart_simai first!");
+            Assert.That(calledTools.Any(t => t.StartsWith("inspect_maimai_chart(", StringComparison.Ordinal)), Is.True,
+                $"[{label}] Model did not call inspect_maimai_chart first!");
             Assert.That(calledTools.Any(t => t.StartsWith("render_maimai_chart_guide(", StringComparison.Ordinal)), Is.True,
                 $"[{label}] Model did not call render_maimai_chart_guide!");
             Assert.That(guideCapture.Succeeded, Is.True, $"[{label}] Guide capture did not produce a valid PNG!");

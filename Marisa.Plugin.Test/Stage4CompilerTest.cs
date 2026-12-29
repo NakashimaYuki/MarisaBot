@@ -310,7 +310,9 @@ public class Stage4CompilerTest
         {
             // Fix #1: NEVER emit redundant m28-m28! Show beat-level coordinates + tenth-second titles + local BPM 88.8
             Assert.That(compileFullBar.State.PassageRange, Does.Not.Contain("m28-m28"));
-            Assert.That(compileFullBar.State.PassageRange, Does.Contain("m28.1-m28.4"));
+            Assert.That(compileFullBar.State.PassageRange, Does.Contain("m28.1-m28.2"));
+            Assert.That(compileFullBar.State.Pages, Is.GreaterThan(1));
+            Assert.That(compileFullBar.State.NextGroup, Is.Not.Empty);
             Assert.That(compileFullBar.Spec.Subtitle, Does.Not.Contain("m28-m28"));
             Assert.That(compileFullBar.Spec.Bpm, Is.EqualTo(88.8).Within(0.1), "Passage local BPM must reflect 88.8 rather than 177.6 MainBpm");
             Assert.That(compileFullBar.Spec.Panels.All(p => p.Badge is not null && p.Badge.StartsWith("m28.")), Is.True,
@@ -575,7 +577,9 @@ public class Stage4CompilerTest
             Assert.That(tsunagiteBar28.ConfidenceTier, Is.EqualTo(Ma2ConfidenceTier.Verified240Hz));
             Assert.That(tsunagiteBar28.GapCount, Is.EqualTo(0));
             Assert.That(tsunagiteBar28.State.PassageRange, Does.Not.Contain("m28-m28"));
-            Assert.That(tsunagiteBar28.State.PassageRange, Does.Contain("m28.1-m28.4"));
+            Assert.That(tsunagiteBar28.State.PassageRange, Does.Contain("m28.1-m28.2"));
+            Assert.That(tsunagiteBar28.State.Pages, Is.GreaterThan(1));
+            Assert.That(tsunagiteBar28.State.NextGroup, Is.Not.Empty);
             Assert.That(tsunagiteBar28.Spec.Bpm, Is.EqualTo(88.8).Within(0.1));
             Assert.That(tsunagiteBar28.Spec.Panels.All(p => p.Badge is not null && p.Badge.StartsWith("m28.")), Is.True);
             Assert.That(tSolved.SolvedNotes.Any(n => n.Hand == "L"), Is.True);
@@ -862,13 +866,13 @@ public class Stage4CompilerTest
             Assert.That(resetSlices[1].Notes.Select(n => n.EffectiveHand).ToArray(), Is.EqualTo(p2HandsBefore));
         });
 
-        // Regression (#118): ChartType fallback uses manifestSong.Id when request.SongId is null
+        // A manifest ID alone does not establish the chart type.
         var manifestDx = new Ma2ManifestSong { Id = 11379, Title = "sølips" };
         var fromManifest = MaiMaiChartGuideCompiler.CompileFromSolved(
             initial.SolvedPassage!,
             new MaiMaiChartGuideCompileRequest { SongId = null, ChartType = null },
             manifestSong: manifestDx);
-        Assert.That(fromManifest.State.ChartType, Is.EqualTo("DX"));
+        Assert.That(fromManifest.State.ChartType, Is.EqualTo("unknown"));
     }
 
     // -------------------------------------------------------------------------
@@ -960,7 +964,7 @@ public class Stage4CompilerTest
             Assert.That(errorResult.TimedOut, Is.False);
             Assert.That(errorResult.ConfidenceTier, Is.EqualTo(Ma2ConfidenceTier.LosslessTimelineOnly));
             Assert.That(errorResult.SolvedNotes.Count, Is.EqualTo(selection.Notes.Count));
-            Assert.That(errorResult.FallbackReason, Does.Contain("Simulated solver crash"));
+            Assert.That(errorResult.FallbackReason, Does.Contain("求解异常").And.Not.Contain("Simulated solver crash"));
         });
     }
 
@@ -1091,5 +1095,38 @@ public class Stage4CompilerTest
         }
 
         return sb.ToString();
+    }
+
+    [Test, Category("Ma2Offline")]
+    public async Task WarmupRecoversHoldDeferredLaunchAndChainOrDeclinesOverBudget()
+    {
+        var doc = Ma2Document.Parse("""
+            BPM_DEF 120
+            BPM 0 0 120
+            RESOLUTION 384
+            HLD 0 0 4 2400
+            STR 1 0 0
+            SI_ 1 0 0 1920 96 4
+            STR 2 0 1
+            SI_ 2 0 1 96 960 5
+            CNSI_ 4 288 5 0 768 1
+            TAP 5 288 7
+            """);
+        var parsed = Ma2ToMaiPlayAdapter.FromDocument(doc);
+        var range = MaiMaiChartGuideCompiler.ResolveRange(doc, "b5:288-b5:288");
+        var selection = MaiMaiChartGuideCompiler.SelectRange(parsed, range);
+        var slice = Ma2ToMaiPlayAdapter.BuildMaiPlaySlice(parsed, selection, .1);
+        Assert.That(slice.OriginChartMs, Is.Zero);
+        Assert.That(slice.NoteIdMap.Values.Count(x => x.IsSlideBody), Is.EqualTo(2));
+        Assert.That(parsed.Notes.Any(n => n.SlideSegments?.Count == 2), Is.True);
+        var called = false;
+        var lossless = await Ma2ToMaiPlayAdapter.SolvePassageAsync(parsed, selection, new()
+        {
+            MaxPrefixSeconds = 2, CustomPlanner = (_, _, _) => { called = true; throw new InvalidOperationException(); }
+        });
+        Assert.That(called, Is.False);
+        Assert.That(lossless.ConfidenceTier, Is.EqualTo(Ma2ConfidenceTier.LosslessTimelineOnly));
+        Assert.That(lossless.FallbackReason, Does.Contain("预算"));
+        Assert.That(lossless.SolvedNotes.Single().IsGap, Is.True);
     }
 }

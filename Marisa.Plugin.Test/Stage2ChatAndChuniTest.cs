@@ -286,13 +286,13 @@ public class Stage2ChatAndChuniTest
         ]);
 
         var capture = new MaiMaiChartGuideCapture();
-        var tool = MaiMaiChartGuideTool.CreateTool(
+        var tool = MaiMaiChartGuideTool.CreateManualRenderer(
             songDb,
             () => Ma2ChartCatalog.Default,
             capture,
             renderHtmlPngAsync: (_, _, _) => Task.FromResult("RkFLRV9QTkc="));
 
-        var toolResult = await tool.Handler(JObject.Parse("""
+        var toolResult = await tool(JObject.Parse("""
         {
           "title": "larva · 等号闪电怎么防蹭",
           "song_id": 746,
