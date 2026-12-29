@@ -124,7 +124,7 @@ public sealed class MaiMaiChatTools
 
         new GeminiFunctionTool(
             "get_maimai_song_detail",
-            "获取单首舞萌DX曲目的权威信息：全难度定数、谱师、基础物量、谱面配置画像(chartProfile)、段位归属(danCourses)、社区别名、关联称号与所属版本牌子。默认不返回后台统计指标与绝赞拆解；仅当用户明确追问拟合定数/水不水/AP转化率或真假绝赞时，才开启对应可选开关。",
+            "获取单首舞萌DX曲目的权威信息：全难度定数、谱师、基础物量、定性谱面倾向(chartProfile)、段位归属(danCourses)、社区别名、关联称号与所属版本牌子。chartProfile 与 notes 仅供定性理解配置手感，用户未问具体数字时不要照念物量/滑条数/字段计数；讨论曲目难点、社区口碑或推荐同类练习曲时请优先配合 google_search 获取玩家社区公认评价。默认不返回后台统计指标与绝赞拆解；仅当用户明确追问拟合定数/水不水/AP转化率或真假绝赞时，才开启对应可选开关。",
             JObject.Parse("""
             {
               "type": "OBJECT",
@@ -215,12 +215,12 @@ public sealed class MaiMaiChatTools
 
             tools.Add(new GeminiFunctionTool(
                 "query_maimai_chart_patterns",
-                "按官方全量谱面特征索引做全库配置排行：查询加速圈(accel_spin)、非正拍加速圈(offbeat_accel_spin)、最长转圈(long_spin)、高速长交互(fast_trill)、高速纵连(jack)、16:1短滑、<=100ms极速短滑、闪电、WiFi、一笔画、防蹭星、变速次数、非1拍延迟星、24/32分高细分或峰值密度最多的谱面（仅当用户明确追问绝赞分类时支持 break_slide/true_break/ex_break/fake_break_ratio），可按版本/牌子代字、BPM、定数与国服过滤。",
+                "【仅限全库单特征极值/排行榜查询】按官方谱面特征索引检索“全库之最/最多/最长”排行，例如全库转圈最长的歌(long_spin)、加速圈(accel_spin/offbeat_accel_spin)、高速长交互(fast_trill)、纵连最长的歌(jack)、一笔画最多的歌(chain_slide)、16:1或<=100ms极速短滑、闪电、WiFi、变速次数、延迟星、24/32分高细分或峰值密度最高的谱面（仅当用户明确追问绝赞分类时支持 break_slide/true_break/ex_break/fake_break_ratio），可按版本/牌子代字、BPM、定数与国服过滤。严禁用于“推荐类似手感的谱面 / 同类练习曲”（如海底捞练习曲、类似某曲手感的推荐）；推荐类似谱面或练习曲必须先用 google_search 查舞萌玩家社区公认推荐，再用 search_maimai_songs 核对曲名与定数。",
                 JObject.Parse("""
                 {
                   "type": "OBJECT",
                   "properties": {
-                    "pattern": { "type": "STRING", "description": "特征指标：accel_spin(加速圈)、offbeat_accel_spin(非正拍/非整圈加速圈)、long_spin(最长连续同向转圈键数)、fast_trill(最长高速双键交互)、jack(最长高速单键纵连)、slide_16_1(16:1短滑数)、fast_slide(<=100ms极速短滑数)、fast_slide_120ms(<=120ms短滑数)、min_slide_ms(最快单条星星毫秒数)、thunder(闪电数)、wifi(WiFi数)、chain_slide(一笔画拼接段数)、anti_rub(防蹭星数)、bpm_change(变速次数)、custom_wait(非1拍延迟星数)、high_div(24分及以上细分小节数)、peak_density(峰值密度NPS)；仅当用户明确追问绝赞分类时使用：break_slide(绝赞星)、true_break(无EX保护套绝赞)、ex_break(保护套绝赞)、fake_break_ratio(假绝赞占比，需总绝赞>=20)" },
+                    "pattern": { "type": "STRING", "description": "极值排行特征指标：accel_spin(加速圈)、offbeat_accel_spin(非正拍/非整圈加速圈)、long_spin(最长连续同向转圈)、fast_trill(最长高速双键交互)、jack(最长高速单键纵连)、slide_16_1(16:1短滑)、fast_slide(<=100ms极速短滑)、fast_slide_120ms(<=120ms短滑)、min_slide_ms(最快单条星星毫秒)、thunder(闪电)、wifi(WiFi)、chain_slide(一笔画拼接段)、bpm_change(变速次数)、custom_wait(非1拍延迟星)、high_div(24分及以上细分小节)、peak_density(峰值密度NPS)；仅当用户明确追问对应冷门极值排行时才使用：anti_rub(防蹭最多的歌)、break_slide(绝赞星)、true_break(无EX保护套绝赞)、ex_break(保护套绝赞)、fake_break_ratio(假绝赞占比，需总绝赞>=20)" },
                     "version": { "type": "STRING", "description": "可选版本名或牌子代字，如 桃、樱、白、辉、彩、镜、FiNALE、MAGiCAL" },
                     "min_bpm": { "type": "NUMBER", "description": "可选最低主BPM，如 140（用于排除低BPM歌曲）" },
                     "max_bpm": { "type": "NUMBER", "description": "可选最高主BPM" },
@@ -1590,6 +1590,7 @@ public sealed class MaiMaiChatTools
         }
 
         var includeBreakSummary = IsBreakQuery(pattern) || IsBreakQuery(passage);
+        var includeAntiRubSummary = IsAntiRubQuery(pattern) || IsAntiRubQuery(passage);
         var featureSummary = new JObject
         {
             ["mainBpm"] = summary.MainBpm,
@@ -1604,7 +1605,6 @@ public sealed class MaiMaiChatTools
             ["chainSlideCount"] = summary.ChainSlideCount,
             ["thunderSlideCount"] = summary.ThunderSlideCount,
             ["wifiSlideCount"] = summary.WifiSlideCount,
-            ["antiRubSlideCount"] = summary.AntiRubSlideCount,
             ["customWaitSlideCount"] = summary.CustomWaitSlideCount,
             ["highDiv24PlusBars"] = summary.HighDiv24PlusBars,
             ["highDivBarNumbers"] = new JArray(highDivBars.Take(20)),
@@ -1619,6 +1619,11 @@ public sealed class MaiMaiChatTools
             ["longestFastTrill"] = summary.LongestFastTrillDesc,
             ["longestJack"] = summary.LongestJackDesc
         };
+
+        if (includeAntiRubSummary)
+        {
+            featureSummary["antiRubSlideCount"] = summary.AntiRubSlideCount;
+        }
 
         if (includeBreakSummary)
         {
@@ -1682,6 +1687,14 @@ public sealed class MaiMaiChatTools
         return t.Contains("break", StringComparison.OrdinalIgnoreCase)
                || t.Contains("绝赞", StringComparison.Ordinal)
                || t.Contains("保护套", StringComparison.Ordinal);
+    }
+
+    private static bool IsAntiRubQuery(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var t = text.Trim();
+        return t.Contains("anti_rub", StringComparison.OrdinalIgnoreCase)
+               || t.Contains("防蹭", StringComparison.Ordinal);
     }
 
     private static string? ResolvePatternToPassageSelector(
@@ -2043,7 +2056,7 @@ public sealed class MaiMaiChatTools
                     f.TotalBreakCount >= 20 && (f.ExBreakCount + f.BreakSlideCount) > 0),
                 "break_slide" or "绝赞星"          => ((double)f.BreakSlideCount, f.FirstBreakSlideBar, (string?)null, f.BreakSlideCount > 0),
                 "chain_slide" or "一笔画"          => ((double)f.ChainSlideCount, f.PeakBar, (string?)null, f.ChainSlideCount > 0),
-                "anti_rub" or "防蹭"               => ((double)f.AntiRubSlideCount, f.FirstAntiRubBar, (string?)null, f.AntiRubSlideCount > 0),
+                "anti_rub" or "anti_rub_slide" or "防蹭" => ((double)f.AntiRubSlideCount, f.FirstAntiRubBar, (string?)null, f.AntiRubSlideCount > 0),
                 "bpm_change" or "变速"             => ((double)f.BpmChangeCount, 0, (string?)null, f.BpmChangeCount > 0),
                 "custom_wait" or "延迟星"          => ((double)f.CustomWaitSlideCount, f.PeakBar, (string?)null, f.CustomWaitSlideCount > 0),
                 "high_div"                        => ((double)f.HighDiv24PlusBars, f.PeakBar, (string?)null, f.HighDiv24PlusBars > 0),

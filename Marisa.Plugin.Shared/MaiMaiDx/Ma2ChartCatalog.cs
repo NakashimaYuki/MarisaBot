@@ -2596,9 +2596,10 @@ public sealed class Ma2ChartCatalog : ICanReset
     }
 
     /// <summary>
-    ///     Builds a concise, prominent-trait-only, player-readable chart profile suitable for direct JSON serialization to LLMs.
-    ///     Surfaces only genuinely prominent tempo, density-shape, configuration, and dan-course signals; omits zero-value spam
-    ///     and never leaks statistical boilerplate (fittedDs, deltaDs, scoreRankInDs, apRate, or trueBreak/exBreak/breakSlide).
+    ///     Builds a concise, pure-qualitative, prominent-trait-only player-readable chart profile suitable for direct JSON serialization to LLMs.
+    ///     Surfaces only genuinely prominent tempo, density-shape, configuration, and dan-course signals in natural player wording;
+    ///     strips all raw count/percentage badges and noisy anti-rub labels, omits zero-value spam, and never leaks statistical boilerplate
+    ///     (fittedDs, deltaDs, scoreRankInDs, apRate, or trueBreak/exBreak/breakSlide).
     /// </summary>
     public static Ma2ConciseChartProfile BuildConciseChartProfile(
         Ma2ChartFeatureSummary? ma2,
@@ -2637,16 +2638,16 @@ public sealed class Ma2ChartCatalog : ICanReset
             ? Math.Round(100.0 * Math.Max(0L, hold) / totalNotes, 1)
             : 0;
 
-        // 1. Tempo
+        // 1. Tempo (BPM is normal player talk; no raw change counts)
         var effBpm = ma2 is { MainBpm: > 0 } ? ma2.MainBpm : bpm;
         var hasSignificantBpmChange = ma2 is { BpmChangeCount: > 0 } && (ma2.MaxBpm - ma2.MinBpm) >= 5.0;
         var tempo = BuildTempoLabel(effBpm, ma2, hasSignificantBpmChange);
 
-        // 2. Pace & Density Shape
+        // 2. Pace & Density Shape (pure qualitative player descriptors)
         var pace = BuildPaceLabel(ma2, totalNotes, ds, touchPct, slidePct, holdPct);
         var densityShape = BuildDensityShape(ma2);
 
-        // 3. Prominent traits (salience-ranked, capped at 8, zero-value suppressed)
+        // 3. Prominent traits (salience-ranked, capped at 8, zero-value & noisy anti-rub suppressed, zero raw counts/percentages)
         var traits = new List<(double Score, string Label)>();
         void AddTrait(double score, string label)
         {
@@ -2654,136 +2655,134 @@ public sealed class Ma2ChartCatalog : ICanReset
             traits.Add((score, label));
         }
 
-        // Composition traits (available both with & without .ma2)
+        // Composition traits (available both with & without .ma2 — strictly factual without claiming unmeasured interleaving)
         if (touchPct >= 18.0)
-            AddTrait(88 + touchPct, $"高密度Touch({touchPct:0.0}%)");
+            AddTrait(88 + touchPct, "Touch配置密集");
         else if (touchPct >= 12.0)
-            AddTrait(65 + touchPct, $"Touch偏多({touchPct:0.0}%)");
+            AddTrait(65 + touchPct, "Touch偏多");
 
         var hasMa2SlideDetail = false;
         if (ma2 is not null)
         {
             if (ma2.BpmChangeCount >= 2 && (ma2.MaxBpm - ma2.MinBpm) >= 10.0)
-                AddTrait(90, $"频繁变速({ma2.BpmChangeCount}次)");
+                AddTrait(90, "频繁变速");
             else if (ma2.BpmChangeCount >= 1 && (ma2.MaxBpm - ma2.MinBpm) >= 15.0)
-                AddTrait(76, $"含变速({FormatBpm(ma2.MinBpm)}~{FormatBpm(ma2.MaxBpm)} BPM)");
+                AddTrait(76, "带变速");
 
             if (ma2.HasStrictOffbeatAccelSpin)
-                AddTrait(98, "反拍/非整圈加速转圈");
+                AddTrait(98, "含反拍/非整圈加速转圈");
             else if (ma2.AccelSpinCount > 0)
-                AddTrait(89, "加速转圈");
+                AddTrait(89, "含加速转圈");
             else if (ma2.LongestSpinLength >= 10 || (p is { RotationPct: >= 6.0 }))
-                AddTrait(78, p is { RotationPct: >= 8.0 } ? $"大转圈({p.RotationPct:0.0}%)" : $"长转圈({ma2.LongestSpinLength}键)");
+                AddTrait(78, p is { RotationPct: >= 8.0 } ? "大转圈段较多" : "含转圈段");
 
             if (p is { SweepRelayCount: > 0 })
-                AddTrait(94, "如龙扫/接力扫键");
+                AddTrait(94, "含如龙扫/接力扫键");
 
             if (ma2.LongestFastTrillLength >= 10 && ma2.LongestFastTrillMs is > 0 and <= 85.0)
-                AddTrait(87, $"高速长交互({ma2.LongestFastTrillLength}键)");
+                AddTrait(87, "含高速交互");
             else if (p is { TrillPct: >= 8.0 })
-                AddTrait(72 + p.TrillPct, $"双键交互偏多({p.TrillPct:0.0}%)");
+                AddTrait(72 + p.TrillPct, "双键交互偏多");
 
             if (ma2.LongestJackLength >= 5 && ma2.LongestJackMs is > 0 and <= 145.0)
-                AddTrait(86, $"高速纵连({ma2.LongestJackLength}连)");
+                AddTrait(86, "含高速单键纵连");
             else if (p is { JackPct: >= 5.0 })
-                AddTrait(70 + p.JackPct, $"纵连偏多({p.JackPct:0.0}%)");
+                AddTrait(70 + p.JackPct, "含单键纵连");
 
             if (p is { ChordStreamPct: >= 6.0 })
-                AddTrait(82 + p.ChordStreamPct, $"连续双押流({p.ChordStreamPct:0.0}%)");
+                AddTrait(82 + p.ChordStreamPct, "含连续双押流");
 
             if (p is { EachPct: >= 32.0 })
-                AddTrait(68 + p.EachPct * 0.5, $"高双押/多押占比({p.EachPct:0.0}%)");
+                AddTrait(68 + p.EachPct * 0.5, "双押/多押偏多");
 
             if (p is { StreamPct: >= 18.0 })
-                AddTrait(74 + p.StreamPct * 0.5, $"大段散打/键位流({p.StreamPct:0.0}%)");
+                AddTrait(74 + p.StreamPct * 0.5, "大段散打/键位流较多");
 
             if (p is { StairPct: >= 10.0 })
-                AddTrait(73 + p.StairPct * 0.5, $"阶梯扫键密集({p.StairPct:0.0}%)");
+                AddTrait(73 + p.StairPct * 0.5, "阶梯扫键密集");
             else if (p is { SweepPct: >= 6.0 })
-                AddTrait(69 + p.SweepPct, $"连扫/扫键配置({p.SweepPct:0.0}%)");
+                AddTrait(69 + p.SweepPct, "连扫/扫键配置较多");
 
             if (p is { AnchorPct: >= 5.0 })
-                AddTrait(71 + p.AnchorPct, $"单键锚点({p.AnchorPct:0.0}%)");
+                AddTrait(71 + p.AnchorPct, "含单键锚点配置");
 
             if (p is { HoldLockPct: >= 8.0 } || p is { HoldLockHitCount: >= 25, HoldLockPct: >= 5.0 })
-                AddTrait(80 + p.HoldLockPct * 0.5, $"拘束/长按压手({p.HoldLockPct:0.0}%)");
+                AddTrait(80 + p.HoldLockPct * 0.5, "拘束/长按压手偏多");
 
             if (p is { ButtonTouchInterleavePct: >= 12.0 })
-                AddTrait(81 + p.ButtonTouchInterleavePct * 0.5, $"内外交互({p.ButtonTouchInterleavePct:0.0}%)");
+                AddTrait(81 + p.ButtonTouchInterleavePct * 0.5, "内外交互偏多");
 
             if (p is { MaxConcurrentSlides: >= 3, MultiSlidePct: >= 25.0 } && ma2.SlideCount >= 20)
             {
-                AddTrait(85, $"多星/星海(最多{p.MaxConcurrentSlides}星并发)");
+                AddTrait(85, "多星并发/星海配置");
                 hasMa2SlideDetail = true;
             }
             else if (p is { MultiSlidePct: >= 35.0 } && ma2.SlideCount >= 20)
             {
-                AddTrait(75, $"大量重叠双星({p.MultiSlidePct:0.0}%)");
+                AddTrait(75, "重叠双星配置偏多");
                 hasMa2SlideDetail = true;
             }
 
             if (ma2.FastSlideUnder100msCount >= 3)
             {
-                AddTrait(88, $"极速短滑星星(<=100ms共{ma2.FastSlideUnder100msCount}条)");
+                AddTrait(88, "含极速短滑星星");
                 hasMa2SlideDetail = true;
             }
             else if (ma2.Slide16_1Count >= 4)
             {
-                AddTrait(80, $"16:1短滑星星({ma2.Slide16_1Count}条)");
+                AddTrait(80, "含极短滑星星");
                 hasMa2SlideDetail = true;
             }
 
-            if (ma2.AntiRubSlideCount >= 5)
-            {
-                AddTrait(83, $"防蹭滑条({ma2.AntiRubSlideCount}条)");
-                hasMa2SlideDetail = true;
-            }
+            // AntiRubSlideCount intentionally omitted from BuildConciseChartProfile:
+            // it fires on almost every ordinary slide+tap chart (e.g. ウミユリ海底譚) and causes noisy "防蹭谱" mislabeling.
+            // AntiRubSlideCount remains available in Ma2ChartFeatureSummary and explicit get_maimai_chart_simai bar inspection.
 
             if (ma2.ChainSlideCount >= 10)
             {
-                AddTrait(77, $"一笔画长链滑条({ma2.ChainSlideCount}段)");
+                AddTrait(77, "含一笔画滑条");
                 hasMa2SlideDetail = true;
             }
 
             if (ma2.CustomWaitSlideCount >= 8)
             {
-                AddTrait(79, $"延迟星/非1拍起滑({ma2.CustomWaitSlideCount}条)");
+                AddTrait(79, "含延迟星");
                 hasMa2SlideDetail = true;
             }
 
             if (ma2.WifiSlideCount >= 4)
             {
-                AddTrait(70, $"WiFi滑条({ma2.WifiSlideCount}条)");
+                AddTrait(70, "含WiFi滑条");
                 hasMa2SlideDetail = true;
             }
 
             if (ma2.ThunderSlideCount >= 6)
             {
-                AddTrait(72, $"闪电滑条({ma2.ThunderSlideCount}条)");
+                AddTrait(72, "含闪电滑条");
                 hasMa2SlideDetail = true;
             }
 
             if (ma2.LoopSlideCount >= 12)
             {
-                AddTrait(67, $"大圆/绕圈滑条({ma2.LoopSlideCount}条)");
+                AddTrait(67, "含大圆/绕圈滑条");
                 hasMa2SlideDetail = true;
             }
 
             if (ma2.HighDiv24PlusBars >= 4)
-                AddTrait(78, "24分及以上高细分段");
+                AddTrait(78, "含高细分快打段");
         }
 
         if (!hasMa2SlideDetail)
         {
             if (slidePct >= 15.0)
-                AddTrait(74 + slidePct, $"星星滑条密集({slidePct:0.0}%)");
+                AddTrait(74 + slidePct, "星星滑条密集");
             else if (slidePct >= 10.0)
-                AddTrait(60 + slidePct, $"星星滑条占比偏高({slidePct:0.0}%)");
+                AddTrait(60 + slidePct, "星星滑条偏多");
         }
 
         if ((p is null || p.HoldLockPct < 5.0) && holdPct >= 14.0)
         {
-            AddTrait(64 + holdPct, $"长条占比高({holdPct:0.0}%)");
+            AddTrait(64 + holdPct, "长条配置偏多");
         }
 
         var topTraits = traits
@@ -2792,18 +2791,26 @@ public sealed class Ma2ChartCatalog : ICanReset
             .Select(t => t.Label)
             .ToList();
 
-        // 4. Key concrete timestamped highlights (no internal bar numbers, no break counts)
+        // 4. Key qualitative section highlights (no raw counts, percentages, ms, or internal bar numbers)
         var highlights = new List<string>(3);
         if (ma2 is not null)
         {
-            if (!string.IsNullOrWhiteSpace(ma2.BestAccelSpinDesc))
-                highlights.Add($"加速转圈: {ma2.BestAccelSpinDesc}");
-            if (ma2.LongestFastTrillLength >= 10 && ma2.LongestFastTrillMs is > 0 and <= 95.0 &&
-                !string.IsNullOrWhiteSpace(ma2.LongestFastTrillDesc))
-                highlights.Add($"高速交互: {ma2.LongestFastTrillDesc}");
-            if (ma2.LongestJackLength >= 5 && ma2.LongestJackMs is > 0 and <= 155.0 &&
-                !string.IsNullOrWhiteSpace(ma2.LongestJackDesc))
-                highlights.Add($"纵连: {ma2.LongestJackDesc}");
+            if (ma2.AccelSpinCount > 0 || !string.IsNullOrWhiteSpace(ma2.BestAccelSpinDesc))
+            {
+                var sec = FormatHighlightSection(ma2.BestAccelSpinTimeSec, ma2.DurationSec);
+                var kind = ma2.HasStrictOffbeatAccelSpin ? "反拍/非整圈加速转圈" : "加速转圈";
+                highlights.Add(sec is not null ? $"{sec}含{kind}" : $"含{kind}");
+            }
+            if (ma2.LongestFastTrillLength >= 10 && ma2.LongestFastTrillMs is > 0 and <= 95.0)
+            {
+                var sec = FormatHighlightSection(ma2.LongestFastTrillTimeSec, ma2.DurationSec);
+                highlights.Add(sec is not null ? $"{sec}含高速双键交互" : "含高速双键交互");
+            }
+            if (ma2.LongestJackLength >= 5 && ma2.LongestJackMs is > 0 and <= 155.0)
+            {
+                var sec = FormatHighlightSection(ma2.LongestJackTimeSec, ma2.DurationSec);
+                highlights.Add(sec is not null ? $"{sec}含高速单键纵连" : "含高速单键纵连");
+            }
         }
 
         // 5. Dan courses (non-empty only)
@@ -2825,6 +2832,11 @@ public sealed class Ma2ChartCatalog : ICanReset
         };
     }
 
+    private static string? FormatHighlightSection(double? sampleTimeSec, double durationSec)
+        => sampleTimeSec.HasValue && durationSec > 1.0
+            ? Ma2ChartParser.FormatSongSection(sampleTimeSec.Value, durationSec)
+            : null;
+
     private static string BuildTempoLabel(double effBpm, Ma2ChartFeatureSummary? ma2, bool hasSignificantBpmChange)
     {
         if (effBpm <= 0) return "未知BPM";
@@ -2841,7 +2853,7 @@ public sealed class Ma2ChartCatalog : ICanReset
 
         if (hasSignificantBpmChange && ma2 is not null)
         {
-            return $"变速({ma2.BpmChangeCount}次) / 主{FormatBpm(ma2.MainBpm)} BPM ({FormatBpm(ma2.MinBpm)}~{FormatBpm(ma2.MaxBpm)})";
+            return $"带变速 / 主{FormatBpm(ma2.MainBpm)} BPM ({FormatBpm(ma2.MinBpm)}~{FormatBpm(ma2.MaxBpm)})";
         }
 
         return $"{band} / {FormatBpm(effBpm)} BPM";
@@ -2856,9 +2868,9 @@ public sealed class Ma2ChartCatalog : ICanReset
         double holdPct)
     {
         var compModifiers = new List<string>(2);
-        if (touchPct >= 14.0) compModifiers.Add($"Touch占比高({touchPct:0.0}%)");
-        if (slidePct >= 15.0) compModifiers.Add($"滑条占比高({slidePct:0.0}%)");
-        else if (holdPct >= 14.0) compModifiers.Add($"长条偏多({holdPct:0.0}%)");
+        if (touchPct >= 14.0) compModifiers.Add("Touch偏多");
+        if (slidePct >= 15.0) compModifiers.Add("滑条偏多");
+        else if (holdPct >= 14.0) compModifiers.Add("长条偏多");
 
         if (ma2 is { MeanNps: > 0 })
         {
@@ -2868,14 +2880,14 @@ public sealed class Ma2ChartCatalog : ICanReset
 
             var core = mean switch
             {
-                >= 9.0 when ratio >= 1.75 => $"高密度高爆发(均{mean:0.0}/峰{peak:0.0} NPS)",
-                >= 9.0                    => $"持续高密度输出(均{mean:0.0}/峰{peak:0.0} NPS)",
-                >= 7.0 when ratio >= 1.75 => $"中高密度强爆发(均{mean:0.0}/峰{peak:0.0} NPS)",
-                >= 7.0                    => $"中高密度(均{mean:0.0}/峰{peak:0.0} NPS)",
-                >= 5.0 when ratio >= 1.85 => $"中密度局部高爆发(均{mean:0.0}/峰{peak:0.0} NPS)",
-                >= 5.0                    => $"中等密度(均{mean:0.0} NPS)",
-                _ when ratio >= 2.0 && peak >= 9.0 => $"整体偏疏但含局部爆发(均{mean:0.0}/峰{peak:0.0} NPS)",
-                _                         => $"整体偏疏/低密度(均{mean:0.0} NPS)"
+                >= 9.0 when ratio >= 1.75 => "高密度且含强爆发段",
+                >= 9.0                    => "持续高密度体力向",
+                >= 7.0 when ratio >= 1.75 => "中高密度且含强爆发段",
+                >= 7.0                    => "中高密度",
+                >= 5.0 when ratio >= 1.85 => "整体中等密度、局部高爆发",
+                >= 5.0                    => "整体中等密度",
+                _ when ratio >= 2.0 && peak >= 9.0 => "整体偏疏但含局部高爆发段",
+                _                         => "整体偏疏/节奏舒缓"
             };
 
             return compModifiers.Count > 0 ? $"{core}，{string.Join("、", compModifiers)}" : core;
@@ -2932,29 +2944,27 @@ public sealed class Ma2ChartCatalog : ICanReset
                 (ma2.EndingToMeanRatio >= 1.15 && ma2.EndingBreakSharePct >= 35.0 && ma2.TotalBreakCount >= 10 && endingNps >= 5.5))
             {
                 isEndingKill = true;
-                parts.Add($"尾杀突出(尾段{endingNps:0.0} NPS，达均值{ma2.EndingToMeanRatio:0.00}倍)");
+                parts.Add("后半段/尾杀密集");
             }
             else if (maxIdx is 0 or 1 && maxSecNps >= ma2.MeanNps * 1.25 && maxSecNps >= endingNps * 1.20 && maxSecNps >= 6.0)
             {
-                parts.Add($"前难型({(maxIdx == 0 ? "开头" : "前段")}最密{maxSecNps:0.0} NPS)");
+                parts.Add(maxIdx == 0 ? "前难型（开头偏密）" : "前难型（前段偏密）");
             }
             else if (maxIdx == 2 && maxSecNps >= ma2.MeanNps * 1.25 && maxSecNps >= endingNps * 1.15 && maxSecNps >= 6.0)
             {
-                parts.Add($"中段发力(中段最密{maxSecNps:0.0} NPS)");
+                parts.Add("中段发力密集");
             }
         }
 
         if ((ma2.PeakToMeanRatio >= 1.75 && ma2.PeakDensityNps >= 10.0) ||
             (ma2.PeakToMeanRatio >= 2.0 && ma2.PeakDensityNps >= 8.0))
         {
-            var loc = ma2.PeakSampleTimeSec.HasValue
-                ? $"约{Ma2ChartParser.FormatTimestamp(ma2.PeakSampleTimeSec.Value)}处"
-                : "";
-            parts.Add($"高爆发段({loc}峰值{ma2.PeakDensityNps:0.0} NPS)");
+            var sec = FormatHighlightSection(ma2.PeakSampleTimeSec, ma2.DurationSec);
+            parts.Add(sec is not null ? $"含高爆发段（{sec}集中）" : "含局部高爆发段");
         }
         else if (!isEndingKill && ma2.MeanNps >= 8.2 && ma2.PeakToMeanRatio <= 1.65)
         {
-            parts.Add($"持续耐力/物量型(均{ma2.MeanNps:0.0} NPS，全程强度平稳)");
+            parts.Add("持续耐力体力向（全程强度平稳）");
         }
 
         return parts.Count > 0 ? string.Join("；", parts) : null;

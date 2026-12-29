@@ -585,6 +585,8 @@ public class MaiMaiChatToolsTest
         Assert.That(sunanekoMas["chartProfile"]?["tempo"]?.Value<string>(), Does.Contain("低速").And.Contain("92 BPM"));
         var traitsText = string.Join(" ", sunanekoMas["chartProfile"]?["prominentTraits"]?.Select(x => x.Value<string>()) ?? []);
         Assert.That(traitsText, Does.Contain("Touch"));
+        Assert.That(sunanekoMas["chartProfile"]!.ToString(Formatting.None), Does.Not.Contain("防蹭").And.Not.Contain("%"));
+        Assert.That(chutenMas["chartProfile"]!.ToString(Formatting.None), Does.Not.Contain("防蹭").And.Not.Contain("%").And.Not.Contain("NPS"));
 
         // 3. Opt-in include_stats=true for 宙天 (static difficulty_curves) and スナネコのうた (DivingFish fallback!)
         var chutenStats = tools.GetSongDetail(new JObject { ["query"] = "宙天", ["include_stats"] = true });
@@ -775,7 +777,8 @@ public class MaiMaiChatToolsTest
         int plainStar,
         int plainHold,
         int exTap,
-        int breakSlide)
+        int breakSlide,
+        int antiRubSlides = 0)
     {
         var sb = new StringBuilder();
         sb.AppendLine("VERSION\t0.00.00\t1.04.00");
@@ -816,6 +819,17 @@ public class MaiMaiChatToolsTest
             sb.AppendLine($"BRSI_\t{bar}\t{t}\t{i % 8}\t96\t48\t{(i + 4) % 8}");
             if ((i + 1) % 2 == 0) bar++;
         }
+        bar = Math.Max(bar + 1, 50);
+        for (var i = 0; i < antiRubSlides; i++)
+        {
+            var t = (i % 2) * 192;
+            var btn = i % 8;
+            sb.AppendLine($"NMSTR\t{bar}\t{t}\t{btn}");
+            sb.AppendLine($"NMSI_\t{bar}\t{t}\t{btn}\t96\t48\t{(btn + 4) % 8}");
+            // Same-key tap strictly inside slide wait window triggers genuine AntiRubSlideCount without affecting break counts
+            sb.AppendLine($"NMTAP\t{bar}\t{t + 48}\t{btn}");
+            if ((i + 1) % 2 == 0) bar++;
+        }
         return sb.ToString();
     }
 
@@ -827,15 +841,15 @@ public class MaiMaiChatToolsTest
         Directory.CreateDirectory(Path.Combine(chartsRoot, "charts", "11452"));
         Directory.CreateDirectory(Path.Combine(chartsRoot, "charts", "11663"));
 
-        // 11820: 10 tap + 4 star + 4 hold = 18 trueBreak, 5 exBreak, 2 breakSlide => 25 total (72.0% true, 28.0% fake)
+        // 11820: 10 tap + 4 star + 4 hold = 18 trueBreak, 5 exBreak, 2 breakSlide => 25 total (72.0% true, 28.0% fake), plus 2 anti-rub slides
         File.WriteAllText(
             Path.Combine(chartsRoot, "charts", "11820", "11820_03.ma2"),
-            BuildSyntheticBreakMa2(plainTap: 10, plainStar: 4, plainHold: 4, exTap: 5, breakSlide: 2));
+            BuildSyntheticBreakMa2(plainTap: 10, plainStar: 4, plainHold: 4, exTap: 5, breakSlide: 2, antiRubSlides: 2));
 
-        // 11452: 2 tap = 2 trueBreak, 22 exBreak, 6 breakSlide => 30 total (6.7% true, 93.33% fake)
+        // 11452: 2 tap = 2 trueBreak, 22 exBreak, 6 breakSlide => 30 total (6.7% true, 93.33% fake), plus 1 anti-rub slide
         File.WriteAllText(
             Path.Combine(chartsRoot, "charts", "11452", "11452_03.ma2"),
-            BuildSyntheticBreakMa2(plainTap: 2, plainStar: 0, plainHold: 0, exTap: 22, breakSlide: 6));
+            BuildSyntheticBreakMa2(plainTap: 2, plainStar: 0, plainHold: 0, exTap: 22, breakSlide: 6, antiRubSlides: 1));
 
         // 11663: 0 trueBreak, 10 exBreak, 0 breakSlide => 10 total (< 20 fake-ratio threshold, 0 trueBreak for asc!)
         File.WriteAllText(
@@ -931,11 +945,12 @@ public class MaiMaiChatToolsTest
         Assert.That(fmNotes["break"]?.Value<long>(), Is.EqualTo(50));
         Assert.That(fmNotes["trueBreak"], Is.Null);
 
-        // 3. GetChartSimai: non-break query trims 7 break fields from featureSummary; break pattern includes them
+        // 3. GetChartSimai: non-break/non-anti-rub query trims 7 break fields and antiRubSlideCount from featureSummary; explicit queries include them
         var simaiNonBreak = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["pattern"] = "peak" });
         var fsNonBreak = simaiNonBreak["featureSummary"]!;
         Assert.That(fsNonBreak["mainBpm"], Is.Not.Null);
         Assert.That(fsNonBreak["peakDensityNps"], Is.Not.Null);
+        Assert.That(fsNonBreak["antiRubSlideCount"], Is.Null, "Non-anti-rub simai query must not leak noisy antiRubSlideCount");
         Assert.That(fsNonBreak["totalBreakCount"], Is.Null);
         Assert.That(fsNonBreak["trueBreakCount"], Is.Null);
         Assert.That(fsNonBreak["plainBreakTapCount"], Is.Null);
@@ -943,6 +958,11 @@ public class MaiMaiChatToolsTest
         Assert.That(fsNonBreak["plainBreakHoldCount"], Is.Null);
         Assert.That(fsNonBreak["exBreakCount"], Is.Null);
         Assert.That(fsNonBreak["breakSlideCount"], Is.Null);
+
+        var simaiAntiRubPattern = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["pattern"] = "anti_rub" });
+        Assert.That(simaiAntiRubPattern["featureSummary"]?["antiRubSlideCount"]?.Value<int>(), Is.EqualTo(2));
+        var simaiAntiRubPassage = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["passage"] = "防蹭" });
+        Assert.That(simaiAntiRubPassage["featureSummary"]?["antiRubSlideCount"]?.Value<int>(), Is.EqualTo(2));
 
         var simai = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["pattern"] = "ex_break" });
         var fs = simai["featureSummary"]!;
@@ -1015,7 +1035,13 @@ public class MaiMaiChatToolsTest
         // 6. Detoxed tool schemas & SystemPrompt check
         var builtTools = tools.BuildTools().ToDictionary(t => t.Name);
         Assert.That(builtTools["search_maimai_songs"].Description, Does.Not.Contain("无保护绝赞").And.Not.Contain("trueBreak"));
-        Assert.That(builtTools["get_maimai_song_detail"].Description, Does.Contain("chartProfile").And.Contain("danCourses").And.Not.Contain("无保护绝赞").And.Not.Contain("trueBreak"));
+        Assert.That(builtTools["get_maimai_song_detail"].Description,
+            Does.Contain("chartProfile")
+                .And.Contain("danCourses")
+                .And.Contain("google_search")
+                .And.Contain("不要照念")
+                .And.Not.Contain("无保护绝赞")
+                .And.Not.Contain("trueBreak"));
         Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_stats"]?["type"]?.Value<string>(), Is.EqualTo("BOOLEAN"));
         Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_stats"]?["description"]?.Value<string>(), Does.Contain("仅当用户明确追问"));
         Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_break_detail"]?["type"]?.Value<string>(), Is.EqualTo("BOOLEAN"));
@@ -1023,10 +1049,29 @@ public class MaiMaiChatToolsTest
 
         var patternToolDesc = builtTools["query_maimai_chart_patterns"].Description;
         var patternParamDesc = builtTools["query_maimai_chart_patterns"].ParametersSchema["properties"]?["pattern"]?["description"]?.Value<string>() ?? "";
-        Assert.That(patternToolDesc, Does.Not.Contain("无保护绝赞"));
+        Assert.That(patternToolDesc,
+            Does.Contain("仅限全库单特征极值/排行榜查询")
+                .And.Contain("严禁用于“推荐类似手感的谱面 / 同类练习曲”")
+                .And.Contain("google_search")
+                .And.Contain("search_maimai_songs")
+                .And.Not.Contain("防蹭")
+                .And.Not.Contain("无保护绝赞"));
         Assert.That(patternToolDesc.IndexOf("accel_spin", StringComparison.Ordinal), Is.LessThan(patternToolDesc.IndexOf("true_break", StringComparison.Ordinal)));
         Assert.That(patternParamDesc.IndexOf("accel_spin", StringComparison.Ordinal), Is.LessThan(patternParamDesc.IndexOf("true_break", StringComparison.Ordinal)));
         Assert.That(patternParamDesc.IndexOf("peak_density", StringComparison.Ordinal), Is.LessThan(patternParamDesc.IndexOf("true_break", StringComparison.Ordinal)));
+        Assert.That(patternParamDesc.IndexOf("peak_density", StringComparison.Ordinal), Is.LessThan(patternParamDesc.IndexOf("anti_rub", StringComparison.Ordinal)));
+
+        // Explicit anti_rub / anti_rub_slide / 防蹭 backend query handling remains intact with real positive matches
+        foreach (var antiRubKey in new[] { "anti_rub", "anti_rub_slide", "防蹭" })
+        {
+            var patAntiRub = tools.QueryChartPatterns(new JObject { ["pattern"] = antiRubKey });
+            Assert.That(patAntiRub["found"]?.Value<bool>(), Is.True, antiRubKey);
+            Assert.That(patAntiRub["totalMatchedCharts"]?.Value<int>(), Is.EqualTo(2), antiRubKey);
+            Assert.That(patAntiRub["items"]?[0]?["songId"]?.Value<long>(), Is.EqualTo(11820L), antiRubKey);
+            Assert.That(patAntiRub["items"]?[0]?["metricValue"]?.Value<double>(), Is.EqualTo(2.0), antiRubKey);
+            Assert.That(patAntiRub["items"]?[1]?["songId"]?.Value<long>(), Is.EqualTo(11452L), antiRubKey);
+            Assert.That(patAntiRub["items"]?[1]?["metricValue"]?.Value<double>(), Is.EqualTo(1.0), antiRubKey);
+        }
 
         Assert.That(builtTools["get_maimai_chart_simai"].ParametersSchema["properties"]?["pattern"]?["description"]?.Value<string>(),
             Does.Contain("true_break").And.Contain("ex_break").And.Not.Contain("无保护绝赞"));
@@ -1035,7 +1080,13 @@ public class MaiMaiChatToolsTest
         Assert.That(builtTools["get_maimai_chart_simai"].ParametersSchema["properties"]?["include_hand_order"]?["type"]?.Value<string>(),
             Is.EqualTo("BOOLEAN"));
 
-        Assert.That(MarisaChat.SystemPrompt, Does.Contain("戒掉四件套复读").And.Contain("严禁串台").And.Contain("chartProfile").And.Contain("google_search"));
+        Assert.That(MarisaChat.SystemPrompt,
+            Does.Contain("戒掉四件套复读")
+                .And.Contain("数据库报数器")
+                .And.Contain("严禁串台")
+                .And.Contain("chartProfile")
+                .And.Contain("google_search")
+                .And.Contain("query_maimai_chart_patterns"));
         Assert.That(MarisaChat.SystemPrompt, Does.Not.Contain("trueBreak").And.Not.Contain("exBreak").And.Not.Contain("breakSlide").And.Not.Contain("无保护绝赞"));
 
         // 7. Synchronous GetChartSimai wrapper also attaches 240Hz handOrderAnalysis for pattern/passage queries

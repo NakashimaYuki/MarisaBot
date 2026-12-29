@@ -470,8 +470,12 @@ public class MarisaChatContextFixTest
             Assert.That(prompt, Does.Not.Contain("无保护绝赞"));
             Assert.That(prompt, Does.Not.Contain("真绝赞50"));
 
-            // Anti-boilerplate & explicit opt-in stats rule
+            // Anti-boilerplate & general anti-count-chanting ("数据库报数器") + opt-in stats rule
             Assert.That(prompt, Does.Contain("戒掉四件套复读"));
+            Assert.That(prompt, Does.Contain("严禁当“数据库报数器”"));
+            Assert.That(prompt, Does.Contain("防蹭条数/双押占比/滑条数/物量数"));
+            Assert.That(prompt, Does.Contain("机械报数列表"));
+            Assert.That(prompt, Does.Contain("不要照抄里面的词"));
             Assert.That(prompt, Does.Contain("不要主动报拟合定数"));
             Assert.That(prompt, Does.Contain("include_stats=true"));
             Assert.That(prompt, Does.Contain("include_break_detail=true"));
@@ -480,10 +484,12 @@ public class MarisaChatContextFixTest
             Assert.That(prompt, Does.Contain("严禁串台"));
             Assert.That(prompt, Does.Contain("不要把上一轮查过的谱面数据"));
 
-            // Player-voice chart commentary + chartProfile/danCourses + google_search + anti-template fluff
+            // Player-voice chart commentary + google_search for difficulties & similar-chart recommendations + anti-pattern-misuse
             Assert.That(prompt, Does.Contain("chartProfile"));
             Assert.That(prompt, Does.Contain("danCourses"));
             Assert.That(prompt, Does.Contain("google_search"));
+            Assert.That(prompt, Does.Contain("推荐类似谱面 / 同类练习曲"));
+            Assert.That(prompt, Does.Contain("绝不用单特征极值排行（query_maimai_chart_patterns）硬凑“类似曲”"));
             Assert.That(prompt, Does.Contain("配置不难但吃准度"));
 
             // Player band comparison principles

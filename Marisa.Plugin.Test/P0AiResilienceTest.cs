@@ -660,12 +660,15 @@ public class P0AiResilienceTest
         Assert.That(prompt, Does.Contain("apBonusEnabled"));
         Assert.That(prompt, Does.Contain("M63"));
         Assert.That(prompt, Does.Contain("戒掉四件套复读"));
+        Assert.That(prompt, Does.Contain("严禁当“数据库报数器”"));
+        Assert.That(prompt, Does.Contain("机械报数列表"));
         Assert.That(prompt, Does.Contain("include_stats=true"));
         Assert.That(prompt, Does.Contain("include_break_detail=true"));
         Assert.That(prompt, Does.Contain("严禁串台"));
         Assert.That(prompt, Does.Contain("chartProfile"));
         Assert.That(prompt, Does.Contain("danCourses"));
         Assert.That(prompt, Does.Contain("google_search"));
+        Assert.That(prompt, Does.Contain("绝不用单特征极值排行（query_maimai_chart_patterns）硬凑“类似曲”"));
         Assert.That(prompt, Does.Contain("compare_maimai_players"));
         Assert.That(prompt, Does.Not.Contain("trueBreak"));
         Assert.That(prompt, Does.Not.Contain("exBreak"));

@@ -464,6 +464,7 @@ public class Ma2ChartCatalogTest
 
         var endingProfile = Ma2ChartCatalog.BuildConciseChartProfile(endingFeat, 116, 0, 0, 0, 12, 180, 14.3);
         Assert.That(endingProfile.DensityShape, Does.Contain("尾杀").And.Contain("高爆发段"));
+        Assert.That(endingProfile.DensityShape, Does.Not.Contain("NPS").And.Not.Contain("倍"));
 
         // B. Front-heavy (前难) chart: bars 0..3 dense 16ths, bars 4..19 sparse quarter notes
         var sbFront = new StringBuilder("""
@@ -491,7 +492,7 @@ public class Ma2ChartCatalogTest
         var frontFeat = Ma2ChartParser.ExtractFeatures(20002, 3, "front.ma2", false, Ma2ChartParser.Parse(sbFront.ToString()));
         var frontProfile = Ma2ChartCatalog.BuildConciseChartProfile(frontFeat, 128, 0, 0, 0, 0, 180, 13.8);
         Assert.That(frontFeat.SectionNps![0], Is.GreaterThan(frontFeat.SectionNps[4] * 2.5));
-        Assert.That(frontProfile.DensityShape, Does.Contain("前难型"));
+        Assert.That(frontProfile.DensityShape, Does.Contain("前难型").And.Not.Contain("NPS"));
 
         // C. Steady endurance (持续耐力/物量) chart: uniform ~12 NPS across all 20 bars
         var sbSteady = new StringBuilder("""
@@ -514,7 +515,7 @@ public class Ma2ChartCatalogTest
         {
             Assert.That(steadyFeat.MeanNps, Is.GreaterThan(10.0));
             Assert.That(steadyFeat.PeakToMeanRatio, Is.LessThanOrEqualTo(1.3));
-            Assert.That(steadyProfile.DensityShape, Does.Contain("持续耐力"));
+            Assert.That(steadyProfile.DensityShape, Does.Contain("持续耐力").And.Not.Contain("NPS"));
         });
     }
 
@@ -662,7 +663,7 @@ public class Ma2ChartCatalogTest
     }
 
     [Test]
-    public void BuildConciseChartProfile_Should_Emit_ProminentOnly_Traits_FallbackGracefully_And_NeverLeakFourMetrics()
+    public void BuildConciseChartProfile_Should_Emit_PureQualitative_Traits_NeverEmitAntiRubOrCountBadges_And_NeverLeakFourMetrics()
     {
         var forbiddenKeys = new[]
         {
@@ -670,6 +671,36 @@ public class Ma2ChartCatalogTest
             "apDifficultyRankInDs", "apRate", "trueBreak", "exBreak", "breakSlide",
             "trueBreakRatioPct", "breakRatioPct", "trueBreakDetail"
         };
+        var countBadgeRegex = new Regex(@"\d+(\.\d+)?%|\d+\s*(条|次|段|键|连|倍|ms|NPS)", RegexOptions.IgnoreCase);
+
+        void AssertCleanQualitativeProfile(Ma2ConciseChartProfile profile, string label)
+        {
+            var raw = JsonConvert.SerializeObject(profile);
+            Assert.That(raw, Does.Not.Contain("防蹭"), $"{label}: BuildConciseChartProfile must NEVER emit 防蹭");
+            foreach (var bad in forbiddenKeys)
+            {
+                Assert.That(raw, Does.Not.Contain(bad), $"{label}: Forbidden boilerplate key leaked: {bad}");
+            }
+
+            Assert.That(countBadgeRegex.IsMatch(profile.Tempo), Is.False, $"{label}.Tempo had count/pct badge: {profile.Tempo}");
+            if (profile.Pace is not null)
+                Assert.That(countBadgeRegex.IsMatch(profile.Pace), Is.False, $"{label}.Pace had count/pct badge: {profile.Pace}");
+            if (profile.DensityShape is not null)
+                Assert.That(countBadgeRegex.IsMatch(profile.DensityShape), Is.False, $"{label}.DensityShape had count/pct badge: {profile.DensityShape}");
+            if (profile.ProminentTraits is not null)
+            {
+                foreach (var t in profile.ProminentTraits)
+                    Assert.That(countBadgeRegex.IsMatch(t), Is.False, $"{label}.ProminentTraits had count/pct badge: {t}");
+            }
+            if (profile.KeyHighlights is not null)
+            {
+                foreach (var h in profile.KeyHighlights)
+                {
+                    Assert.That(countBadgeRegex.IsMatch(h), Is.False, $"{label}.KeyHighlights had count/pct badge: {h}");
+                    Assert.That(Regex.IsMatch(h, @"\bM\d+\b"), Is.False, $"{label}.KeyHighlights leaked bar number: {h}");
+                }
+            }
+        }
 
         // 1. Slow touch-heavy chart WITHOUT .ma2 (e.g. スナネコのうた: 92 BPM, 566 notes, 20.8% Touch, 10.2% Slide)
         var sunanekoProfile = Ma2ChartCatalog.BuildConciseChartProfile(
@@ -682,27 +713,113 @@ public class Ma2ChartCatalogTest
             bpm: 92,
             ds: 13.5);
         var sunanekoJson = JObject.FromObject(sunanekoProfile);
-        var sunanekoText = JsonConvert.SerializeObject(sunanekoProfile);
 
         Assert.Multiple(() =>
         {
+            AssertCleanQualitativeProfile(sunanekoProfile, "Sunaneko");
             Assert.That(sunanekoProfile.Source, Is.EqualTo("note_composition"));
             Assert.That(sunanekoProfile.Tempo, Does.Contain("低速").And.Contain("92 BPM"));
-            Assert.That(sunanekoProfile.Pace, Does.Contain("物量偏少").And.Contain("Touch占比高"));
+            Assert.That(sunanekoProfile.Pace, Does.Contain("物量偏少").And.Contain("Touch偏多"));
             Assert.That(sunanekoProfile.ProminentTraits, Is.Not.Null);
-            Assert.That(sunanekoProfile.ProminentTraits!.Any(t => t.Contains("高密度Touch")), Is.True);
-            Assert.That(sunanekoProfile.ProminentTraits!.Any(t => t.Contains("滑条")), Is.True);
+            Assert.That(sunanekoProfile.ProminentTraits, Does.Contain("Touch配置密集"));
+            Assert.That(sunanekoProfile.ProminentTraits, Does.Contain("星星滑条偏多"));
             // Null / irrelevant properties MUST be omitted completely (no zero spam)
             Assert.That(sunanekoJson.ContainsKey("densityShape"), Is.False);
             Assert.That(sunanekoJson.ContainsKey("keyHighlights"), Is.False);
             Assert.That(sunanekoJson.ContainsKey("danCourses"), Is.False);
-            foreach (var bad in forbiddenKeys)
-            {
-                Assert.That(sunanekoText, Does.Not.Contain(bad), $"Forbidden boilerplate key leaked: {bad}");
-            }
         });
 
-        // 2. High-level technical chart WITH .ma2 + danCourses (e.g. 宙天: 125 BPM, 1058 notes, 14.9, 1.55/1.60 真皆伝)
+        // 2. Slide+anti-rub heavy chart WITH .ma2 (e.g. ウミユリ海底譚: 120 BPM, 76 slides, 48 anti-rub, 48% each, spins/trills/jacks/bpm changes)
+        var umiyuriMa2 = new Ma2ChartFeatureSummary(
+            SongId: 365,
+            DiffIdx: 3,
+            File: "charts/365/365_03.ma2",
+            IsUtage: false,
+            MinBpm: 100,
+            MaxBpm: 140,
+            MainBpm: 120,
+            BpmChangeCount: 3,
+            TotalBars: 64,
+            DurationSec: 120.0,
+            SlideCount: 76,
+            BreakSlideCount: 0,
+            ChainSlideCount: 4,
+            Slide16_1Count: 0,
+            Slide8_1Count: 6,
+            SlideUltraShortCount: 0,
+            FastSlideUnder100msCount: 0,
+            FastSlideUnder120msCount: 0,
+            MinSlideMs: 250.0,
+            CustomWaitSlideCount: 3,
+            ThunderSlideCount: 0,
+            WifiSlideCount: 0,
+            LoopSlideCount: 2,
+            AntiRubSlideCount: 48,
+            HighDiv24PlusBars: 0,
+            PeakDensityNps: 9.5,
+            PeakBar: 45,
+            FirstSlide16_1Bar: -1,
+            FirstFastSlideBar: -1,
+            FirstThunderBar: -1,
+            FirstWifiBar: -1,
+            FirstBreakSlideBar: -1,
+            FirstAntiRubBar: 8,
+            LongestSpinLength: 12,
+            LongestSpinBar: 30,
+            AccelSpinCount: 1,
+            HasStrictOffbeatAccelSpin: true,
+            BestAccelSpinBar: 50,
+            BestAccelSpinLength: 16,
+            BestAccelSpinMinMs: 41.7,
+            BestAccelSpinDesc: "约1:35(后半段) 16键 CCW 16分(62.5ms)×10→24分(41.7ms)×5 [反拍起手/非整圈]",
+            LongestFastTrillLength: 12,
+            LongestFastTrillBar: 20,
+            LongestFastTrillMs: 75.0,
+            LongestFastTrillDesc: "约0:38(中段) 12键 1-2交互 (75.0ms/键)",
+            LongestJackLength: 6,
+            LongestJackBar: 40,
+            LongestJackMs: 120.0,
+            LongestJackDesc: "约1:16(后半段) 6连 5号键 (120.0ms/键)",
+            PeakSampleTimeSec: 85.0,
+            BestAccelSpinTimeSec: 95.0,
+            LongestFastTrillTimeSec: 38.0,
+            LongestJackTimeSec: 76.0,
+            MeanNps: 5.4,
+            SectionNps: [4.2, 5.1, 5.8, 6.2, 5.7],
+            PeakToMeanRatio: 1.76,
+            EndingToMeanRatio: 1.06,
+            EndingBreakSharePct: 10.0,
+            PatternShares: new Ma2ChartPatternShares(
+                StreamPct: 10.0,
+                EachPct: 48.0,
+                MultiSlidePct: 15.0,
+                MaxConcurrentSlides: 2));
+
+        var umiyuriProfile = Ma2ChartCatalog.BuildConciseChartProfile(
+            umiyuriMa2,
+            tap: 440,
+            hold: 30,
+            slide: 76,
+            touch: 0,
+            brk: 12,
+            bpm: 120,
+            ds: 13.0);
+
+        Assert.Multiple(() =>
+        {
+            AssertCleanQualitativeProfile(umiyuriProfile, "Umiyuri");
+            Assert.That(umiyuriProfile.Tempo, Does.Contain("带变速").And.Contain("120 BPM").And.Not.Contain("3次"));
+            Assert.That(umiyuriProfile.ProminentTraits, Is.Not.Null);
+            Assert.That(umiyuriProfile.ProminentTraits, Does.Contain("星星滑条偏多"));
+            Assert.That(umiyuriProfile.ProminentTraits, Does.Contain("双押/多押偏多"));
+            Assert.That(umiyuriProfile.ProminentTraits, Does.Contain("频繁变速"));
+            Assert.That(umiyuriProfile.KeyHighlights, Is.Not.Null);
+            Assert.That(umiyuriProfile.KeyHighlights!.Any(h => h.Contains("反拍/非整圈加速转圈")), Is.True);
+            Assert.That(umiyuriProfile.KeyHighlights!.Any(h => h.Contains("高速双键交互")), Is.True);
+            Assert.That(umiyuriProfile.KeyHighlights!.Any(h => h.Contains("高速单键纵连")), Is.True);
+        });
+
+        // 3. High-level technical chart WITH .ma2 + danCourses (e.g. 宙天: 125 BPM, 1058 notes, 14.9, 1.55/1.60 真皆伝)
         var chutenMa2 = new Ma2ChartFeatureSummary(
             SongId: 11799,
             DiffIdx: 3,
@@ -775,27 +892,25 @@ public class Ma2ChartCatalogTest
             bpm: 125,
             ds: 14.9,
             danCourses: ["1.55 真皆伝", "1.60 真皆伝", "1.55 真皆伝"]);
-        var chutenText = JsonConvert.SerializeObject(chutenProfile);
 
         Assert.Multiple(() =>
         {
+            AssertCleanQualitativeProfile(chutenProfile, "Chuten");
             Assert.That(chutenProfile.Source, Is.EqualTo("ma2"));
             Assert.That(chutenProfile.Tempo, Does.Contain("中低速").And.Contain("125 BPM"));
             Assert.That(chutenProfile.DensityShape, Does.Contain("尾杀").And.Contain("高爆发段"));
             Assert.That(chutenProfile.DanCourses, Is.EqualTo(new[] { "1.55 真皆伝", "1.60 真皆伝" }));
             Assert.That(chutenProfile.ProminentTraits, Is.Not.Null);
             Assert.That(chutenProfile.ProminentTraits!.Count, Is.LessThanOrEqualTo(8));
-            Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("防蹭滑条")), Is.True);
+            Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("防蹭")), Is.False);
             Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("拘束")), Is.True);
+            Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("一笔画")), Is.True);
+            Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("延迟星")), Is.True);
             // Zero/below-threshold traits MUST NOT appear
             Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("WiFi") || t.Contains("闪电") || t.Contains("如龙扫") || t.Contains("纵连")), Is.False);
-            foreach (var bad in forbiddenKeys)
-            {
-                Assert.That(chutenText, Does.Not.Contain(bad), $"Forbidden boilerplate key leaked: {bad}");
-            }
         });
 
-        // 3. Plain low-level chart with no standout traits -> prominentTraits omitted cleanly
+        // 4. Plain low-level chart with no standout traits -> prominentTraits omitted cleanly
         var plainProfile = Ma2ChartCatalog.BuildConciseChartProfile(
             ma2: null, tap: 180, hold: 10, slide: 10, touch: 5, brk: 5, bpm: 150, ds: 8.0);
         var plainJson = JObject.FromObject(plainProfile);
