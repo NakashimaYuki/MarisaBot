@@ -114,6 +114,11 @@ public class PlateHelpReplyTest
             Assert.That(json, Does.Contain("音击中二"));
             Assert.That(json, Does.Contain("丸"));
             Assert.That(json, Does.Contain("廻"));
+            Assert.That(json, Does.Contain("真超檄"));
+            Assert.That(json, Does.Contain("真-辉"));
+            Assert.That(json, Does.Contain("天界区域5"));
+            Assert.That(json, Does.Contain("天界系列"));
+            Assert.That(json, Does.Contain("万花筒"));
             Assert.That(json, Does.Contain("\"sections\""));
             Assert.That(json, Does.Contain("可尝试以下指令"));
             Assert.That(json, Does.Not.Contain("可直接复制"));
@@ -125,6 +130,10 @@ public class PlateHelpReplyTest
     [TestCase("mai 东方舞萌完成表", "类别只能指定一次")]
     [TestCase("mai 13+15完成表", "难度或定数只能指定一次")]
     [TestCase("mai 真红谱//紫谱完成表", "谱面难度格式错误")]
+    [TestCase("mai 辉-真完成表", "版本格式错误")]
+    [TestCase("mai 舞-熊完成表", "版本格式错误")]
+    [TestCase("mai 真-超-檄完成表", "版本格式错误")]
+    [TestCase("mai 天界区域5 青春区域完成表", "区域只能指定一次")]
     public async Task SyntaxError_RepliesWithShortOneLineErrorAndRenderedHelpImage(string command, string expectedError)
     {
         var renderCalls = 0;

@@ -1797,7 +1797,7 @@ public partial class MaiMaiDx
     }
 
     private const string PlateUsage =
-        "用法：mai <范围><目标成绩><谱面难度>完成表（例：mai 真完成表、mai 丸将完成表、mai 廻神完成表、mai 音击中二13.9神完成表），顺序不固定；发送「mai 完成表 帮助」查看完整图解。";
+        "用法：mai <范围><目标成绩><谱面难度>完成表（例：mai 真-辉神完成表、mai 丸/廻将完成表、mai 天界系列完成表、mai 万花筒神完成表），顺序不固定；发送「mai 完成表 帮助」查看完整图解。";
 
     internal static Func<Guid, Task<string>>? RenderPlateHelpOverride { get; set; }
 
@@ -1827,21 +1827,28 @@ public partial class MaiMaiDx
             new
             {
                 cmd = new[] { "mai ...完成表" },
-                doc = "查看指定范围内尚未达到目标成绩的谱面完成进度；支持按版本、类别、谱师、作曲家、等级与定数自由组合筛选。",
+                doc = "查看指定范围内尚未达到目标成绩的谱面完成进度；支持按单/多版本、游戏区域、类别、谱师、作曲家、等级与定数自由组合筛选。",
                 param = "`范围`（必填）+ `目标成绩`（可选）+ `谱面难度`（可选）+ `完成表`",
                 sub = new object[]
                 {
                     new
                     {
                         cmd = new[] { "范围条件（必填）" },
-                        doc = "多个范围条件须**同时满足**（取交集）；不同类别不可混用，同类重复别名自动合并。",
+                        doc = "多个范围条件须**同时满足**（取交集）；不同类别/区域不可混用，同类别名自动合并。",
                         param = (string?)null,
                         sub = new object[]
                         {
                             new
                             {
-                                cmd = new[] { "版本代字" },
-                                doc = "`舞` `真` `超` `檄` `橙` `暁/晓` `桃` `櫻/樱` `紫` `菫/堇` `白` `雪` `輝/辉` `熊` `華/华` `爽` `煌` `宙` `星` `祭` `祝` `双` `宴` `鏡/镜` `彩` `丸` `廻/回` `霸者`（可加`代`，如`丸代`）",
+                                cmd = new[] { "版本 / 多版本" },
+                                doc = "`舞` `真` `超` `檄` `橙` `暁/晓` `桃` `櫻/樱` `紫` `菫/堇` `白` `雪` `輝/辉` `熊` `華/华` `爽` `煌` `宙` `星` `祭` `祝` `双` `宴` `鏡/镜` `彩` `丸` `廻/回` `霸者`（可加`代`）；支持连写/分隔/区间如 `真超檄` `真/超/檄` `真-辉` `超-熊`（`舞`/`霸者`不可组合）。",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "游戏区域（ちほー）" },
+                                doc = "支持单体区域（`天界区域5` `天界5区域` `DECO*27区域` `Phigros区域`）、系列聚合（`天界系列` `天界系列区域` `大都会系列`）、七大区域/扉门（`神様エリア` `白之门`）与 `万花筒`（`KALEIDXSCOPE`、`7sRef`）。",
                                 param = (string?)null,
                                 sub = Array.Empty<object>()
                             },
@@ -1908,7 +1915,7 @@ public partial class MaiMaiDx
                             new
                             {
                                 cmd = new[] { "默认难度" },
-                                doc = "普通版本代字默认 **紫谱**；`舞` / 类别 / 谱师 / 曲师默认 **紫谱+白谱**；指定等级、定数或仅查 `宴会场` 默认 **全难度**。",
+                                doc = "单/多版本代字默认 **紫谱**；`舞` / 区域 / 类别 / 谱师 / 曲师默认 **紫谱+白谱**；指定等级、定数或仅查 `宴会场` 默认 **全难度**。",
                                 param = (string?)null,
                                 sub = Array.Empty<object>()
                             },
@@ -1938,7 +1945,14 @@ public partial class MaiMaiDx
                             new
                             {
                                 cmd = new[] { "版本与牌子" },
-                                doc = "`mai 真完成表` · `mai 舞将完成表` · `mai 霸者完成表` · `mai 丸神完成表` · `mai 真代复活曲完成表`",
+                                doc = "`mai 真完成表` · `mai 真超檄神完成表` · `mai 真-辉神完成表` · `mai 舞将完成表` · `mai 霸者完成表` · `mai 丸神完成表`",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "区域与万花筒" },
+                                doc = "`mai 天界区域5完成表` · `mai 天界系列神完成表` · `mai 神様エリア紫谱神完成表` · `mai 万花筒大将完成表`",
                                 param = (string?)null,
                                 sub = Array.Empty<object>()
                             },
@@ -1995,7 +2009,7 @@ public partial class MaiMaiDx
         message.Command.Trim().EndsWith(PlateData.CommandSuffix)
         || IsPlateHelpRequest(message.Command);
 
-    [MarisaPluginDoc("按版本/谱师/类别/作曲家/等级/定数筛选完成表，支持多谱面难度")]
+    [MarisaPluginDoc("按版本/多版本/区域/谱师/类别/作曲家/等级/定数筛选完成表，支持多谱面难度")]
     [MarisaPluginTrigger(typeof(MaiMaiDx), nameof(PlateTrigger))]
     private async Task<MarisaPluginTaskState> Plate(Message message)
     {
@@ -2044,8 +2058,9 @@ public partial class MaiMaiDx
         static string FormatError(PlateData.ParseError err) => err.Kind switch
         {
             PlateData.ErrorKind.InvalidDifficulty => $"谱面难度格式错误：{err.Detail}",
-            PlateData.ErrorKind.UnknownSelector => $"无法识别版本/谱师/类别/作曲家/等级/定数：{err.Detail}",
-            PlateData.ErrorKind.EmptyQuery => "'完成表' 前面要写一个版本代字 / 谱师名 / 类别 / 作曲家名 / 等级 / 定数",
+            PlateData.ErrorKind.InvalidVersion => $"版本格式错误：{err.Detail}",
+            PlateData.ErrorKind.UnknownSelector => $"无法识别版本/区域/谱师/类别/作曲家/等级/定数：{err.Detail}",
+            PlateData.ErrorKind.EmptyQuery => "'完成表' 前面要写一个版本代字 / 区域 / 谱师名 / 类别 / 作曲家名 / 等级 / 定数",
             PlateData.ErrorKind.ConflictingSelector => $"{err.Detail}只能指定一次",
             _ => "命令格式错误",
         };

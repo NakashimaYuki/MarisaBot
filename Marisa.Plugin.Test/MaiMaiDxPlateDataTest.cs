@@ -1237,12 +1237,382 @@ public class MaiMaiDxPlateDataTest
     // 同类 selector 冲突 → ConflictingSelector
     // ──────────────────────────────────────────────────────────────────────
 
-    [Test]
-    public void Conflict_TwoPlates()
+    [TestCase("舞真完成表")]
+    [TestCase("霸者彩完成表")]
+    [TestCase("舞-熊完成表")]
+    [TestCase("真-舞完成表")]
+    [TestCase("霸者-彩完成表")]
+    [TestCase("舞 彩完成表")]
+    public void Conflict_MetaPlateCannotCombineWithOtherVersionsOrRanges(string raw)
     {
-        var err = MustFail("镜代真完成表");
-        Assert.That(err.Kind, Is.EqualTo(PlateData.ErrorKind.ConflictingSelector));
-        Assert.That(err.Detail, Is.EqualTo("版本"));
+        var err = MustFail(raw);
+        Assert.That(err.Kind, Is.EqualTo(PlateData.ErrorKind.InvalidVersion));
+        Assert.That(err.Detail, Is.Not.Null.And.Not.Empty);
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
+    // 多版本 / 版本区间（Wave B #58）
+    // ──────────────────────────────────────────────────────────────────────
+
+    [TestCase("镜代真完成表",     new[] { "maimai", "maimai PLUS", "maimai でらっくす PRiSM" })]
+    [TestCase("真超檄神完成表",   new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS" })]
+    [TestCase("真超檄代完成表",   new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS" })]
+    [TestCase("真/超/檄完成表",   new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS" })]
+    [TestCase("真、超、檄完成表", new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS" })]
+    [TestCase("真／超／檄完成表", new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS" })]
+    [TestCase("真代超代完成表",   new[] { "maimai", "maimai PLUS", "maimai GreeN" })]
+    [TestCase("真 超神完成表",    new[] { "maimai", "maimai PLUS", "maimai GreeN" })]
+    [TestCase("真-橙/熊完成表",   new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS", "maimai ORANGE", "maimai でらっくす" })]
+    [TestCase("紫-白完成表",      new[] { "maimai MURASAKi", "maimai MURASAKi PLUS", "maimai MiLK" })]
+    [TestCase("超-熊完成表",      new[] { "maimai GreeN", "maimai GreeN PLUS", "maimai ORANGE", "maimai ORANGE PLUS", "maimai PiNK", "maimai PiNK PLUS", "maimai MURASAKi", "maimai MURASAKi PLUS", "maimai MiLK", "MiLK PLUS", "maimai FiNALE", "maimai でらっくす" })]
+    [TestCase("真~橙完成表",      new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS", "maimai ORANGE" })]
+    [TestCase("真～橙完成表",     new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS", "maimai ORANGE" })]
+    [TestCase("真至橙完成表",     new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS", "maimai ORANGE" })]
+    [TestCase("真－橙完成表",     new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS", "maimai ORANGE" })]
+    [TestCase("真-橙 熊-爽完成表", new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS", "maimai ORANGE", "maimai でらっくす", "maimai でらっくす Splash" })]
+    [TestCase("真-真神完成表",    new[] { "maimai", "maimai PLUS" })]
+    [TestCase("真真神完成表",     new[] { "maimai", "maimai PLUS" })]
+    [TestCase("熊华神完成表",     new[] { "maimai でらっくす" })]
+    public void MultiVersion_ParsesConsecutiveDelimitedAndRanges(string raw, string[] expectedVersions)
+    {
+        var q = MustParse(raw);
+        var plate = q.Selectors.OfType<PlateData.Selector.Plate>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(q.Selectors, Has.Count.EqualTo(1));
+            Assert.That(plate.IsSinglePlate, Is.False);
+            Assert.That(plate.Scope, Is.EqualTo(PlateData.PlateScope.VersionGroup));
+            Assert.That(plate.Versions, Is.EqualTo(expectedVersions));
+            Assert.That(q.LevelIdxes, Is.EqualTo(new[] { 3 }), "multi-version defaults to MASTER only");
+            Assert.That(PlateData.NamePlateImage(q), Is.Null, "multi-version must never emit a nameplate image");
+        });
+    }
+
+    [Test]
+    public void MultiVersion_ShinToKiCoversAllFinaleAndEarlierVersionsWithoutNameplateOrJingleBellExclusion()
+    {
+        var q = MustParse("真-辉神完成表");
+        var plate = q.Selectors.OfType<PlateData.Selector.Plate>().Single();
+        var wuVersions = MustParse("舞完成表").Selectors.OfType<PlateData.Selector.Plate>().Single().Versions;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(plate.IsSinglePlate, Is.False);
+            Assert.That(plate.Scope, Is.EqualTo(PlateData.PlateScope.VersionGroup));
+            Assert.That(plate.Versions, Is.EqualTo(wuVersions));
+            Assert.That(q.Threshold.DisplayName, Is.EqualTo("AP"));
+            Assert.That(q.LevelIdxes, Is.EqualTo(new[] { 3 }));
+            Assert.That(PlateData.NamePlateImage(q), Is.Null);
+            Assert.That(PlateData.IsPlateExcludedSong(q, CreateSong(70, "maimai")), Is.False,
+                "multi-version keeps SD JingleBell (70)");
+            Assert.That(PlateData.MatchPlate(plate, CreateSong(146, "maimai PLUS"), 3), Is.False,
+                "multi-version still excludes revival songs");
+        });
+    }
+
+    [TestCase("辉-真完成表")]
+    [TestCase("华-熊完成表")]
+    [TestCase("彩-熊完成表")]
+    [TestCase("廻-丸完成表")]
+    [TestCase("真-超-檄完成表")]
+    [TestCase("真--辉完成表")]
+    [TestCase("真//超完成表")]
+    [TestCase("真/-超完成表")]
+    [TestCase("真+超完成表")]
+    [TestCase("真-完成表")]
+    [TestCase("-真完成表")]
+    [TestCase("真/完成表")]
+    [TestCase("/真完成表")]
+    [TestCase("真至完成表")]
+    public void MultiVersion_RejectsReversedChainedDoubledAndMalformedExpressions(string raw)
+    {
+        var err = MustFail(raw);
+        Assert.Multiple(() =>
+        {
+            Assert.That(err.Kind, Is.EqualTo(PlateData.ErrorKind.InvalidVersion), raw);
+            Assert.That(err.Detail, Is.Not.Null.And.Not.Empty, raw);
+        });
+    }
+
+    [TestCase("真超宴谱完成表",     "宴会場", new[] { "maimai", "maimai PLUS", "maimai GreeN" })]
+    [TestCase("真超檄宴会场完成表", "宴会場", new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS" })]
+    [TestCase("真超檄舞萌完成表",   "舞萌",   new[] { "maimai", "maimai PLUS", "maimai GreeN", "maimai GreeN PLUS" })]
+    public void MultiVersion_GenreIsExtractedBeforePlateSoUtageAndMaimaiAreNeverStolen(
+        string raw, string expectedGenre, string[] expectedVersions)
+    {
+        var q = MustParse(raw);
+        Assert.Multiple(() =>
+        {
+            Assert.That(q.Selectors, Has.Count.EqualTo(2));
+            Assert.That(q.Selectors.OfType<PlateData.Selector.Genre>().Single().FullName, Is.EqualTo(expectedGenre));
+            var plate = q.Selectors.OfType<PlateData.Selector.Plate>().Single();
+            Assert.That(plate.IsSinglePlate, Is.False);
+            Assert.That(plate.Versions, Is.EqualTo(expectedVersions));
+        });
+    }
+
+    [Test]
+    public void MultiVersion_SaiKaDoesNotGetHijackedByArtistSubstringWhileFullArtistNameSurvives()
+    {
+        var (charters, artists) = LoadKnownNames();
+
+        var okPlate = PlateData.TryParse("彩華神完成表", charters, artists, out var plateQuery, out var plateErr);
+        var okArtist = PlateData.TryParse("早乙女 彩華神完成表", charters, artists, out var artistQuery, out var artistErr);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(okPlate, Is.True, $"彩華神 failed: {plateErr}");
+            var plate = plateQuery!.Selectors.Single() as PlateData.Selector.Plate;
+            Assert.That(plate, Is.Not.Null, "彩華神 must parse as multi-version Plate, not Artist");
+            Assert.That(plate!.IsSinglePlate, Is.False);
+            Assert.That(plate.Versions, Is.EqualTo(new[] { "maimai でらっくす", "maimai でらっくす PRiSM PLUS" }));
+            Assert.That(plateQuery.Threshold.DisplayName, Is.EqualTo("AP"));
+
+            Assert.That(okArtist, Is.True, $"早乙女 彩華神 failed: {artistErr}");
+            Assert.That(artistQuery!.Selectors.Single(), Is.EqualTo(new PlateData.Selector.Artist("早乙女 彩華")));
+            Assert.That(artistQuery.Threshold.DisplayName, Is.EqualTo("AP"));
+        });
+    }
+
+    [TestCase("真-辉紫-白谱完成表",     new[] { 3, 4 })]
+    [TestCase("真-紫 紫谱完成表",       new[] { 3 })]
+    [TestCase("红谱 真-辉 白谱完成表",   new[] { 2, 4 })]
+    [TestCase("真-辉红谱/紫谱完成表",   new[] { 2, 3 })]
+    [TestCase("真13+超完成表",          new[] { 0, 1, 2, 3, 4 })]
+    [TestCase("真-辉复活曲完成表",      new[] { 3, 4 })]
+    public void MultiVersion_ComposesWithDifficultyLevelAndRevival(string raw, int[] expectedLevels)
+    {
+        var q = MustParse(raw);
+        Assert.Multiple(() =>
+        {
+            Assert.That(q.Selectors.OfType<PlateData.Selector.Plate>().Single().IsSinglePlate, Is.False);
+            Assert.That(q.LevelIdxes, Is.EqualTo(expectedLevels));
+        });
+    }
+
+    [Test]
+    public void MultiVersion_PurpleDashWhiteWithoutPuIsVersionRangeWhileWithPuIsDifficultyRange()
+    {
+        var versionRange = MustParse("紫-白完成表");
+        var diffWithPlate = MustParse("真紫-白谱完成表");
+
+        Assert.Multiple(() =>
+        {
+            var vp = versionRange.Selectors.OfType<PlateData.Selector.Plate>().Single();
+            Assert.That(vp.IsSinglePlate, Is.False);
+            Assert.That(vp.Versions, Is.EqualTo(new[] { "maimai MURASAKi", "maimai MURASAKi PLUS", "maimai MiLK" }));
+            Assert.That(versionRange.LevelIdxes, Is.EqualTo(new[] { 3 }));
+
+            var dp = diffWithPlate.Selectors.OfType<PlateData.Selector.Plate>().Single();
+            Assert.That(dp.IsSinglePlate, Is.True);
+            Assert.That(dp.Kanji, Is.EqualTo("真"));
+            Assert.That(diffWithPlate.LevelIdxes, Is.EqualTo(new[] { 3, 4 }));
+        });
+    }
+
+    // ──────────────────────────────────────────────────────────────────────
+    // MatchArtist 边界安全 + ArtistAliasMap + 6 参 TryParseScope + Utage 过滤（Wave B #57）
+    // ──────────────────────────────────────────────────────────────────────
+
+    [TestCase("xi", "xi", true)]
+    [TestCase("Mastermind(xi+nora2r)", "xi", true)]
+    [TestCase("Dixie Flatline", "xi", false)]
+    [TestCase("XinG、10lulu", "xi", false)]
+    [TestCase("セブンスヘブンMAXION", "xi", false)]
+    [TestCase("cosMo@暴走P", "cosMo", true)]
+    [TestCase("cosMo＠暴走P", "cosMo", true)]
+    [TestCase("cosMo＠暴走P", "cosMo@暴走P", true)]
+    [TestCase("Cosmograph", "cosMo", false)]
+    [TestCase("Sta", "Sta", true)]
+    [TestCase("Sta feat. b", "Sta", true)]
+    [TestCase("★STAR GUiTAR [cover]", "Sta", false)]
+    [TestCase("Orangestar", "Sta", false)]
+    [TestCase("TAG", "TAG", true)]
+    [TestCase("FANTAGIRAFF", "TAG", false)]
+    [TestCase("Eve / 初音ミク", "Eve", true)]
+    [TestCase("7EVENDAYS⇔HOLIDAYS", "Eve", false)]
+    [TestCase("pan", "pan", true)]
+    [TestCase("MECHANiCAL PANDA", "pan", false)]
+    [TestCase("DECO*27 × 堀江晶太", "DECO*27", true)]
+    [TestCase("t+pazolite vs かねこちはる", "t+pazolite", true)]
+    [TestCase("黒魔", "黑魔", true)]
+    [TestCase("ろん×黒魔", "黑魔", true)]
+    [TestCase("削除", "Sakuzyo", true)]
+    [TestCase("削除 feat. Nikki Simmons", "sakuzyo", true)]
+    [TestCase("かめりあ", "Camellia", true)]
+    [TestCase("owl＊tree Remixed by Camellia", "かめりあ", true)]
+    [TestCase("かめりあ feat. ななひら", "山茶花", true)]
+    [TestCase("森羅万象", "森罗万象", true)]
+    [TestCase("暁Records", "晓Records", true)]
+    [TestCase("t+pazolite", "tpz", true)]
+    public void MatchArtist_EnforcesAsciiAlnumBoundariesAndSupportsAliasesAndShinjitai(
+        string songArtist, string query, bool expected)
+    {
+        Assert.That(PlateData.MatchArtist(songArtist, query, bounded: true), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ArtistAliasesAndShinjitaiWorkInBothPlateAndScopeModes()
+    {
+        var (_, realArtists) = LoadKnownNames();
+        var (realCharters, _) = LoadKnownNames();
+
+        foreach (var alias in new[] { "黑魔", "Sakuzyo", "Camellia", "森罗万象" })
+        {
+            var plateOk = PlateData.TryParse($"{alias}神完成表", realCharters, realArtists, out var pq, out var pe);
+            var scopeOk = PlateData.TryParseScope(alias, realCharters, realArtists, out var sq, out var se);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(plateOk, Is.True, $"Plate {alias}: {pe}");
+                Assert.That(pq!.Selectors.Single(), Is.InstanceOf<PlateData.Selector.Artist>(), $"Plate {alias}");
+                Assert.That(scopeOk, Is.True, $"Scope {alias}: {se}");
+                var scopeArtist = sq!.Selectors.Single() as PlateData.Selector.Artist;
+                Assert.That(scopeArtist, Is.Not.Null, $"Scope {alias}");
+                Assert.That(scopeArtist!.Bounded, Is.True);
+            });
+        }
+    }
+
+    [Test]
+    public void TryParseScopeSixArg_XiMatchesOnlyRealXiSongsWithZeroLuxizhelOrDixieFalsePositives()
+    {
+        var repositoryRoot = Directory.GetParent(Environment.CurrentDirectory)!.Parent!.Parent!.Parent!.ToString();
+        var path = Path.Join(repositoryRoot, "Marisa.Frontend", "public", "assets", "maimai", "SongInfo.json");
+        var songs = Newtonsoft.Json.JsonConvert.DeserializeObject<ExpandoObject[]>(File.ReadAllText(path))!
+            .Select(d => new MaiMaiSong(d)).ToArray();
+        var charters = songs.SelectMany(s => s.Charters).Where(c => !string.IsNullOrWhiteSpace(c) && c != "N/A").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var artists = songs.Select(s => s.Info.Artist).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+        Assert.That(PlateData.TryParseScope("xi", charters, artists, out var xiQuery, out var err), Is.True, $"{err}");
+        var xiCharts = PlateData.SelectScopeCharts(xiQuery!, songs);
+        var xiSongIds = xiCharts.Select(c => c.Song.Id).Distinct().ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(xiQuery!.Selectors.Single(), Is.EqualTo(new PlateData.Selector.Artist("xi", Bounded: true)),
+                "xi must NOT bleed into Luxizhel CharterOrArtist in Scope mode");
+            Assert.That(xiSongIds, Has.Length.EqualTo(8), "xi has exactly 8 songs (7 solo + Mastermind(xi+nora2r))");
+            Assert.That(xiCharts.All(c => c.Song.Id < 100000), Is.True, "Utage must be excluded");
+            Assert.That(xiCharts.Any(c => c.Song.Info.Artist.Contains("Dixie", StringComparison.OrdinalIgnoreCase)), Is.False);
+            Assert.That(xiCharts.Any(c => c.Song.Info.Artist.Contains("XinG", StringComparison.OrdinalIgnoreCase)), Is.False);
+            Assert.That(xiCharts.Any(c => c.Song.Info.Artist.Contains("MAXION", StringComparison.OrdinalIgnoreCase)), Is.False);
+        });
+
+        // cosMo / Sta boundary check in Scope mode
+        Assert.That(PlateData.TryParseScope("cosMo", charters, artists, out var cosMoQuery, out _), Is.True);
+        var cosMoCharts = PlateData.SelectScopeCharts(cosMoQuery!, songs);
+        Assert.That(cosMoCharts.Any(c => c.Song.Info.Artist.Contains("Cosmograph", StringComparison.OrdinalIgnoreCase)), Is.False);
+        Assert.That(cosMoCharts, Is.Not.Empty);
+
+        Assert.That(PlateData.TryParseScope("Sta", charters, artists, out var staQuery, out _), Is.True);
+        var staCharts = PlateData.SelectScopeCharts(staQuery!, songs);
+        Assert.That(staQuery!.Selectors.Single(), Is.EqualTo(new PlateData.Selector.Artist("Sta", Bounded: true)));
+        Assert.That(staCharts.All(c => PlateData.MatchArtist(c.Song.Info.Artist, "Sta", bounded: true)), Is.True);
+    }
+
+    [Test]
+    public void TryMatchExactArtistOrAlias_ResolvesExactAndAliasesWithoutMatchingPartials()
+    {
+        var (_, realArtists) = LoadKnownNames();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(PlateData.TryMatchExactArtistOrAlias("USAO", realArtists, out var usao), Is.True);
+            Assert.That(usao, Is.EqualTo("USAO"));
+
+            Assert.That(PlateData.TryMatchExactArtistOrAlias("usao", realArtists, out var usaoLower), Is.True);
+            Assert.That(usaoLower, Is.EqualTo("USAO"));
+
+            Assert.That(PlateData.TryMatchExactArtistOrAlias("黑魔", realArtists, out var kuro), Is.True);
+            Assert.That(kuro, Is.EqualTo("黒魔"));
+
+            Assert.That(PlateData.TryMatchExactArtistOrAlias("Sakuzyo", realArtists, out var sakuzyo), Is.True);
+            Assert.That(sakuzyo, Is.EqualTo("削除"));
+
+            Assert.That(PlateData.TryMatchExactArtistOrAlias("Camellia", realArtists, out var camellia), Is.True);
+            Assert.That(camellia, Is.EqualTo("かめりあ"));
+
+            Assert.That(PlateData.TryMatchExactArtistOrAlias("xi", realArtists, out var xi), Is.True);
+            Assert.That(xi, Is.EqualTo("xi"));
+
+            Assert.That(PlateData.TryMatchExactArtistOrAlias("cosMo", realArtists, out _), Is.False,
+                "partial composer prefix must return false for exact-match helper");
+            Assert.That(PlateData.TryMatchExactArtistOrAlias("not_an_artist", realArtists, out _), Is.False);
+        });
+    }
+
+    [Test]
+    public void SelectScopeCharts_ExcludesUtageUnlessExplicitBanquetGenre()
+    {
+        var normalSong = CreateSong(11001, "maimai でらっくす BUDDiES");
+        normalSong.Info.Artist = "t+pazolite";
+        normalSong.Info.Genre = "舞萌";
+
+        var utageSong = CreateSong(100123, "maimai でらっくす BUDDiES");
+        utageSong.Info.Artist = "t+pazolite";
+        utageSong.Info.Genre = "宴会場";
+
+        Assert.That(PlateData.TryParseScope("t+pazolite 绿谱", [], ["t+pazolite"], out var scopeNoUtage, out _), Is.True);
+        Assert.That(PlateData.SelectScopeCharts(scopeNoUtage!, [normalSong, utageSong]).Select(c => c.Song.Id),
+            Is.EqualTo(new[] { 11001L }));
+
+        Assert.That(PlateData.TryParseScope("t+pazolite 宴会场", [], ["t+pazolite"], out var scopeWithUtage, out _), Is.True);
+        Assert.That(PlateData.SelectScopeCharts(scopeWithUtage!, [normalSong, utageSong]).Select(c => c.Song.Id).Distinct(),
+            Is.EqualTo(new[] { 100123L }));
+    }
+
+    [Test]
+    public void SelectCharts_ExcludesUtageInBasicCompletionTablesUnlessExplicitBanquetGenre()
+    {
+        var normalPrism = CreateSong(11701, "maimai でらっくす PRiSM");
+        normalPrism.Info.Genre = "舞萌";
+        var utagePrism = CreateSong(110121, "maimai でらっくす PRiSM");
+        utagePrism.Info.Genre = "宴会場";
+        var utagePrismPlus = CreateSong(110150, "maimai でらっくす PRiSM PLUS");
+        utagePrismPlus.Info.Genre = "宴会場";
+
+        var songs = new[] { normalPrism, utagePrism, utagePrismPlus };
+
+        var basicPlate = MustParse("镜彩绿谱完成表");
+        Assert.That(PlateData.SelectCharts(basicPlate, songs).Select(c => c.Song.Id),
+            Is.EqualTo(new[] { 11701L }), "BASIC plate table must exclude Utage charts (Id >= 100000)");
+
+        var explicitUtage = MustParse("镜彩宴会场绿谱完成表");
+        Assert.That(PlateData.SelectCharts(explicitUtage, songs).Select(c => c.Song.Id),
+            Is.EquivalentTo(new[] { 110121L, 110150L }), "explicit 宴会场 must include Utage charts");
+    }
+
+    [Test]
+    public void TryParseScopeSixArg_KeepsSevenPointThreeAsConstantAndRejectsScoreThresholds()
+    {
+        var (realCharters, realArtists) = LoadKnownNames();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(PlateData.TryParseScope("7.3", realCharters, realArtists, out var q73, out var e73), Is.True, $"{e73}");
+            Assert.That(q73!.Selectors.Single(), Is.EqualTo(new PlateData.Selector.Constant(7.3)),
+                "6-arg TryParseScope('7.3') must resolve to Constant(7.3), matching 3-arg compact scope");
+
+            Assert.That(PlateData.TryParseScope("7.3Hz", realCharters, realArtists, out var qHz, out var eHz), Is.True, $"{eHz}");
+            Assert.That(qHz!.Selectors.Single(), Is.EqualTo(new PlateData.Selector.Charter("7.3Hz", Bounded: true)));
+
+            // 7.3完成表 in Plate mode remains CharterAlias
+            Assert.That(PlateData.TryParse("7.3完成表", realCharters, realArtists, out var plate73, out _), Is.True);
+            Assert.That(plate73!.Selectors.Single(), Is.InstanceOf<PlateData.Selector.CharterAlias>());
+
+            // Standalone score threshold tokens must be rejected in 6-arg TryParseScope (not matched as artist/charter fragments)
+            foreach (var bad in new[] { "13+神", "14+舞舞", "彩将", "真SSS", "13+大将", "14+AP", "14+5星", "14+六星" })
+            {
+                Assert.That(PlateData.TryParseScope(bad, realCharters, realArtists, out _, out var badErr), Is.False,
+                    $"6-arg TryParseScope must reject threshold-bearing query '{bad}'");
+                Assert.That(badErr, Is.Not.Null, bad);
+            }
+
+            // Full real names containing threshold substrings still work in 6-arg Scope
+            Assert.That(PlateData.TryParseScope("舞舞10年ズ", realCharters, realArtists, out var qMaimai10, out _), Is.True);
+            Assert.That(qMaimai10!.Selectors.Single(), Is.InstanceOf<PlateData.Selector.Charter>());
+        });
     }
 
     [Test]

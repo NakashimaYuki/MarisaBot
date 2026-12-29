@@ -1,0 +1,5098 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-29T08:27:27Z",
+  "source": "bootstrap:maps_data+lxns+circle_catalog+curated",
+  "stats": {
+    "totalAreas": 173,
+    "chihoCount": 140,
+    "chihoWithSongsCount": 140,
+    "seriesCount": 25,
+    "overworldCount": 7,
+    "specialCount": 1,
+    "uniqueSongIds": 448,
+    "uniqueSongIdsInSongInfo": 426
+  },
+  "areas": [
+    {
+      "id": "chiho:1",
+      "kind": "chiho",
+      "cnName": "启程区域",
+      "jpName": "はじまりのちほー",
+      "aliases": [
+        "启程ちほー",
+        "启程区域1",
+        "启程1区域",
+        "启程ちほー1",
+        "启程1ちほー",
+        "はじまりの区域",
+        "はじまりの区域1",
+        "はじまりの1区域",
+        "はじまりのちほー1",
+        "はじまりの1ちほー",
+        "はじまり区域",
+        "はじまりちほー",
+        "はじまり区域1",
+        "はじまり1区域",
+        "はじまりちほー1",
+        "はじまり1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 1,
+      "isCollabo": false,
+      "seriesKey": "启程",
+      "overworldKey": "beginning",
+      "songIds": [
+        11003,
+        11004,
+        11005,
+        11006,
+        11007
+      ],
+      "normalSongIds": [
+        11003,
+        11004,
+        11005,
+        11006,
+        11007
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:2",
+      "kind": "chiho",
+      "cnName": "青春区域",
+      "jpName": "青春ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 2,
+      "isCollabo": false,
+      "overworldKey": "youth",
+      "songIds": [
+        11008,
+        11009
+      ],
+      "normalSongIds": [
+        11008,
+        11009
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:4",
+      "kind": "chiho",
+      "cnName": "大都会区域",
+      "jpName": "メトロポリスちほー",
+      "aliases": [
+        "大都会ちほー",
+        "大都会区域1",
+        "大都会1区域",
+        "大都会ちほー1",
+        "大都会1ちほー",
+        "メトロポリス区域",
+        "メトロポリス区域1",
+        "メトロポリス1区域",
+        "メトロポリスちほー1",
+        "メトロポリス1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 4,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11019,
+        11020,
+        11021,
+        11022,
+        11023
+      ],
+      "normalSongIds": [
+        11019,
+        11020,
+        11021,
+        11022,
+        11023
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:5",
+      "kind": "chiho",
+      "cnName": "龙之区域",
+      "jpName": "ドラゴンちほー",
+      "aliases": [
+        "龙之ちほー",
+        "龙之区域1",
+        "龙之1区域",
+        "龙之ちほー1",
+        "龙之1ちほー",
+        "ドラゴン区域",
+        "ドラゴン区域1",
+        "ドラゴン1区域",
+        "ドラゴンちほー1",
+        "ドラゴン1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 5,
+      "isCollabo": false,
+      "seriesKey": "龙之",
+      "overworldKey": "world_tree",
+      "songIds": [
+        11015,
+        11016,
+        11017,
+        11018
+      ],
+      "normalSongIds": [
+        11015,
+        11016,
+        11017,
+        11018
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:6",
+      "kind": "chiho",
+      "cnName": "天界区域",
+      "jpName": "天界ちほー",
+      "aliases": [
+        "天界区域1",
+        "天界1区域",
+        "天界ちほー1",
+        "天界1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 6,
+      "isCollabo": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "songIds": [
+        11026,
+        11027
+      ],
+      "normalSongIds": [
+        11026,
+        11027
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:7",
+      "kind": "chiho",
+      "cnName": "BLACK ROSE区域",
+      "jpName": "BLACK ROSEちほー",
+      "aliases": [
+        "BLACK ROSE区域1",
+        "BLACK ROSE1区域",
+        "BLACK ROSEちほー1",
+        "BLACK ROSE1ちほー",
+        "黑蔷薇区域",
+        "黑蔷薇ちほー",
+        "黑蔷薇区域1",
+        "黑蔷薇1区域",
+        "黑蔷薇ちほー1",
+        "黑蔷薇1ちほー",
+        "黒薔薇区域",
+        "黒薔薇ちほー",
+        "黒薔薇区域1",
+        "黒薔薇1区域",
+        "黒薔薇ちほー1",
+        "黒薔薇1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 7,
+      "isCollabo": false,
+      "seriesKey": "BLACK ROSE",
+      "overworldKey": "black_rose",
+      "songIds": [
+        11001,
+        11002
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11001,
+        11002
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:33",
+      "kind": "chiho",
+      "cnName": "GYARI区域",
+      "jpName": "GYARIちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 33,
+      "isCollabo": true,
+      "songIds": [
+        11073
+      ],
+      "normalSongIds": [
+        11073
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:34",
+      "kind": "chiho",
+      "cnName": "東方Project区域",
+      "jpName": "東方Projectちほー",
+      "aliases": [
+        "东方Project区域",
+        "东方Projectちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 34,
+      "isCollabo": true,
+      "songIds": [
+        10641,
+        11064,
+        11065,
+        11066
+      ],
+      "normalSongIds": [
+        10641,
+        11064,
+        11065,
+        11066
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:35",
+      "kind": "chiho",
+      "cnName": "Project DIVA区域",
+      "jpName": "Project DIVAちほー",
+      "aliases": [
+        "Project DIVA区域1",
+        "Project DIVA1区域",
+        "Project DIVAちほー1",
+        "Project DIVA1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 35,
+      "isCollabo": true,
+      "seriesKey": "Project DIVA",
+      "songIds": [
+        11058,
+        11059,
+        11060,
+        11061
+      ],
+      "normalSongIds": [
+        11058,
+        11059,
+        11060,
+        11061
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:39",
+      "kind": "chiho",
+      "cnName": "からめる区域",
+      "jpName": "からめるちほー",
+      "aliases": [
+        "からめる区域1",
+        "からめる1区域",
+        "からめるちほー1",
+        "からめる1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 39,
+      "isCollabo": true,
+      "seriesKey": "からめる",
+      "songIds": [
+        10734,
+        11014
+      ],
+      "normalSongIds": [
+        10734,
+        11014
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:40",
+      "kind": "chiho",
+      "cnName": "イロドリミドリ区域",
+      "jpName": "イロドリミドリちほー",
+      "aliases": [
+        "イロドリミドリ区域1",
+        "イロドリミドリ1区域",
+        "イロドリミドリちほー1",
+        "イロドリミドリ1ちほー",
+        "彩绿区域",
+        "彩绿ちほー",
+        "彩绿区域1",
+        "彩绿1区域",
+        "彩绿ちほー1",
+        "彩绿1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 40,
+      "isCollabo": true,
+      "songIds": [
+        10420,
+        11024,
+        11025
+      ],
+      "normalSongIds": [
+        10420,
+        11024,
+        11025
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:42",
+      "kind": "chiho",
+      "cnName": "結月ゆかり区域",
+      "jpName": "結月ゆかりちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 42,
+      "isCollabo": true,
+      "songIds": [
+        11083,
+        11087
+      ],
+      "normalSongIds": [
+        11083,
+        11087
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50001",
+      "kind": "chiho",
+      "cnName": "启程区域2",
+      "jpName": "はじまりのちほー2",
+      "aliases": [
+        "启程2区域",
+        "启程ちほー2",
+        "启程2ちほー",
+        "はじまりの区域2",
+        "はじまりの2区域",
+        "はじまりの2ちほー",
+        "はじまり区域2",
+        "はじまり2区域",
+        "はじまりちほー2",
+        "はじまり2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50001,
+      "isCollabo": false,
+      "seriesKey": "启程",
+      "overworldKey": "beginning",
+      "songIds": [
+        11093,
+        11094,
+        11095,
+        11096
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11093,
+        11094,
+        11095,
+        11096
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50002",
+      "kind": "chiho",
+      "cnName": "大都会区域2 イーシュ襲来",
+      "jpName": "メトロポリスちほー2 イーシュ襲来",
+      "aliases": [
+        "大都会2区域 イーシュ襲来",
+        "大都会ちほー2 イーシュ襲来",
+        "大都会2ちほー イーシュ襲来",
+        "メトロポリス区域2 イーシュ襲来",
+        "メトロポリス2区域 イーシュ襲来",
+        "メトロポリス2ちほー イーシュ襲来"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50002,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11089,
+        11090
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11089,
+        11090
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50003",
+      "kind": "chiho",
+      "cnName": "大都会区域2 黒姫の逆襲",
+      "jpName": "メトロポリスちほー2 黒姫の逆襲",
+      "aliases": [
+        "大都会2区域 黒姫の逆襲",
+        "大都会ちほー2 黒姫の逆襲",
+        "大都会2ちほー 黒姫の逆襲",
+        "メトロポリス区域2 黒姫の逆襲",
+        "メトロポリス2区域 黒姫の逆襲",
+        "メトロポリス2ちほー 黒姫の逆襲"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50003,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11091,
+        11092
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11091,
+        11092
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50004",
+      "kind": "chiho",
+      "cnName": "みかんヶ岡区域 朝焼け通り",
+      "jpName": "みかんヶ岡ちほー 朝焼け通り",
+      "aliases": [
+        "蜜柑丘区域 朝焼け通り",
+        "蜜柑丘ちほー 朝焼け通り",
+        "橘子丘区域 朝焼け通り",
+        "橘子丘ちほー 朝焼け通り"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50004,
+      "isCollabo": false,
+      "seriesKey": "みかんヶ岡",
+      "overworldKey": "youth",
+      "songIds": [
+        11097,
+        11100
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11097,
+        11100
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50005",
+      "kind": "chiho",
+      "cnName": "みかんヶ岡区域 月夜通り",
+      "jpName": "みかんヶ岡ちほー 月夜通り",
+      "aliases": [
+        "蜜柑丘区域 月夜通り",
+        "蜜柑丘ちほー 月夜通り",
+        "橘子丘区域 月夜通り",
+        "橘子丘ちほー 月夜通り"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50005,
+      "isCollabo": false,
+      "seriesKey": "みかんヶ岡",
+      "overworldKey": "youth",
+      "songIds": [
+        11098,
+        11099
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11098,
+        11099
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50006",
+      "kind": "chiho",
+      "cnName": "天界区域2",
+      "jpName": "天界ちほー2",
+      "aliases": [
+        "天界2区域",
+        "天界2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50006,
+      "isCollabo": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "songIds": [
+        11101,
+        11102,
+        11103
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11101,
+        11102,
+        11103
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50033",
+      "kind": "chiho",
+      "cnName": "オンゲキ区域",
+      "jpName": "オンゲキちほー",
+      "aliases": [
+        "オンゲキ区域1",
+        "オンゲキ1区域",
+        "オンゲキちほー1",
+        "オンゲキ1ちほー",
+        "音击区域",
+        "音击ちほー",
+        "音击区域1",
+        "音击1区域",
+        "音击ちほー1",
+        "音击1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50033,
+      "isCollabo": true,
+      "seriesKey": "オンゲキ",
+      "songIds": [
+        11107,
+        11108,
+        11109
+      ],
+      "normalSongIds": [
+        11107,
+        11108,
+        11109
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50034",
+      "kind": "chiho",
+      "cnName": "＃コンパス区域",
+      "jpName": "＃コンパスちほー",
+      "aliases": [
+        "＃コンパス区域1",
+        "＃コンパス1区域",
+        "＃コンパスちほー1",
+        "＃コンパス1ちほー",
+        "#コンパス区域",
+        "#コンパスちほー",
+        "#コンパス区域1",
+        "#コンパス1区域",
+        "#コンパスちほー1",
+        "#コンパス1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50034,
+      "isCollabo": true,
+      "seriesKey": "＃コンパス",
+      "songIds": [
+        11125,
+        11126
+      ],
+      "normalSongIds": [
+        11125,
+        11126
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50037",
+      "kind": "chiho",
+      "cnName": "Project DIVA区域2",
+      "jpName": "Project DIVAちほー2",
+      "aliases": [
+        "Project DIVA2区域",
+        "Project DIVA2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50037,
+      "isCollabo": true,
+      "seriesKey": "Project DIVA",
+      "songIds": [
+        11133
+      ],
+      "normalSongIds": [
+        11133
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:50039",
+      "kind": "chiho",
+      "cnName": "東方Project×アトレ秋葉原区域",
+      "jpName": "東方Project×アトレ秋葉原ちほー",
+      "aliases": [
+        "东方Project×アトレ秋葉原区域",
+        "东方Project×アトレ秋葉原ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 50039,
+      "isCollabo": true,
+      "songIds": [
+        11135
+      ],
+      "normalSongIds": [
+        11135
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:100001",
+      "kind": "chiho",
+      "cnName": "咻哇咻哇区域",
+      "jpName": "しゅわしゅわちほー",
+      "aliases": [
+        "咻哇咻哇ちほー",
+        "咻哇咻哇区域1",
+        "咻哇咻哇1区域",
+        "咻哇咻哇ちほー1",
+        "咻哇咻哇1ちほー",
+        "しゅわしゅわ区域",
+        "しゅわしゅわ区域1",
+        "しゅわしゅわ1区域",
+        "しゅわしゅわちほー1",
+        "しゅわしゅわ1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 100001,
+      "isCollabo": false,
+      "seriesKey": "咻哇咻哇",
+      "overworldKey": "beginning",
+      "songIds": [
+        11152,
+        11153,
+        11154,
+        11155
+      ],
+      "normalSongIds": [
+        11155
+      ],
+      "taskSongIds": [
+        11152,
+        11153,
+        11154
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:100003",
+      "kind": "chiho",
+      "cnName": "大都会区域3",
+      "jpName": "メトロポリスちほー3",
+      "aliases": [
+        "大都会3区域",
+        "大都会ちほー3",
+        "大都会3ちほー",
+        "メトロポリス区域3",
+        "メトロポリス3区域",
+        "メトロポリス3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 100003,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11157,
+        11158,
+        11159,
+        11160
+      ],
+      "normalSongIds": [
+        11160
+      ],
+      "taskSongIds": [
+        11157,
+        11158,
+        11159
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:100004",
+      "kind": "chiho",
+      "cnName": "天空街区域",
+      "jpName": "スカイストリートちほー",
+      "aliases": [
+        "天空街ちほー",
+        "天空街区域1",
+        "天空街1区域",
+        "天空街ちほー1",
+        "天空街1ちほー",
+        "スカイストリート区域",
+        "スカイストリート区域1",
+        "スカイストリート1区域",
+        "スカイストリートちほー1",
+        "スカイストリート1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 100004,
+      "isCollabo": false,
+      "seriesKey": "天空街",
+      "overworldKey": "youth",
+      "songIds": [
+        11161,
+        11162,
+        11163,
+        11164
+      ],
+      "normalSongIds": [
+        11164
+      ],
+      "taskSongIds": [
+        11161,
+        11162,
+        11163
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:100005",
+      "kind": "chiho",
+      "cnName": "天界区域3",
+      "jpName": "天界ちほー3",
+      "aliases": [
+        "天界3区域",
+        "天界3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 100005,
+      "isCollabo": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "songIds": [
+        11165,
+        11166,
+        11167
+      ],
+      "normalSongIds": [
+        11165
+      ],
+      "taskSongIds": [
+        11166,
+        11167
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:100006",
+      "kind": "chiho",
+      "cnName": "BLACK ROSE区域3",
+      "jpName": "BLACK ROSEちほー3",
+      "aliases": [
+        "BLACK ROSE3区域",
+        "BLACK ROSE3ちほー",
+        "黑蔷薇区域3",
+        "黑蔷薇3区域",
+        "黑蔷薇ちほー3",
+        "黑蔷薇3ちほー",
+        "黒薔薇区域3",
+        "黒薔薇3区域",
+        "黒薔薇ちほー3",
+        "黒薔薇3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 100006,
+      "isCollabo": false,
+      "seriesKey": "BLACK ROSE",
+      "overworldKey": "black_rose",
+      "songIds": [
+        11168
+      ],
+      "normalSongIds": [
+        11168
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:100056",
+      "kind": "chiho",
+      "cnName": "Arcaea区域",
+      "jpName": "Arcaeaちほー",
+      "aliases": [
+        "Arcaea区域1",
+        "Arcaea1区域",
+        "Arcaeaちほー1",
+        "Arcaea1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 100056,
+      "isCollabo": true,
+      "seriesKey": "Arcaea",
+      "songIds": [
+        11208,
+        11209
+      ],
+      "normalSongIds": [
+        11208,
+        11209
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:100060",
+      "kind": "chiho",
+      "cnName": "いらすとや区域",
+      "jpName": "いらすとやちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 100060,
+      "isCollabo": true,
+      "songIds": [
+        11213
+      ],
+      "normalSongIds": [
+        11213
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:100061",
+      "kind": "chiho",
+      "cnName": "オンゲキ区域2",
+      "jpName": "オンゲキちほー2",
+      "aliases": [
+        "オンゲキ2区域",
+        "オンゲキ2ちほー",
+        "音击区域2",
+        "音击2区域",
+        "音击ちほー2",
+        "音击2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 100061,
+      "isCollabo": true,
+      "seriesKey": "オンゲキ",
+      "songIds": [
+        11173,
+        11174
+      ],
+      "normalSongIds": [
+        11173,
+        11174
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:150001",
+      "kind": "chiho",
+      "cnName": "咻哇咻哇区域2",
+      "jpName": "しゅわしゅわちほー2",
+      "aliases": [
+        "咻哇咻哇2区域",
+        "咻哇咻哇ちほー2",
+        "咻哇咻哇2ちほー",
+        "しゅわしゅわ区域2",
+        "しゅわしゅわ2区域",
+        "しゅわしゅわ2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 150001,
+      "isCollabo": false,
+      "seriesKey": "咻哇咻哇",
+      "overworldKey": "beginning",
+      "songIds": [
+        11224,
+        11225,
+        11226,
+        11227
+      ],
+      "normalSongIds": [
+        11227
+      ],
+      "taskSongIds": [
+        11224,
+        11225,
+        11226
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:150003",
+      "kind": "chiho",
+      "cnName": "天空街区域2",
+      "jpName": "スカイストリートちほー2",
+      "aliases": [
+        "天空街2区域",
+        "天空街ちほー2",
+        "天空街2ちほー",
+        "スカイストリート区域2",
+        "スカイストリート2区域",
+        "スカイストリート2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 150003,
+      "isCollabo": false,
+      "seriesKey": "天空街",
+      "overworldKey": "youth",
+      "songIds": [
+        11228,
+        11229,
+        11230,
+        11231
+      ],
+      "normalSongIds": [
+        11230
+      ],
+      "taskSongIds": [
+        11228,
+        11229,
+        11231
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:150004",
+      "kind": "chiho",
+      "cnName": "kawaii区域",
+      "jpName": "kawaiiちほー",
+      "aliases": [
+        "kawaii区域1",
+        "kawaii1区域",
+        "kawaiiちほー1",
+        "kawaii1ちほー",
+        "可爱区域",
+        "可爱ちほー",
+        "可爱区域1",
+        "可爱1区域",
+        "可爱ちほー1",
+        "可爱1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 150004,
+      "isCollabo": false,
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11232,
+        11233,
+        11234,
+        11235
+      ],
+      "normalSongIds": [
+        11235
+      ],
+      "taskSongIds": [
+        11232,
+        11233,
+        11234
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:150005",
+      "kind": "chiho",
+      "cnName": "高天原区域",
+      "jpName": "高天原ちほー",
+      "aliases": [
+        "高天原区域1",
+        "高天原1区域",
+        "高天原ちほー1",
+        "高天原1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 150005,
+      "isCollabo": false,
+      "overworldKey": "god",
+      "songIds": [
+        11236,
+        11237,
+        11238
+      ],
+      "normalSongIds": [
+        11238
+      ],
+      "taskSongIds": [
+        11236,
+        11237
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:150053",
+      "kind": "chiho",
+      "cnName": "HaNaMiNa区域",
+      "jpName": "HaNaMiNaちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 150053,
+      "isCollabo": true,
+      "songIds": [
+        11239
+      ],
+      "normalSongIds": [
+        11239
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:150054",
+      "kind": "chiho",
+      "cnName": "HARDCORE TANO*C区域",
+      "jpName": "HARDCORE TANO*Cちほー",
+      "aliases": [
+        "HARDCORE TANO*C区域1",
+        "HARDCORE TANO*C1区域",
+        "HARDCORE TANO*Cちほー1",
+        "HARDCORE TANO*C1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 150054,
+      "isCollabo": true,
+      "seriesKey": "HARDCORE TANO*C",
+      "songIds": [
+        11287,
+        11288,
+        11290,
+        11291,
+        11292,
+        11293
+      ],
+      "normalSongIds": [
+        11287,
+        11288,
+        11290,
+        11291,
+        11292,
+        11293
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:150060",
+      "kind": "chiho",
+      "cnName": "オンゲキ区域3",
+      "jpName": "オンゲキちほー3",
+      "aliases": [
+        "オンゲキ3区域",
+        "オンゲキ3ちほー",
+        "音击区域3",
+        "音击3区域",
+        "音击ちほー3",
+        "音击3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 150060,
+      "isCollabo": true,
+      "seriesKey": "オンゲキ",
+      "songIds": [
+        11248
+      ],
+      "normalSongIds": [
+        11248
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:200001",
+      "kind": "chiho",
+      "cnName": "宇宙空间站区域",
+      "jpName": "宇宙すてーしょんちほー",
+      "aliases": [
+        "宇宙空间站ちほー",
+        "宇宙空间站区域1",
+        "宇宙空间站1区域",
+        "宇宙空间站ちほー1",
+        "宇宙空间站1ちほー",
+        "宇宙すてーしょん区域",
+        "宇宙すてーしょん区域1",
+        "宇宙すてーしょん1区域",
+        "宇宙すてーしょんちほー1",
+        "宇宙すてーしょん1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 200001,
+      "isCollabo": false,
+      "seriesKey": "宇宙空间站",
+      "overworldKey": "beginning",
+      "songIds": [
+        11296,
+        11297,
+        11298,
+        11299
+      ],
+      "normalSongIds": [
+        11299
+      ],
+      "taskSongIds": [
+        11296,
+        11297,
+        11298
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:200002",
+      "kind": "chiho",
+      "cnName": "天界区域4",
+      "jpName": "天界ちほー4",
+      "aliases": [
+        "天界4区域",
+        "天界4ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 200002,
+      "isCollabo": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "songIds": [
+        11301,
+        11302,
+        11303
+      ],
+      "normalSongIds": [
+        11302
+      ],
+      "taskSongIds": [
+        11301,
+        11303
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:200003",
+      "kind": "chiho",
+      "cnName": "大都会区域4",
+      "jpName": "メトロポリスちほー4",
+      "aliases": [
+        "大都会4区域",
+        "大都会ちほー4",
+        "大都会4ちほー",
+        "メトロポリス区域4",
+        "メトロポリス4区域",
+        "メトロポリス4ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 200003,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11304,
+        11305,
+        11306,
+        11307
+      ],
+      "normalSongIds": [
+        11307
+      ],
+      "taskSongIds": [
+        11304,
+        11305,
+        11306
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:200004",
+      "kind": "chiho",
+      "cnName": "7sRef区域",
+      "jpName": "7sRefちほー",
+      "aliases": [
+        "7sRef区域1",
+        "7sRef1区域",
+        "7sRefちほー1",
+        "7sRef1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 200004,
+      "isCollabo": false,
+      "seriesKey": "7sRef",
+      "overworldKey": "prism",
+      "songIds": [
+        11308,
+        11309,
+        11310,
+        11311
+      ],
+      "normalSongIds": [
+        11311
+      ],
+      "taskSongIds": [
+        11308,
+        11309,
+        11310
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:200053",
+      "kind": "chiho",
+      "cnName": "cosMo@暴走P区域",
+      "jpName": "cosMo@暴走Pちほー",
+      "aliases": [
+        "cosMo@暴走P区域1",
+        "cosMo@暴走P1区域",
+        "cosMo@暴走Pちほー1",
+        "cosMo@暴走P1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 200053,
+      "isCollabo": true,
+      "songIds": [
+        11328
+      ],
+      "normalSongIds": [
+        11328
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:200062",
+      "kind": "chiho",
+      "cnName": "オンゲキ区域4",
+      "jpName": "オンゲキちほー4",
+      "aliases": [
+        "オンゲキ4区域",
+        "オンゲキ4ちほー",
+        "音击区域4",
+        "音击4区域",
+        "音击ちほー4",
+        "音击4ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 200062,
+      "isCollabo": true,
+      "seriesKey": "オンゲキ",
+      "songIds": [
+        11314,
+        11315
+      ],
+      "normalSongIds": [
+        11314,
+        11315
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:200063",
+      "kind": "chiho",
+      "cnName": "舞ヶ原シンセ研究会区域",
+      "jpName": "舞ヶ原シンセ研究会ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 200063,
+      "isCollabo": true,
+      "songIds": [
+        11317
+      ],
+      "normalSongIds": [
+        11317
+      ],
+      "taskSongIds": [],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:250001",
+      "kind": "chiho",
+      "cnName": "宇宙空间站区域2",
+      "jpName": "宇宙すてーしょんちほー2",
+      "aliases": [
+        "宇宙空间站2区域",
+        "宇宙空间站ちほー2",
+        "宇宙空间站2ちほー",
+        "宇宙すてーしょん区域2",
+        "宇宙すてーしょん2区域",
+        "宇宙すてーしょん2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 250001,
+      "isCollabo": false,
+      "seriesKey": "宇宙空间站",
+      "overworldKey": "beginning",
+      "songIds": [
+        11375,
+        11376,
+        11377,
+        11378
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11375,
+        11376,
+        11377
+      ],
+      "challengeSongIds": [
+        11378
+      ]
+    },
+    {
+      "id": "chiho:250002",
+      "kind": "chiho",
+      "cnName": "大都会区域5",
+      "jpName": "メトロポリスちほー5",
+      "aliases": [
+        "大都会5区域",
+        "大都会ちほー5",
+        "大都会5ちほー",
+        "メトロポリス区域5",
+        "メトロポリス5区域",
+        "メトロポリス5ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 250002,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11382,
+        11383,
+        11384,
+        11385
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11382,
+        11383,
+        11384
+      ],
+      "challengeSongIds": [
+        11385
+      ]
+    },
+    {
+      "id": "chiho:250003",
+      "kind": "chiho",
+      "cnName": "天界区域5",
+      "jpName": "天界ちほー5",
+      "aliases": [
+        "天界5区域",
+        "天界5ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 250003,
+      "isCollabo": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "songIds": [
+        11386,
+        11387,
+        11388,
+        11389
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11386,
+        11387,
+        11388
+      ],
+      "challengeSongIds": [
+        11389
+      ]
+    },
+    {
+      "id": "chiho:250004",
+      "kind": "chiho",
+      "cnName": "7sRef区域2",
+      "jpName": "7sRefちほー2",
+      "aliases": [
+        "7sRef2区域",
+        "7sRef2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 250004,
+      "isCollabo": false,
+      "seriesKey": "7sRef",
+      "overworldKey": "prism",
+      "songIds": [
+        11392,
+        11393,
+        11394,
+        11395
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11392,
+        11393,
+        11395
+      ],
+      "challengeSongIds": [
+        11394
+      ]
+    },
+    {
+      "id": "chiho:250006",
+      "kind": "chiho",
+      "cnName": "BLACK ROSE区域6",
+      "jpName": "BLACK ROSEちほー6",
+      "aliases": [
+        "BLACK ROSE6区域",
+        "BLACK ROSE6ちほー",
+        "黑蔷薇区域6",
+        "黑蔷薇6区域",
+        "黑蔷薇ちほー6",
+        "黑蔷薇6ちほー",
+        "黒薔薇区域6",
+        "黒薔薇6区域",
+        "黒薔薇ちほー6",
+        "黒薔薇6ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 250006,
+      "isCollabo": false,
+      "seriesKey": "BLACK ROSE",
+      "overworldKey": "black_rose",
+      "songIds": [
+        11380,
+        11381
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11380,
+        11381
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:250007",
+      "kind": "chiho",
+      "cnName": "10周年纪念区域",
+      "jpName": "10周年記念ちほー",
+      "aliases": [
+        "10周年纪念ちほー",
+        "10周年纪念区域1",
+        "10周年纪念1区域",
+        "10周年纪念ちほー1",
+        "10周年纪念1ちほー",
+        "10周年記念区域",
+        "10周年記念区域1",
+        "10周年記念1区域",
+        "10周年記念ちほー1",
+        "10周年記念1ちほー",
+        "10周年区域",
+        "10周年ちほー",
+        "10周年区域1",
+        "10周年1区域",
+        "10周年ちほー1",
+        "10周年1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 250007,
+      "isCollabo": false,
+      "seriesKey": "10周年纪念",
+      "songIds": [
+        25,
+        159,
+        229,
+        241,
+        242,
+        351,
+        472,
+        529,
+        561,
+        614,
+        674,
+        737,
+        835,
+        11003,
+        11095,
+        11152,
+        11224,
+        11390,
+        11391
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        25,
+        159,
+        229,
+        241,
+        242,
+        351,
+        472,
+        529,
+        561,
+        614,
+        674,
+        737,
+        835,
+        11003,
+        11095,
+        11152,
+        11224,
+        11390
+      ],
+      "challengeSongIds": [
+        11391
+      ]
+    },
+    {
+      "id": "chiho:250054",
+      "kind": "chiho",
+      "cnName": "Diverse System区域",
+      "jpName": "Diverse Systemちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 250054,
+      "isCollabo": true,
+      "songIds": [
+        11424,
+        11425,
+        11426,
+        11429
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11424,
+        11425,
+        11426
+      ],
+      "challengeSongIds": [
+        11429
+      ]
+    },
+    {
+      "id": "chiho:250058",
+      "kind": "chiho",
+      "cnName": "CHUNITHM区域",
+      "jpName": "CHUNITHMちほー",
+      "aliases": [
+        "CHUNITHM区域1",
+        "CHUNITHM1区域",
+        "CHUNITHMちほー1",
+        "CHUNITHM1ちほー",
+        "中二节奏区域",
+        "中二节奏ちほー",
+        "中二节奏区域1",
+        "中二节奏1区域",
+        "中二节奏ちほー1",
+        "中二节奏1ちほー",
+        "中二区域",
+        "中二ちほー",
+        "中二区域1",
+        "中二1区域",
+        "中二ちほー1",
+        "中二1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 250058,
+      "isCollabo": true,
+      "seriesKey": "CHUNITHM",
+      "songIds": [
+        11400,
+        11401
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11400,
+        11401
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:250059",
+      "kind": "chiho",
+      "cnName": "すりぃ区域",
+      "jpName": "すりぃちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 250059,
+      "isCollabo": true,
+      "songIds": [
+        11132,
+        11325,
+        11365,
+        11439,
+        11447,
+        11449
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11132,
+        11325,
+        11365,
+        11439,
+        11447,
+        11449
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:250060",
+      "kind": "chiho",
+      "cnName": "オンゲキ区域5",
+      "jpName": "オンゲキちほー5",
+      "aliases": [
+        "オンゲキ5区域",
+        "オンゲキ5ちほー",
+        "音击区域5",
+        "音击5区域",
+        "音击ちほー5",
+        "音击5ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 250060,
+      "isCollabo": true,
+      "seriesKey": "オンゲキ",
+      "songIds": [
+        11402,
+        11404,
+        11405,
+        11451
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11402,
+        11404,
+        11405,
+        11451
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300001",
+      "kind": "chiho",
+      "cnName": "欢乐节日区域",
+      "jpName": "ハピフェスちほー",
+      "aliases": [
+        "欢乐节日ちほー",
+        "欢乐节日区域1",
+        "欢乐节日1区域",
+        "欢乐节日ちほー1",
+        "欢乐节日1ちほー",
+        "ハピフェス区域",
+        "ハピフェス区域1",
+        "ハピフェス1区域",
+        "ハピフェスちほー1",
+        "ハピフェス1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300001,
+      "isCollabo": false,
+      "seriesKey": "欢乐节日",
+      "overworldKey": "beginning",
+      "songIds": [
+        11452,
+        11453,
+        11454,
+        11455
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11452,
+        11453,
+        11454
+      ],
+      "challengeSongIds": [
+        11455
+      ]
+    },
+    {
+      "id": "chiho:300002",
+      "kind": "chiho",
+      "cnName": "大都会区域6",
+      "jpName": "メトロポリスちほー6",
+      "aliases": [
+        "大都会6区域",
+        "大都会ちほー6",
+        "大都会6ちほー",
+        "メトロポリス区域6",
+        "メトロポリス6区域",
+        "メトロポリス6ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300002,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11459,
+        11460,
+        11461,
+        11462
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11459,
+        11460,
+        11461
+      ],
+      "challengeSongIds": [
+        11462
+      ]
+    },
+    {
+      "id": "chiho:300003",
+      "kind": "chiho",
+      "cnName": "天空街区域3",
+      "jpName": "スカイストリートちほー3",
+      "aliases": [
+        "天空街3区域",
+        "天空街ちほー3",
+        "天空街3ちほー",
+        "スカイストリート区域3",
+        "スカイストリート3区域",
+        "スカイストリート3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300003,
+      "isCollabo": false,
+      "seriesKey": "天空街",
+      "overworldKey": "youth",
+      "songIds": [
+        11463,
+        11464,
+        11465,
+        11466
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11463,
+        11464,
+        11465
+      ],
+      "challengeSongIds": [
+        11466
+      ]
+    },
+    {
+      "id": "chiho:300004",
+      "kind": "chiho",
+      "cnName": "天界区域6",
+      "jpName": "天界ちほー6",
+      "aliases": [
+        "天界6区域",
+        "天界6ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300004,
+      "isCollabo": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "songIds": [
+        11467,
+        11468,
+        11469,
+        11470
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11467,
+        11468,
+        11469
+      ],
+      "challengeSongIds": [
+        11470
+      ]
+    },
+    {
+      "id": "chiho:300006",
+      "kind": "chiho",
+      "cnName": "BLACK ROSE区域7",
+      "jpName": "BLACK ROSEちほー7",
+      "aliases": [
+        "BLACK ROSE7区域",
+        "BLACK ROSE7ちほー",
+        "黑蔷薇区域7",
+        "黑蔷薇7区域",
+        "黑蔷薇ちほー7",
+        "黑蔷薇7ちほー",
+        "黒薔薇区域7",
+        "黒薔薇7区域",
+        "黒薔薇ちほー7",
+        "黒薔薇7ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300006,
+      "isCollabo": false,
+      "seriesKey": "BLACK ROSE",
+      "overworldKey": "black_rose",
+      "songIds": [
+        11456
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11456
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300052",
+      "kind": "chiho",
+      "cnName": "DECO*27区域",
+      "jpName": "DECO*27ちほー",
+      "aliases": [
+        "DECO*27区域1",
+        "DECO*271区域",
+        "DECO*27ちほー1",
+        "DECO*271ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300052,
+      "isCollabo": true,
+      "seriesKey": "DECO*27",
+      "songIds": [
+        10190,
+        11481,
+        11482
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        10190,
+        11481,
+        11482
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300054",
+      "kind": "chiho",
+      "cnName": "東方Project×オンゲキ区域",
+      "jpName": "東方Project×オンゲキちほー",
+      "aliases": [
+        "东方Project×音击区域",
+        "东方Project×音击ちほー",
+        "东方Project×オンゲキ区域",
+        "东方Project×オンゲキちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300054,
+      "isCollabo": true,
+      "songIds": [
+        11473,
+        11474,
+        11475,
+        11495,
+        11496
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11473,
+        11474,
+        11475,
+        11495,
+        11496
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300055",
+      "kind": "chiho",
+      "cnName": "さなちゃんねる区域",
+      "jpName": "さなちゃんねるちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 300055,
+      "isCollabo": true,
+      "songIds": [
+        11498
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11498
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300057",
+      "kind": "chiho",
+      "cnName": "樋口楓区域",
+      "jpName": "樋口楓ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 300057,
+      "isCollabo": true,
+      "songIds": [
+        11503
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11503
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300058",
+      "kind": "chiho",
+      "cnName": "電音部区域",
+      "jpName": "電音部ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 300058,
+      "isCollabo": true,
+      "songIds": [
+        11506,
+        11507
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11506,
+        11507
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300059",
+      "kind": "chiho",
+      "cnName": "CHUNITHM区域2",
+      "jpName": "CHUNITHMちほー2",
+      "aliases": [
+        "CHUNITHM2区域",
+        "CHUNITHM2ちほー",
+        "中二节奏区域2",
+        "中二节奏2区域",
+        "中二节奏ちほー2",
+        "中二节奏2ちほー",
+        "中二区域2",
+        "中二2区域",
+        "中二ちほー2",
+        "中二2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300059,
+      "isCollabo": true,
+      "seriesKey": "CHUNITHM",
+      "songIds": [
+        603,
+        627,
+        719,
+        11477,
+        11478,
+        11479
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        603,
+        627,
+        719,
+        11477,
+        11478,
+        11479
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300060",
+      "kind": "chiho",
+      "cnName": "syudou区域",
+      "jpName": "syudouちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 300060,
+      "isCollabo": true,
+      "songIds": [
+        11105,
+        11121,
+        11510,
+        11511
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11105,
+        11121,
+        11510,
+        11511
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:300061",
+      "kind": "chiho",
+      "cnName": "Arcaea区域2",
+      "jpName": "Arcaeaちほー2",
+      "aliases": [
+        "Arcaea2区域",
+        "Arcaea2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 300061,
+      "isCollabo": true,
+      "seriesKey": "Arcaea",
+      "songIds": [
+        11514,
+        11516,
+        11517,
+        11524
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11514,
+        11516,
+        11517,
+        11524
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350001",
+      "kind": "chiho",
+      "cnName": "欢乐节日区域2",
+      "jpName": "ハピフェスちほー2",
+      "aliases": [
+        "欢乐节日2区域",
+        "欢乐节日ちほー2",
+        "欢乐节日2ちほー",
+        "ハピフェス区域2",
+        "ハピフェス2区域",
+        "ハピフェス2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350001,
+      "isCollabo": false,
+      "seriesKey": "欢乐节日",
+      "overworldKey": "beginning",
+      "songIds": [
+        11526,
+        11527,
+        11528,
+        11529
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11526,
+        11527,
+        11528
+      ],
+      "challengeSongIds": [
+        11529
+      ]
+    },
+    {
+      "id": "chiho:350003",
+      "kind": "chiho",
+      "cnName": "天空街区域4",
+      "jpName": "スカイストリートちほー4",
+      "aliases": [
+        "天空街4区域",
+        "天空街ちほー4",
+        "天空街4ちほー",
+        "スカイストリート区域4",
+        "スカイストリート4区域",
+        "スカイストリート4ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350003,
+      "isCollabo": false,
+      "seriesKey": "天空街",
+      "overworldKey": "youth",
+      "songIds": [
+        11538,
+        11539,
+        11540,
+        11541
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11538,
+        11539,
+        11541
+      ],
+      "challengeSongIds": [
+        11540
+      ]
+    },
+    {
+      "id": "chiho:350004",
+      "kind": "chiho",
+      "cnName": "龙之区域2",
+      "jpName": "ドラゴンちほー2",
+      "aliases": [
+        "龙之2区域",
+        "龙之ちほー2",
+        "龙之2ちほー",
+        "ドラゴン区域2",
+        "ドラゴン2区域",
+        "ドラゴン2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350004,
+      "isCollabo": false,
+      "seriesKey": "龙之",
+      "overworldKey": "world_tree",
+      "songIds": [
+        11545,
+        11546,
+        11547,
+        11548
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11545,
+        11546,
+        11547
+      ],
+      "challengeSongIds": [
+        11548
+      ]
+    },
+    {
+      "id": "chiho:350006",
+      "kind": "chiho",
+      "cnName": "BLACK ROSE区域8",
+      "jpName": "BLACK ROSEちほー8",
+      "aliases": [
+        "BLACK ROSE8区域",
+        "BLACK ROSE8ちほー",
+        "黑蔷薇区域8",
+        "黑蔷薇8区域",
+        "黑蔷薇ちほー8",
+        "黑蔷薇8ちほー",
+        "黒薔薇区域8",
+        "黒薔薇8区域",
+        "黒薔薇ちほー8",
+        "黒薔薇8ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350006,
+      "isCollabo": false,
+      "seriesKey": "BLACK ROSE",
+      "overworldKey": "black_rose",
+      "songIds": [
+        11532,
+        11533
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11532,
+        11533
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350007",
+      "kind": "chiho",
+      "cnName": "10周年纪念区域2",
+      "jpName": "10周年記念ちほー2",
+      "aliases": [
+        "10周年纪念2区域",
+        "10周年纪念ちほー2",
+        "10周年纪念2ちほー",
+        "10周年記念区域2",
+        "10周年記念2区域",
+        "10周年記念2ちほー",
+        "10周年区域2",
+        "10周年2区域",
+        "10周年ちほー2",
+        "10周年2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350007,
+      "isCollabo": false,
+      "seriesKey": "10周年纪念",
+      "songIds": [
+        11542,
+        11543,
+        11544
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11542,
+        11543
+      ],
+      "challengeSongIds": [
+        11544
+      ]
+    },
+    {
+      "id": "chiho:350051",
+      "kind": "chiho",
+      "cnName": "ヒメヒナ区域",
+      "jpName": "ヒメヒナちほー",
+      "aliases": [
+        "ヒメヒナ区域1",
+        "ヒメヒナ1区域",
+        "ヒメヒナちほー1",
+        "ヒメヒナ1ちほー",
+        "HIMEHINA区域",
+        "HIMEHINAちほー",
+        "HIMEHINA区域1",
+        "HIMEHINA1区域",
+        "HIMEHINAちほー1",
+        "HIMEHINA1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350051,
+      "isCollabo": true,
+      "songIds": [
+        11555,
+        11556,
+        11557
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11555,
+        11556,
+        11557
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350052",
+      "kind": "chiho",
+      "cnName": "ピノキオピー区域",
+      "jpName": "ピノキオピーちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 350052,
+      "isCollabo": true,
+      "songIds": [
+        448,
+        11274,
+        11558,
+        11559
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        448,
+        11274,
+        11558,
+        11559
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350053",
+      "kind": "chiho",
+      "cnName": "Muse Dash区域",
+      "jpName": "Muse Dashちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 350053,
+      "isCollabo": true,
+      "songIds": [
+        11571,
+        11572,
+        11573,
+        11574,
+        11575,
+        11576
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11571,
+        11572,
+        11573,
+        11574,
+        11575,
+        11576
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350054",
+      "kind": "chiho",
+      "cnName": "東方Project×イロドリミドリ区域",
+      "jpName": "東方Project×イロドリミドリちほー",
+      "aliases": [
+        "东方Project×彩绿区域",
+        "东方Project×彩绿ちほー",
+        "东方Project×イロドリミドリ区域",
+        "东方Project×イロドリミドリちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350054,
+      "isCollabo": true,
+      "songIds": [
+        11603,
+        11604,
+        11605
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11603,
+        11604,
+        11605
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350055",
+      "kind": "chiho",
+      "cnName": "MEGAREX区域",
+      "jpName": "MEGAREXちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 350055,
+      "isCollabo": true,
+      "songIds": [
+        11584,
+        11585,
+        11586,
+        11587,
+        11588,
+        11589
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11584,
+        11585,
+        11586,
+        11587,
+        11588,
+        11589
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350056",
+      "kind": "chiho",
+      "cnName": "からめる区域2",
+      "jpName": "からめるちほー2",
+      "aliases": [
+        "からめる2区域",
+        "からめる2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350056,
+      "isCollabo": true,
+      "seriesKey": "からめる",
+      "songIds": [
+        10734,
+        11390,
+        11590,
+        11591
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        10734,
+        11390,
+        11590,
+        11591
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350057",
+      "kind": "chiho",
+      "cnName": "音楽的同位体　可不区域",
+      "jpName": "音楽的同位体　可不ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 350057,
+      "isCollabo": true,
+      "songIds": [
+        11592,
+        11593
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11592,
+        11593
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:350058",
+      "kind": "chiho",
+      "cnName": "オンゲキ区域6",
+      "jpName": "オンゲキちほー6",
+      "aliases": [
+        "オンゲキ6区域",
+        "オンゲキ6ちほー",
+        "音击区域6",
+        "音击6区域",
+        "音击ちほー6",
+        "音击6ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 350058,
+      "isCollabo": true,
+      "seriesKey": "オンゲキ",
+      "songIds": [
+        11551,
+        11552,
+        11554
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11551,
+        11552,
+        11554
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400001",
+      "kind": "chiho",
+      "cnName": "派对区域",
+      "jpName": "パーリィちほー",
+      "aliases": [
+        "派对ちほー",
+        "派对区域1",
+        "派对1区域",
+        "派对ちほー1",
+        "派对1ちほー",
+        "パーリィ区域",
+        "パーリィ区域1",
+        "パーリィ1区域",
+        "パーリィちほー1",
+        "パーリィ1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 400001,
+      "isCollabo": false,
+      "seriesKey": "派对",
+      "overworldKey": "beginning",
+      "songIds": [
+        11608,
+        11609,
+        11610,
+        11611
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11608,
+        11609,
+        11610
+      ],
+      "challengeSongIds": [
+        11611
+      ]
+    },
+    {
+      "id": "chiho:400002",
+      "kind": "chiho",
+      "cnName": "大都会区域7",
+      "jpName": "メトロポリスちほー7",
+      "aliases": [
+        "大都会7区域",
+        "大都会ちほー7",
+        "大都会7ちほー",
+        "メトロポリス区域7",
+        "メトロポリス7区域",
+        "メトロポリス7ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 400002,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11615,
+        11616,
+        11617,
+        11618
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11615,
+        11616,
+        11617
+      ],
+      "challengeSongIds": [
+        11618
+      ]
+    },
+    {
+      "id": "chiho:400003",
+      "kind": "chiho",
+      "cnName": "天空街区域5",
+      "jpName": "スカイストリートちほー5",
+      "aliases": [
+        "天空街5区域",
+        "天空街ちほー5",
+        "天空街5ちほー",
+        "スカイストリート区域5",
+        "スカイストリート5区域",
+        "スカイストリート5ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 400003,
+      "isCollabo": false,
+      "seriesKey": "天空街",
+      "overworldKey": "youth",
+      "songIds": [
+        11620,
+        11621,
+        11622,
+        11623
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11620,
+        11622,
+        11623
+      ],
+      "challengeSongIds": [
+        11621
+      ]
+    },
+    {
+      "id": "chiho:400004",
+      "kind": "chiho",
+      "cnName": "7sRef区域3",
+      "jpName": "7sRefちほー3",
+      "aliases": [
+        "7sRef3区域",
+        "7sRef3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 400004,
+      "isCollabo": false,
+      "seriesKey": "7sRef",
+      "overworldKey": "prism",
+      "songIds": [
+        11534,
+        11535,
+        11536,
+        11537
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11534,
+        11535,
+        11536
+      ],
+      "challengeSongIds": [
+        11537
+      ]
+    },
+    {
+      "id": "chiho:400006",
+      "kind": "chiho",
+      "cnName": "BLACK ROSE区域9",
+      "jpName": "BLACK ROSEちほー9",
+      "aliases": [
+        "BLACK ROSE9区域",
+        "BLACK ROSE9ちほー",
+        "黑蔷薇区域9",
+        "黑蔷薇9区域",
+        "黑蔷薇ちほー9",
+        "黑蔷薇9ちほー",
+        "黒薔薇区域9",
+        "黒薔薇9区域",
+        "黒薔薇ちほー9",
+        "黒薔薇9ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 400006,
+      "isCollabo": false,
+      "seriesKey": "BLACK ROSE",
+      "overworldKey": "black_rose",
+      "songIds": [
+        11613,
+        11614
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11613,
+        11614
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400051",
+      "kind": "chiho",
+      "cnName": "いよわ区域",
+      "jpName": "いよわちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 400051,
+      "isCollabo": true,
+      "songIds": [
+        11512,
+        11629,
+        11630,
+        11631
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11512,
+        11629,
+        11630,
+        11631
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400052",
+      "kind": "chiho",
+      "cnName": "グルーヴコースター区域",
+      "jpName": "グルーヴコースターちほー",
+      "aliases": [
+        "グルーヴコースター区域1",
+        "グルーヴコースター1区域",
+        "グルーヴコースターちほー1",
+        "グルーヴコースター1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 400052,
+      "isCollabo": true,
+      "seriesKey": "グルーヴコースター",
+      "songIds": [
+        390,
+        11632,
+        11633,
+        11664
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        390,
+        11632,
+        11633,
+        11664
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400053",
+      "kind": "chiho",
+      "cnName": "ヘブンバーンズレッド区域",
+      "jpName": "ヘブンバーンズレッドちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 400053,
+      "isCollabo": true,
+      "songIds": [
+        11639
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11639
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400054",
+      "kind": "chiho",
+      "cnName": "WACCA区域",
+      "jpName": "WACCAちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 400054,
+      "isCollabo": true,
+      "songIds": [
+        11565,
+        11566,
+        11640,
+        11641,
+        11642,
+        11643
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11565,
+        11566,
+        11640,
+        11641,
+        11642,
+        11643
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400056",
+      "kind": "chiho",
+      "cnName": "sasakure.UK区域",
+      "jpName": "sasakure.UKちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 400056,
+      "isCollabo": true,
+      "songIds": [
+        836,
+        10185,
+        11645,
+        11668
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        836,
+        10185,
+        11645,
+        11668
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400057",
+      "kind": "chiho",
+      "cnName": "TJ.hangneil区域",
+      "jpName": "TJ.hangneilちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 400057,
+      "isCollabo": true,
+      "songIds": [
+        11646,
+        11647
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11647
+      ],
+      "challengeSongIds": [
+        11646
+      ]
+    },
+    {
+      "id": "chiho:400058",
+      "kind": "chiho",
+      "cnName": "月面区域",
+      "jpName": "月面ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 400058,
+      "isCollabo": true,
+      "songIds": [
+        11648
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11648
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400059",
+      "kind": "chiho",
+      "cnName": "裏 月面区域",
+      "jpName": "裏 月面ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 400059,
+      "isCollabo": true,
+      "songIds": [
+        11661,
+        11662
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [],
+      "challengeSongIds": [
+        11661,
+        11662
+      ]
+    },
+    {
+      "id": "chiho:400061",
+      "kind": "chiho",
+      "cnName": "東北ずん子区域",
+      "jpName": "東北ずん子ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 400061,
+      "isCollabo": true,
+      "songIds": [
+        11650,
+        11651
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11650,
+        11651
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:400062",
+      "kind": "chiho",
+      "cnName": "CHUNITHM区域3",
+      "jpName": "CHUNITHMちほー3",
+      "aliases": [
+        "CHUNITHM3区域",
+        "CHUNITHM3ちほー",
+        "中二节奏区域3",
+        "中二节奏3区域",
+        "中二节奏ちほー3",
+        "中二节奏3ちほー",
+        "中二区域3",
+        "中二3区域",
+        "中二ちほー3",
+        "中二3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 400062,
+      "isCollabo": true,
+      "seriesKey": "CHUNITHM",
+      "songIds": [
+        736,
+        11443,
+        11471,
+        11626,
+        11628
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        736,
+        11443,
+        11471,
+        11626,
+        11628
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:450001",
+      "kind": "chiho",
+      "cnName": "派对区域2",
+      "jpName": "パーリィちほー2",
+      "aliases": [
+        "派对2区域",
+        "派对ちほー2",
+        "派对2ちほー",
+        "パーリィ区域2",
+        "パーリィ2区域",
+        "パーリィ2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 450001,
+      "isCollabo": false,
+      "seriesKey": "派对",
+      "overworldKey": "beginning",
+      "songIds": [
+        11669,
+        11670,
+        11671,
+        11672
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11669,
+        11670,
+        11671
+      ],
+      "challengeSongIds": [
+        11672
+      ]
+    },
+    {
+      "id": "chiho:450002",
+      "kind": "chiho",
+      "cnName": "大都会区域8",
+      "jpName": "メトロポリスちほー8",
+      "aliases": [
+        "大都会8区域",
+        "大都会ちほー8",
+        "大都会8ちほー",
+        "メトロポリス区域8",
+        "メトロポリス8区域",
+        "メトロポリス8ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 450002,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11674,
+        11675,
+        11676,
+        11677
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11674,
+        11675,
+        11676
+      ],
+      "challengeSongIds": [
+        11677
+      ]
+    },
+    {
+      "id": "chiho:450051",
+      "kind": "chiho",
+      "cnName": "NEEDY GIRL OVERDOSE区域",
+      "jpName": "NEEDY GIRL OVERDOSEちほー",
+      "aliases": [
+        "NEEDY GIRL OVERDOSE区域1",
+        "NEEDY GIRL OVERDOSE1区域",
+        "NEEDY GIRL OVERDOSEちほー1",
+        "NEEDY GIRL OVERDOSE1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 450051,
+      "isCollabo": true,
+      "seriesKey": "NEEDY GIRL OVERDOSE",
+      "songIds": [
+        11568,
+        11692
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11568,
+        11692
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:450052",
+      "kind": "chiho",
+      "cnName": "花譜区域",
+      "jpName": "花譜ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 450052,
+      "isCollabo": true,
+      "songIds": [
+        11693
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11693
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:450053",
+      "kind": "chiho",
+      "cnName": "ゆこぴ区域",
+      "jpName": "ゆこぴちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 450053,
+      "isCollabo": true,
+      "songIds": [
+        11694,
+        11695
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11694,
+        11695
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:450054",
+      "kind": "chiho",
+      "cnName": "グルーヴコースター区域2",
+      "jpName": "グルーヴコースターちほー2",
+      "aliases": [
+        "グルーヴコースター2区域",
+        "グルーヴコースター2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 450054,
+      "seriesKey": "グルーヴコースター",
+      "songIds": [
+        11705,
+        11706,
+        11707
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11705,
+        11706,
+        11707
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:450056",
+      "kind": "chiho",
+      "cnName": "にじさんじのB級バラエティ（仮）区域",
+      "jpName": "にじさんじのB級バラエティ（仮）ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "mapId": 450056,
+      "songIds": [
+        11712
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11712
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:450059",
+      "kind": "chiho",
+      "cnName": "＃コンパス区域2",
+      "jpName": "＃コンパスちほー2",
+      "aliases": [
+        "＃コンパス2区域",
+        "＃コンパス2ちほー",
+        "#コンパス区域2",
+        "#コンパス2区域",
+        "#コンパスちほー2",
+        "#コンパス2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 450059,
+      "seriesKey": "＃コンパス",
+      "songIds": [
+        11727,
+        11728,
+        11729
+      ],
+      "normalSongIds": [],
+      "taskSongIds": [
+        11727,
+        11728,
+        11729
+      ],
+      "challengeSongIds": []
+    },
+    {
+      "id": "chiho:600001",
+      "kind": "chiho",
+      "cnName": "三色区域",
+      "jpName": "トリコロちほー",
+      "aliases": [
+        "三色ちほー",
+        "三色区域1",
+        "三色1区域",
+        "三色ちほー1",
+        "三色1ちほー",
+        "トリコロ区域",
+        "トリコロ区域1",
+        "トリコロ1区域",
+        "トリコロちほー1",
+        "トリコロ1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 600001,
+      "isCollabo": false,
+      "overworldKey": "beginning",
+      "songIds": [
+        11880,
+        11881,
+        11882
+      ]
+    },
+    {
+      "id": "chiho:600051",
+      "kind": "chiho",
+      "cnName": "蔚蓝档案区域",
+      "jpName": "ブルーアーカイブちほー",
+      "aliases": [
+        "ブルーアーカイブ区域",
+        "蔚蓝档案ちほー",
+        "蔚蓝档案区域1",
+        "蔚蓝档案1区域",
+        "蔚蓝档案ちほー1",
+        "蔚蓝档案1ちほー",
+        "ブルーアーカイブ区域1",
+        "ブルーアーカイブ1区域",
+        "ブルーアーカイブちほー1",
+        "ブルーアーカイブ1ちほー",
+        "碧蓝档案区域",
+        "碧蓝档案ちほー",
+        "碧蓝档案区域1",
+        "碧蓝档案1区域",
+        "碧蓝档案ちほー1",
+        "碧蓝档案1ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 600051,
+      "isCollabo": true,
+      "songIds": [
+        11906,
+        11907
+      ]
+    },
+    {
+      "id": "chiho:600052",
+      "kind": "chiho",
+      "cnName": "Kocchi no Kento区域",
+      "jpName": "こっちのけんとちほー",
+      "aliases": [
+        "こっちのけんと区域",
+        "Kocchi no Kentoちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 600052,
+      "isCollabo": true,
+      "songIds": [
+        11835,
+        11908,
+        11909
+      ]
+    },
+    {
+      "id": "chiho:600059",
+      "kind": "chiho",
+      "cnName": "范式：起源区域",
+      "jpName": "Paradigm: Rebootちほー",
+      "aliases": [
+        "Paradigm: Reboot区域",
+        "范式：起源ちほー",
+        "范式起源区域",
+        "范式起源ちほー"
+      ],
+      "allowSuffixFree": false,
+      "mapId": 600059,
+      "isCollabo": true,
+      "songIds": [
+        11944,
+        11945,
+        11946
+      ]
+    },
+    {
+      "id": "chiho:name:7sRef区域4",
+      "kind": "chiho",
+      "cnName": "7sRef区域4",
+      "jpName": "7sRefちほー4",
+      "aliases": [
+        "7sRef4区域",
+        "7sRef4ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "seriesKey": "7sRef",
+      "overworldKey": "prism",
+      "songIds": [
+        11815,
+        11816,
+        11817
+      ]
+    },
+    {
+      "id": "chiho:name:Arcaea区域3",
+      "kind": "chiho",
+      "cnName": "Arcaea区域3",
+      "jpName": "Arcaeaちほー3",
+      "aliases": [
+        "Arcaea3区域",
+        "Arcaea3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "Arcaea",
+      "songIds": [
+        11786,
+        11788,
+        11789
+      ]
+    },
+    {
+      "id": "chiho:name:BLACK ROSE区域10",
+      "kind": "chiho",
+      "cnName": "BLACK ROSE区域10",
+      "jpName": "BLACK ROSEちほー10",
+      "aliases": [
+        "BLACK ROSE10区域",
+        "BLACK ROSE10ちほー",
+        "黑蔷薇区域10",
+        "黑蔷薇10区域",
+        "黑蔷薇ちほー10",
+        "黑蔷薇10ちほー",
+        "黒薔薇区域10",
+        "黒薔薇10区域",
+        "黒薔薇ちほー10",
+        "黒薔薇10ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "seriesKey": "BLACK ROSE",
+      "overworldKey": "black_rose",
+      "songIds": [
+        11747,
+        11748
+      ]
+    },
+    {
+      "id": "chiho:name:CHUNITHM区域4",
+      "kind": "chiho",
+      "cnName": "CHUNITHM区域4",
+      "jpName": "CHUNITHMちほー4",
+      "aliases": [
+        "CHUNITHM4区域",
+        "CHUNITHM4ちほー",
+        "中二节奏区域4",
+        "中二节奏4区域",
+        "中二节奏ちほー4",
+        "中二节奏4ちほー",
+        "中二区域4",
+        "中二4区域",
+        "中二ちほー4",
+        "中二4ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "CHUNITHM",
+      "songIds": [
+        11733,
+        11754,
+        11824,
+        11825,
+        11828,
+        11829
+      ]
+    },
+    {
+      "id": "chiho:name:DECO*27区域2",
+      "kind": "chiho",
+      "cnName": "DECO*27区域2",
+      "jpName": "DECO*27ちほー2",
+      "aliases": [
+        "DECO*272区域",
+        "DECO*272ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "DECO*27",
+      "songIds": [
+        11697,
+        11767,
+        11850,
+        11851
+      ]
+    },
+    {
+      "id": "chiho:name:HARDCORE TANO*C区域2",
+      "kind": "chiho",
+      "cnName": "HARDCORE TANO*C区域2",
+      "jpName": "HARDCORE TANO*Cちほー2",
+      "aliases": [
+        "HARDCORE TANO*C2区域",
+        "HARDCORE TANO*C2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "HARDCORE TANO*C",
+      "songIds": [
+        11722,
+        11723,
+        11724,
+        11725,
+        11726
+      ]
+    },
+    {
+      "id": "chiho:name:MonsterZ MATE区域",
+      "kind": "chiho",
+      "cnName": "MonsterZ MATE区域",
+      "jpName": "MonsterZ MATEちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11774
+      ]
+    },
+    {
+      "id": "chiho:name:NEEDY GIRL OVERDOSE区域2",
+      "kind": "chiho",
+      "cnName": "NEEDY GIRL OVERDOSE区域2",
+      "jpName": "NEEDY GIRL OVERDOSEちほー2",
+      "aliases": [
+        "NEEDY GIRL OVERDOSE2区域",
+        "NEEDY GIRL OVERDOSE2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "NEEDY GIRL OVERDOSE",
+      "songIds": [
+        11831,
+        11832
+      ]
+    },
+    {
+      "id": "chiho:name:Phigros区域",
+      "kind": "chiho",
+      "cnName": "Phigros区域",
+      "jpName": "Phigrosちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11874,
+        11875,
+        11876,
+        11877
+      ]
+    },
+    {
+      "id": "chiho:name:おめがシスターズ区域",
+      "kind": "chiho",
+      "cnName": "おめがシスターズ区域",
+      "jpName": "おめがシスターズちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11775
+      ]
+    },
+    {
+      "id": "chiho:name:かいりきベア区域2",
+      "kind": "chiho",
+      "cnName": "かいりきベア区域2",
+      "jpName": "かいりきベアちほー2",
+      "aliases": [
+        "かいりきベア2区域",
+        "かいりきベア2ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11637,
+        11761,
+        11763
+      ]
+    },
+    {
+      "id": "chiho:name:ななひら区域",
+      "kind": "chiho",
+      "cnName": "ななひら区域",
+      "jpName": "ななひらちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11798,
+        11799,
+        11800
+      ]
+    },
+    {
+      "id": "chiho:name:オンゲキ区域7",
+      "kind": "chiho",
+      "cnName": "オンゲキ区域7",
+      "jpName": "オンゲキちほー7",
+      "aliases": [
+        "オンゲキ7区域",
+        "オンゲキ7ちほー",
+        "音击区域7",
+        "音击7区域",
+        "音击ちほー7",
+        "音击7ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "オンゲキ",
+      "songIds": [
+        11688,
+        11689,
+        11691
+      ]
+    },
+    {
+      "id": "chiho:name:オンゲキ区域8",
+      "kind": "chiho",
+      "cnName": "オンゲキ区域8",
+      "jpName": "オンゲキちほー8",
+      "aliases": [
+        "オンゲキ8区域",
+        "オンゲキ8ちほー",
+        "音击区域8",
+        "音击8区域",
+        "音击ちほー8",
+        "音击8ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "オンゲキ",
+      "songIds": [
+        11757,
+        11758,
+        11759
+      ]
+    },
+    {
+      "id": "chiho:name:ビートまりお区域",
+      "kind": "chiho",
+      "cnName": "ビートまりお区域",
+      "jpName": "ビートまりおちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11853,
+        11854,
+        11855
+      ]
+    },
+    {
+      "id": "chiho:name:プロジェクトセカイ区域3",
+      "kind": "chiho",
+      "cnName": "プロジェクトセカイ区域3",
+      "jpName": "プロジェクトセカイちほー3",
+      "aliases": [
+        "プロジェクトセカイ3区域",
+        "プロジェクトセカイ3ちほー",
+        "世界计划区域3",
+        "世界计划3区域",
+        "世界计划ちほー3",
+        "世界计划3ちほー",
+        "PJSK区域3",
+        "PJSK3区域",
+        "PJSKちほー3",
+        "PJSK3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "プロジェクトセカイ",
+      "songIds": [
+        11492,
+        11493,
+        11494
+      ]
+    },
+    {
+      "id": "chiho:name:プロジェクトセカイ区域4",
+      "kind": "chiho",
+      "cnName": "プロジェクトセカイ区域4",
+      "jpName": "プロジェクトセカイちほー4",
+      "aliases": [
+        "プロジェクトセカイ4区域",
+        "プロジェクトセカイ4ちほー",
+        "世界计划区域4",
+        "世界计划4区域",
+        "世界计划ちほー4",
+        "世界计划4ちほー",
+        "PJSK区域4",
+        "PJSK4区域",
+        "PJSKちほー4",
+        "PJSK4ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "seriesKey": "プロジェクトセカイ",
+      "songIds": [
+        11665,
+        11666,
+        11667
+      ]
+    },
+    {
+      "id": "chiho:name:ワールドダイスター 夢のステラリウム区域",
+      "kind": "chiho",
+      "cnName": "ワールドダイスター 夢のステラリウム区域",
+      "jpName": "ワールドダイスター 夢のステラリウムちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11778,
+        11779
+      ]
+    },
+    {
+      "id": "chiho:name:七彩区域",
+      "kind": "chiho",
+      "cnName": "七彩区域",
+      "jpName": "なないろちほー",
+      "aliases": [
+        "七彩ちほー",
+        "なないろ区域"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "overworldKey": "beginning",
+      "songIds": [
+        11806,
+        11807,
+        11808
+      ]
+    },
+    {
+      "id": "chiho:name:三枝明那区域",
+      "kind": "chiho",
+      "cnName": "三枝明那区域",
+      "jpName": "三枝明那ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11577,
+        11867,
+        11868
+      ]
+    },
+    {
+      "id": "chiho:name:周防パトラ区域",
+      "kind": "chiho",
+      "cnName": "周防パトラ区域",
+      "jpName": "周防パトラちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11730,
+        11731
+      ]
+    },
+    {
+      "id": "chiho:name:夢限大みゅーたいぷ区域",
+      "kind": "chiho",
+      "cnName": "夢限大みゅーたいぷ区域",
+      "jpName": "夢限大みゅーたいぷちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11782
+      ]
+    },
+    {
+      "id": "chiho:name:大都会区域9",
+      "kind": "chiho",
+      "cnName": "大都会区域9",
+      "jpName": "メトロポリスちほー9",
+      "aliases": [
+        "大都会9区域",
+        "大都会ちほー9",
+        "大都会9ちほー",
+        "メトロポリス区域9",
+        "メトロポリス9区域",
+        "メトロポリス9ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "songIds": [
+        11750,
+        11751,
+        11752
+      ]
+    },
+    {
+      "id": "chiho:name:天界区域7",
+      "kind": "chiho",
+      "cnName": "天界区域7",
+      "jpName": "天界ちほー7",
+      "aliases": [
+        "天界7区域",
+        "天界7ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "songIds": [
+        11682,
+        11683,
+        11684,
+        11685
+      ]
+    },
+    {
+      "id": "chiho:name:天界区域8",
+      "kind": "chiho",
+      "cnName": "天界区域8",
+      "jpName": "天界ちほー8",
+      "aliases": [
+        "天界8区域",
+        "天界8ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "songIds": [
+        11742,
+        11743,
+        11744
+      ]
+    },
+    {
+      "id": "chiho:name:天空街区域6",
+      "kind": "chiho",
+      "cnName": "天空街区域6",
+      "jpName": "スカイストリートちほー6",
+      "aliases": [
+        "天空街6区域",
+        "天空街ちほー6",
+        "天空街6ちほー",
+        "スカイストリート区域6",
+        "スカイストリート6区域",
+        "スカイストリート6ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "seriesKey": "天空街",
+      "overworldKey": "youth",
+      "songIds": [
+        11737,
+        11738,
+        11739
+      ]
+    },
+    {
+      "id": "chiho:name:小春六花・夏色花梨・花隈千冬区域",
+      "kind": "chiho",
+      "cnName": "小春六花・夏色花梨・花隈千冬区域",
+      "jpName": "小春六花・夏色花梨・花隈千冬ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11856,
+        11857,
+        11858,
+        11859
+      ]
+    },
+    {
+      "id": "chiho:name:東方ダンマクカグラ ファンタジア・ロスト区域",
+      "kind": "chiho",
+      "cnName": "東方ダンマクカグラ ファンタジア・ロスト区域",
+      "jpName": "東方ダンマクカグラ ファンタジア・ロストちほー",
+      "aliases": [
+        "东方弹幕神乐 失落幻想区域",
+        "东方弹幕神乐 失落幻想ちほー",
+        "东方ダンマクカグラ ファンタジア・ロスト区域",
+        "东方ダンマクカグラ ファンタジア・ロストちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11717,
+        11718,
+        11720
+      ]
+    },
+    {
+      "id": "chiho:name:神椿市協奏中。区域",
+      "kind": "chiho",
+      "cnName": "神椿市協奏中。区域",
+      "jpName": "神椿市協奏中。ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11833,
+        11834
+      ]
+    },
+    {
+      "id": "chiho:name:那須どうぶつ王国区域",
+      "kind": "chiho",
+      "cnName": "那須どうぶつ王国区域",
+      "jpName": "那須どうぶつ王国ちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11845,
+        11846
+      ]
+    },
+    {
+      "id": "chiho:name:重音テト区域",
+      "kind": "chiho",
+      "cnName": "重音テト区域",
+      "jpName": "重音テトちほー",
+      "aliases": [],
+      "allowSuffixFree": false,
+      "isCollabo": true,
+      "songIds": [
+        11793,
+        11794,
+        11795,
+        11796,
+        11797
+      ]
+    },
+    {
+      "id": "chiho:name:龙之区域3",
+      "kind": "chiho",
+      "cnName": "龙之区域3",
+      "jpName": "ドラゴンちほー3",
+      "aliases": [
+        "龙之3区域",
+        "龙之ちほー3",
+        "龙之3ちほー",
+        "ドラゴン区域3",
+        "ドラゴン3区域",
+        "ドラゴン3ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "seriesKey": "龙之",
+      "overworldKey": "world_tree",
+      "songIds": [
+        11678,
+        11679,
+        11680,
+        11681
+      ]
+    },
+    {
+      "id": "chiho:name:龙之区域4",
+      "kind": "chiho",
+      "cnName": "龙之区域4",
+      "jpName": "ドラゴンちほー4",
+      "aliases": [
+        "龙之4区域",
+        "龙之ちほー4",
+        "龙之4ちほー",
+        "ドラゴン区域4",
+        "ドラゴン4区域",
+        "ドラゴン4ちほー"
+      ],
+      "allowSuffixFree": false,
+      "isCollabo": false,
+      "seriesKey": "龙之",
+      "overworldKey": "world_tree",
+      "songIds": [
+        11811,
+        11812,
+        11813
+      ]
+    },
+    {
+      "id": "series:10周年纪念",
+      "kind": "series",
+      "cnName": "10周年纪念系列",
+      "jpName": "10周年記念ちほーシリーズ",
+      "aliases": [
+        "10周年纪念系列区域",
+        "10周年纪念全区域",
+        "10周年纪念ちほー系列",
+        "10周年記念シリーズ",
+        "10周年記念系列",
+        "10周年記念系列区域",
+        "10周年系列",
+        "10周年系列区域",
+        "10周年全区域",
+        "10周年ちほーシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "10周年纪念",
+      "memberAreaIds": [
+        "chiho:250007",
+        "chiho:350007"
+      ],
+      "songIds": [
+        25,
+        159,
+        229,
+        241,
+        242,
+        351,
+        472,
+        529,
+        561,
+        614,
+        674,
+        737,
+        835,
+        11003,
+        11095,
+        11152,
+        11224,
+        11390,
+        11391,
+        11542,
+        11543,
+        11544
+      ]
+    },
+    {
+      "id": "series:7sRef",
+      "kind": "series",
+      "cnName": "7sRef系列",
+      "jpName": "7sRefちほーシリーズ",
+      "aliases": [
+        "7sRef系列区域",
+        "7sRef全区域",
+        "7sRefちほー系列",
+        "7sRefシリーズ",
+        "7sRef"
+      ],
+      "allowSuffixFree": true,
+      "seriesKey": "7sRef",
+      "overworldKey": "prism",
+      "memberAreaIds": [
+        "chiho:200004",
+        "chiho:250004",
+        "chiho:400004",
+        "chiho:name:7sRef区域4"
+      ],
+      "songIds": [
+        11308,
+        11309,
+        11310,
+        11311,
+        11392,
+        11393,
+        11394,
+        11395,
+        11534,
+        11535,
+        11536,
+        11537,
+        11815,
+        11816,
+        11817
+      ]
+    },
+    {
+      "id": "series:Arcaea",
+      "kind": "series",
+      "cnName": "Arcaea系列",
+      "jpName": "Arcaeaちほーシリーズ",
+      "aliases": [
+        "Arcaea系列区域",
+        "Arcaea全区域",
+        "Arcaeaちほー系列",
+        "Arcaeaシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "Arcaea",
+      "memberAreaIds": [
+        "chiho:100056",
+        "chiho:300061",
+        "chiho:name:Arcaea区域3"
+      ],
+      "songIds": [
+        11208,
+        11209,
+        11514,
+        11516,
+        11517,
+        11524,
+        11786,
+        11788,
+        11789
+      ]
+    },
+    {
+      "id": "series:BLACK ROSE",
+      "kind": "series",
+      "cnName": "BLACK ROSE系列",
+      "jpName": "BLACK ROSEちほーシリーズ",
+      "aliases": [
+        "BLACK ROSE系列区域",
+        "BLACK ROSE全区域",
+        "BLACK ROSEちほー系列",
+        "BLACK ROSEシリーズ",
+        "黑蔷薇系列",
+        "黑蔷薇系列区域",
+        "黑蔷薇全区域",
+        "黑蔷薇ちほーシリーズ",
+        "黒薔薇系列",
+        "黒薔薇系列区域",
+        "黒薔薇全区域",
+        "黒薔薇ちほーシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "BLACK ROSE",
+      "overworldKey": "black_rose",
+      "memberAreaIds": [
+        "chiho:7",
+        "chiho:100006",
+        "chiho:250006",
+        "chiho:300006",
+        "chiho:350006",
+        "chiho:400006",
+        "chiho:name:BLACK ROSE区域10"
+      ],
+      "songIds": [
+        11001,
+        11002,
+        11168,
+        11380,
+        11381,
+        11456,
+        11532,
+        11533,
+        11613,
+        11614,
+        11747,
+        11748
+      ]
+    },
+    {
+      "id": "series:CHUNITHM",
+      "kind": "series",
+      "cnName": "CHUNITHM系列",
+      "jpName": "CHUNITHMちほーシリーズ",
+      "aliases": [
+        "CHUNITHM系列区域",
+        "CHUNITHM全区域",
+        "CHUNITHMちほー系列",
+        "CHUNITHMシリーズ",
+        "中二节奏系列",
+        "中二节奏系列区域",
+        "中二节奏全区域",
+        "中二节奏ちほーシリーズ",
+        "中二系列",
+        "中二系列区域",
+        "中二全区域",
+        "中二ちほーシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "CHUNITHM",
+      "memberAreaIds": [
+        "chiho:250058",
+        "chiho:300059",
+        "chiho:400062",
+        "chiho:name:CHUNITHM区域4"
+      ],
+      "songIds": [
+        603,
+        627,
+        719,
+        736,
+        11400,
+        11401,
+        11443,
+        11471,
+        11477,
+        11478,
+        11479,
+        11626,
+        11628,
+        11733,
+        11754,
+        11824,
+        11825,
+        11828,
+        11829
+      ]
+    },
+    {
+      "id": "series:DECO*27",
+      "kind": "series",
+      "cnName": "DECO*27系列",
+      "jpName": "DECO*27ちほーシリーズ",
+      "aliases": [
+        "DECO*27系列区域",
+        "DECO*27全区域",
+        "DECO*27ちほー系列",
+        "DECO*27シリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "DECO*27",
+      "memberAreaIds": [
+        "chiho:300052",
+        "chiho:name:DECO*27区域2"
+      ],
+      "songIds": [
+        10190,
+        11481,
+        11482,
+        11697,
+        11767,
+        11850,
+        11851
+      ]
+    },
+    {
+      "id": "series:HARDCORE TANO*C",
+      "kind": "series",
+      "cnName": "HARDCORE TANO*C系列",
+      "jpName": "HARDCORE TANO*Cちほーシリーズ",
+      "aliases": [
+        "HARDCORE TANO*C系列区域",
+        "HARDCORE TANO*C全区域",
+        "HARDCORE TANO*Cちほー系列",
+        "HARDCORE TANO*Cシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "HARDCORE TANO*C",
+      "memberAreaIds": [
+        "chiho:150054",
+        "chiho:name:HARDCORE TANO*C区域2"
+      ],
+      "songIds": [
+        11287,
+        11288,
+        11290,
+        11291,
+        11292,
+        11293,
+        11722,
+        11723,
+        11724,
+        11725,
+        11726
+      ]
+    },
+    {
+      "id": "series:NEEDY GIRL OVERDOSE",
+      "kind": "series",
+      "cnName": "NEEDY GIRL OVERDOSE系列",
+      "jpName": "NEEDY GIRL OVERDOSEちほーシリーズ",
+      "aliases": [
+        "NEEDY GIRL OVERDOSE系列区域",
+        "NEEDY GIRL OVERDOSE全区域",
+        "NEEDY GIRL OVERDOSEちほー系列",
+        "NEEDY GIRL OVERDOSEシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "NEEDY GIRL OVERDOSE",
+      "memberAreaIds": [
+        "chiho:450051",
+        "chiho:name:NEEDY GIRL OVERDOSE区域2"
+      ],
+      "songIds": [
+        11568,
+        11692,
+        11831,
+        11832
+      ]
+    },
+    {
+      "id": "series:Project DIVA",
+      "kind": "series",
+      "cnName": "Project DIVA系列",
+      "jpName": "Project DIVAちほーシリーズ",
+      "aliases": [
+        "Project DIVA系列区域",
+        "Project DIVA全区域",
+        "Project DIVAちほー系列",
+        "Project DIVAシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "Project DIVA",
+      "memberAreaIds": [
+        "chiho:35",
+        "chiho:50037"
+      ],
+      "songIds": [
+        11058,
+        11059,
+        11060,
+        11061,
+        11133
+      ]
+    },
+    {
+      "id": "series:からめる",
+      "kind": "series",
+      "cnName": "からめる系列",
+      "jpName": "からめるちほーシリーズ",
+      "aliases": [
+        "からめる系列区域",
+        "からめる全区域",
+        "からめるちほー系列",
+        "からめるシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "からめる",
+      "memberAreaIds": [
+        "chiho:39",
+        "chiho:350056"
+      ],
+      "songIds": [
+        10734,
+        11014,
+        11390,
+        11590,
+        11591
+      ]
+    },
+    {
+      "id": "series:みかんヶ岡",
+      "kind": "series",
+      "cnName": "みかんヶ岡系列",
+      "jpName": "みかんヶ岡ちほーシリーズ",
+      "aliases": [
+        "みかんヶ岡系列区域",
+        "みかんヶ岡全区域",
+        "みかんヶ岡ちほー系列",
+        "みかんヶ岡シリーズ",
+        "蜜柑丘系列",
+        "蜜柑丘系列区域",
+        "蜜柑丘全区域",
+        "蜜柑丘ちほーシリーズ",
+        "橘子丘系列",
+        "橘子丘系列区域",
+        "橘子丘全区域",
+        "橘子丘ちほーシリーズ",
+        "みかんヶ岡区域",
+        "みかんヶ岡ちほー",
+        "蜜柑丘区域",
+        "蜜柑丘ちほー",
+        "橘子丘区域",
+        "橘子丘ちほー"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "みかんヶ岡",
+      "overworldKey": "youth",
+      "memberAreaIds": [
+        "chiho:50004",
+        "chiho:50005"
+      ],
+      "songIds": [
+        11097,
+        11098,
+        11099,
+        11100
+      ]
+    },
+    {
+      "id": "series:オンゲキ",
+      "kind": "series",
+      "cnName": "オンゲキ系列",
+      "jpName": "オンゲキちほーシリーズ",
+      "aliases": [
+        "オンゲキ系列区域",
+        "オンゲキ全区域",
+        "オンゲキちほー系列",
+        "オンゲキシリーズ",
+        "音击系列",
+        "音击系列区域",
+        "音击全区域",
+        "音击ちほーシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "オンゲキ",
+      "memberAreaIds": [
+        "chiho:50033",
+        "chiho:100061",
+        "chiho:150060",
+        "chiho:200062",
+        "chiho:250060",
+        "chiho:350058",
+        "chiho:name:オンゲキ区域7",
+        "chiho:name:オンゲキ区域8"
+      ],
+      "songIds": [
+        11107,
+        11108,
+        11109,
+        11173,
+        11174,
+        11248,
+        11314,
+        11315,
+        11402,
+        11404,
+        11405,
+        11451,
+        11551,
+        11552,
+        11554,
+        11688,
+        11689,
+        11691,
+        11757,
+        11758,
+        11759
+      ]
+    },
+    {
+      "id": "series:グルーヴコースター",
+      "kind": "series",
+      "cnName": "グルーヴコースター系列",
+      "jpName": "グルーヴコースターちほーシリーズ",
+      "aliases": [
+        "グルーヴコースター系列区域",
+        "グルーヴコースター全区域",
+        "グルーヴコースターちほー系列",
+        "グルーヴコースターシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "グルーヴコースター",
+      "memberAreaIds": [
+        "chiho:400052",
+        "chiho:450054"
+      ],
+      "songIds": [
+        390,
+        11632,
+        11633,
+        11664,
+        11705,
+        11706,
+        11707
+      ]
+    },
+    {
+      "id": "series:プロジェクトセカイ",
+      "kind": "series",
+      "cnName": "プロジェクトセカイ系列",
+      "jpName": "プロジェクトセカイちほーシリーズ",
+      "aliases": [
+        "プロジェクトセカイ系列区域",
+        "プロジェクトセカイ全区域",
+        "プロジェクトセカイちほー系列",
+        "プロジェクトセカイシリーズ",
+        "世界计划系列",
+        "世界计划系列区域",
+        "世界计划全区域",
+        "世界计划ちほーシリーズ",
+        "PJSK系列",
+        "PJSK系列区域",
+        "PJSK全区域",
+        "PJSKちほーシリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "プロジェクトセカイ",
+      "memberAreaIds": [
+        "chiho:name:プロジェクトセカイ区域3",
+        "chiho:name:プロジェクトセカイ区域4"
+      ],
+      "songIds": [
+        11492,
+        11493,
+        11494,
+        11665,
+        11666,
+        11667
+      ]
+    },
+    {
+      "id": "series:启程",
+      "kind": "series",
+      "cnName": "启程系列",
+      "jpName": "はじまりちほーシリーズ",
+      "aliases": [
+        "启程系列区域",
+        "启程全区域",
+        "启程ちほー系列",
+        "はじまりシリーズ",
+        "はじまり系列",
+        "はじまり系列区域",
+        "はじまり全区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "启程",
+      "overworldKey": "beginning",
+      "memberAreaIds": [
+        "chiho:1",
+        "chiho:50001"
+      ],
+      "songIds": [
+        11003,
+        11004,
+        11005,
+        11006,
+        11007,
+        11093,
+        11094,
+        11095,
+        11096
+      ]
+    },
+    {
+      "id": "series:咻哇咻哇",
+      "kind": "series",
+      "cnName": "咻哇咻哇系列",
+      "jpName": "しゅわしゅわちほーシリーズ",
+      "aliases": [
+        "咻哇咻哇系列区域",
+        "咻哇咻哇全区域",
+        "咻哇咻哇ちほー系列",
+        "しゅわしゅわシリーズ",
+        "しゅわしゅわ系列",
+        "しゅわしゅわ系列区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "咻哇咻哇",
+      "overworldKey": "beginning",
+      "memberAreaIds": [
+        "chiho:100001",
+        "chiho:150001"
+      ],
+      "songIds": [
+        11152,
+        11153,
+        11154,
+        11155,
+        11224,
+        11225,
+        11226,
+        11227
+      ]
+    },
+    {
+      "id": "series:大都会",
+      "kind": "series",
+      "cnName": "大都会系列",
+      "jpName": "メトロポリスちほーシリーズ",
+      "aliases": [
+        "大都会系列区域",
+        "大都会全区域",
+        "大都会ちほー系列",
+        "メトロポリスシリーズ",
+        "メトロポリス系列",
+        "メトロポリス系列区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "memberAreaIds": [
+        "chiho:4",
+        "chiho:50002",
+        "chiho:50003",
+        "chiho:100003",
+        "chiho:200003",
+        "chiho:250002",
+        "chiho:300002",
+        "chiho:400002",
+        "chiho:450002",
+        "chiho:name:大都会区域9"
+      ],
+      "songIds": [
+        11019,
+        11020,
+        11021,
+        11022,
+        11023,
+        11089,
+        11090,
+        11091,
+        11092,
+        11157,
+        11158,
+        11159,
+        11160,
+        11304,
+        11305,
+        11306,
+        11307,
+        11382,
+        11383,
+        11384,
+        11385,
+        11459,
+        11460,
+        11461,
+        11462,
+        11615,
+        11616,
+        11617,
+        11618,
+        11674,
+        11675,
+        11676,
+        11677,
+        11750,
+        11751,
+        11752
+      ]
+    },
+    {
+      "id": "series:天界",
+      "kind": "series",
+      "cnName": "天界系列",
+      "jpName": "天界ちほーシリーズ",
+      "aliases": [
+        "天界系列区域",
+        "天界全区域",
+        "天界ちほー系列",
+        "天界シリーズ"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "天界",
+      "overworldKey": "god",
+      "memberAreaIds": [
+        "chiho:6",
+        "chiho:50006",
+        "chiho:100005",
+        "chiho:200002",
+        "chiho:250003",
+        "chiho:300004",
+        "chiho:name:天界区域7",
+        "chiho:name:天界区域8"
+      ],
+      "songIds": [
+        11026,
+        11027,
+        11101,
+        11102,
+        11103,
+        11165,
+        11166,
+        11167,
+        11301,
+        11302,
+        11303,
+        11386,
+        11387,
+        11388,
+        11389,
+        11467,
+        11468,
+        11469,
+        11470,
+        11682,
+        11683,
+        11684,
+        11685,
+        11742,
+        11743,
+        11744
+      ]
+    },
+    {
+      "id": "series:天空街",
+      "kind": "series",
+      "cnName": "天空街系列",
+      "jpName": "スカイストリートちほーシリーズ",
+      "aliases": [
+        "天空街系列区域",
+        "天空街全区域",
+        "天空街ちほー系列",
+        "スカイストリートシリーズ",
+        "スカイストリート系列",
+        "スカイストリート系列区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "天空街",
+      "overworldKey": "youth",
+      "memberAreaIds": [
+        "chiho:100004",
+        "chiho:150003",
+        "chiho:300003",
+        "chiho:350003",
+        "chiho:400003",
+        "chiho:name:天空街区域6"
+      ],
+      "songIds": [
+        11161,
+        11162,
+        11163,
+        11164,
+        11228,
+        11229,
+        11230,
+        11231,
+        11463,
+        11464,
+        11465,
+        11466,
+        11538,
+        11539,
+        11540,
+        11541,
+        11620,
+        11621,
+        11622,
+        11623,
+        11737,
+        11738,
+        11739
+      ]
+    },
+    {
+      "id": "series:宇宙空间站",
+      "kind": "series",
+      "cnName": "宇宙空间站系列",
+      "jpName": "宇宙すてーしょんちほーシリーズ",
+      "aliases": [
+        "宇宙空间站系列区域",
+        "宇宙空间站全区域",
+        "宇宙空间站ちほー系列",
+        "宇宙すてーしょんシリーズ",
+        "宇宙すてーしょん系列",
+        "宇宙すてーしょん系列区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "宇宙空间站",
+      "overworldKey": "beginning",
+      "memberAreaIds": [
+        "chiho:200001",
+        "chiho:250001"
+      ],
+      "songIds": [
+        11296,
+        11297,
+        11298,
+        11299,
+        11375,
+        11376,
+        11377,
+        11378
+      ]
+    },
+    {
+      "id": "series:欢乐节日",
+      "kind": "series",
+      "cnName": "欢乐节日系列",
+      "jpName": "ハピフェスちほーシリーズ",
+      "aliases": [
+        "欢乐节日系列区域",
+        "欢乐节日全区域",
+        "欢乐节日ちほー系列",
+        "ハピフェスシリーズ",
+        "ハピフェス系列",
+        "ハピフェス系列区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "欢乐节日",
+      "overworldKey": "beginning",
+      "memberAreaIds": [
+        "chiho:300001",
+        "chiho:350001"
+      ],
+      "songIds": [
+        11452,
+        11453,
+        11454,
+        11455,
+        11526,
+        11527,
+        11528,
+        11529
+      ]
+    },
+    {
+      "id": "series:派对",
+      "kind": "series",
+      "cnName": "派对系列",
+      "jpName": "パーリィちほーシリーズ",
+      "aliases": [
+        "派对系列区域",
+        "派对全区域",
+        "派对ちほー系列",
+        "パーリィシリーズ",
+        "パーリィ系列",
+        "パーリィ系列区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "派对",
+      "overworldKey": "beginning",
+      "memberAreaIds": [
+        "chiho:400001",
+        "chiho:450001"
+      ],
+      "songIds": [
+        11608,
+        11609,
+        11610,
+        11611,
+        11669,
+        11670,
+        11671,
+        11672
+      ]
+    },
+    {
+      "id": "series:龙之",
+      "kind": "series",
+      "cnName": "龙之系列",
+      "jpName": "ドラゴンちほーシリーズ",
+      "aliases": [
+        "龙之系列区域",
+        "龙之全区域",
+        "龙之ちほー系列",
+        "ドラゴンシリーズ",
+        "ドラゴン系列",
+        "ドラゴン系列区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "龙之",
+      "overworldKey": "world_tree",
+      "memberAreaIds": [
+        "chiho:5",
+        "chiho:350004",
+        "chiho:name:龙之区域3",
+        "chiho:name:龙之区域4"
+      ],
+      "songIds": [
+        11015,
+        11016,
+        11017,
+        11018,
+        11545,
+        11546,
+        11547,
+        11548,
+        11678,
+        11679,
+        11680,
+        11681,
+        11811,
+        11812,
+        11813
+      ]
+    },
+    {
+      "id": "series:＃コンパス",
+      "kind": "series",
+      "cnName": "＃コンパス系列",
+      "jpName": "＃コンパスちほーシリーズ",
+      "aliases": [
+        "＃コンパス系列区域",
+        "＃コンパス全区域",
+        "＃コンパスちほー系列",
+        "＃コンパスシリーズ",
+        "#コンパス系列",
+        "#コンパス系列区域"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "＃コンパス",
+      "memberAreaIds": [
+        "chiho:50034",
+        "chiho:450059"
+      ],
+      "songIds": [
+        11125,
+        11126,
+        11727,
+        11728,
+        11729
+      ]
+    },
+    {
+      "id": "series:大都会:2",
+      "kind": "series",
+      "cnName": "大都会区域2",
+      "jpName": "メトロポリスちほー2",
+      "aliases": [
+        "大都会2区域",
+        "メトロポリス2ちほー",
+        "メトロポリス区域2",
+        "大都会区域2全篇"
+      ],
+      "allowSuffixFree": false,
+      "seriesKey": "大都会",
+      "overworldKey": "apocalypse",
+      "memberAreaIds": [
+        "chiho:50002",
+        "chiho:50003"
+      ],
+      "songIds": [
+        11089,
+        11090,
+        11091,
+        11092
+      ]
+    },
+    {
+      "id": "overworld:youth",
+      "kind": "overworld",
+      "cnName": "青春大区域",
+      "jpName": "青春エリア",
+      "aliases": [
+        "青春区域组",
+        "青之门",
+        "青の扉",
+        "青之扉",
+        "蓝之门",
+        "蓝の扉",
+        "青门",
+        "Youth Area"
+      ],
+      "allowSuffixFree": false,
+      "overworldKey": "youth",
+      "memberAreaIds": [
+        "chiho:2",
+        "chiho:50004",
+        "chiho:50005",
+        "chiho:100004",
+        "chiho:150003",
+        "chiho:300003",
+        "chiho:350003",
+        "chiho:400003",
+        "chiho:name:天空街区域6"
+      ],
+      "songIds": [
+        11008,
+        11009,
+        11097,
+        11098,
+        11099,
+        11100,
+        11161,
+        11162,
+        11163,
+        11164,
+        11228,
+        11229,
+        11230,
+        11231,
+        11463,
+        11464,
+        11465,
+        11466,
+        11538,
+        11539,
+        11540,
+        11541,
+        11620,
+        11621,
+        11622,
+        11623,
+        11737,
+        11738,
+        11739
+      ]
+    },
+    {
+      "id": "overworld:god",
+      "kind": "overworld",
+      "cnName": "神明大区域",
+      "jpName": "神様エリア",
+      "aliases": [
+        "神様大区域",
+        "神明エリア",
+        "神明区域",
+        "神様区域",
+        "白之门",
+        "白の扉",
+        "白之扉",
+        "白门",
+        "God Area"
+      ],
+      "allowSuffixFree": false,
+      "overworldKey": "god",
+      "memberAreaIds": [
+        "chiho:6",
+        "chiho:50006",
+        "chiho:100005",
+        "chiho:150005",
+        "chiho:200002",
+        "chiho:250003",
+        "chiho:300004",
+        "chiho:name:天界区域7",
+        "chiho:name:天界区域8"
+      ],
+      "songIds": [
+        11026,
+        11027,
+        11101,
+        11102,
+        11103,
+        11165,
+        11166,
+        11167,
+        11236,
+        11237,
+        11238,
+        11301,
+        11302,
+        11303,
+        11386,
+        11387,
+        11388,
+        11389,
+        11467,
+        11468,
+        11469,
+        11470,
+        11682,
+        11683,
+        11684,
+        11685,
+        11742,
+        11743,
+        11744
+      ]
+    },
+    {
+      "id": "overworld:black_rose",
+      "kind": "overworld",
+      "cnName": "黑蔷薇大区域",
+      "jpName": "黒薔薇エリア",
+      "aliases": [
+        "黒薔薇大区域",
+        "黑蔷薇エリア",
+        "BLACK ROSE大区域",
+        "BLACK ROSEエリア",
+        "紫之门",
+        "紫の扉",
+        "紫之扉",
+        "紫门",
+        "Black Rose Area"
+      ],
+      "allowSuffixFree": false,
+      "overworldKey": "black_rose",
+      "memberAreaIds": [
+        "chiho:7",
+        "chiho:100006",
+        "chiho:250006",
+        "chiho:300006",
+        "chiho:350006",
+        "chiho:400006",
+        "chiho:name:BLACK ROSE区域10"
+      ],
+      "songIds": [
+        11001,
+        11002,
+        11168,
+        11380,
+        11381,
+        11456,
+        11532,
+        11533,
+        11613,
+        11614,
+        11747,
+        11748
+      ]
+    },
+    {
+      "id": "overworld:apocalypse",
+      "kind": "overworld",
+      "cnName": "终末大区域",
+      "jpName": "終末エリア",
+      "aliases": [
+        "終末大区域",
+        "终末エリア",
+        "终末区域",
+        "終末区域",
+        "黑之门",
+        "黒之门",
+        "黒の扉",
+        "黑の扉",
+        "黑之扉",
+        "黑门",
+        "黒门",
+        "Apocalypse Area"
+      ],
+      "allowSuffixFree": false,
+      "overworldKey": "apocalypse",
+      "memberAreaIds": [
+        "chiho:4",
+        "chiho:50002",
+        "chiho:50003",
+        "chiho:100003",
+        "chiho:150004",
+        "chiho:200003",
+        "chiho:250002",
+        "chiho:300002",
+        "chiho:400002",
+        "chiho:450002",
+        "chiho:name:大都会区域9"
+      ],
+      "songIds": [
+        11019,
+        11020,
+        11021,
+        11022,
+        11023,
+        11089,
+        11090,
+        11091,
+        11092,
+        11157,
+        11158,
+        11159,
+        11160,
+        11232,
+        11233,
+        11234,
+        11235,
+        11304,
+        11305,
+        11306,
+        11307,
+        11382,
+        11383,
+        11384,
+        11385,
+        11459,
+        11460,
+        11461,
+        11462,
+        11615,
+        11616,
+        11617,
+        11618,
+        11674,
+        11675,
+        11676,
+        11677,
+        11750,
+        11751,
+        11752
+      ]
+    },
+    {
+      "id": "overworld:beginning",
+      "kind": "overworld",
+      "cnName": "起始大区域",
+      "jpName": "はじまりエリア",
+      "aliases": [
+        "启程大区域",
+        "开始大区域",
+        "起始エリア",
+        "黄之门",
+        "黄の扉",
+        "黄之扉",
+        "黄门",
+        "Beginning Area"
+      ],
+      "allowSuffixFree": false,
+      "overworldKey": "beginning",
+      "memberAreaIds": [
+        "chiho:1",
+        "chiho:50001",
+        "chiho:100001",
+        "chiho:150001",
+        "chiho:200001",
+        "chiho:250001",
+        "chiho:300001",
+        "chiho:350001",
+        "chiho:400001",
+        "chiho:450001",
+        "chiho:600001",
+        "chiho:name:七彩区域"
+      ],
+      "songIds": [
+        11003,
+        11004,
+        11005,
+        11006,
+        11007,
+        11093,
+        11094,
+        11095,
+        11096,
+        11152,
+        11153,
+        11154,
+        11155,
+        11224,
+        11225,
+        11226,
+        11227,
+        11296,
+        11297,
+        11298,
+        11299,
+        11375,
+        11376,
+        11377,
+        11378,
+        11452,
+        11453,
+        11454,
+        11455,
+        11526,
+        11527,
+        11528,
+        11529,
+        11608,
+        11609,
+        11610,
+        11611,
+        11669,
+        11670,
+        11671,
+        11672,
+        11806,
+        11807,
+        11808,
+        11880,
+        11881,
+        11882
+      ]
+    },
+    {
+      "id": "overworld:world_tree",
+      "kind": "overworld",
+      "cnName": "世界树大区域",
+      "jpName": "世界樹エリア",
+      "aliases": [
+        "世界樹大区域",
+        "世界树エリア",
+        "世界树区域",
+        "世界樹区域",
+        "赤之门",
+        "赤の扉",
+        "赤之扉",
+        "红之门",
+        "红の扉",
+        "赤门",
+        "红门",
+        "World Tree Area"
+      ],
+      "allowSuffixFree": false,
+      "overworldKey": "world_tree",
+      "memberAreaIds": [
+        "chiho:5",
+        "chiho:350004",
+        "chiho:name:龙之区域3",
+        "chiho:name:龙之区域4"
+      ],
+      "songIds": [
+        11015,
+        11016,
+        11017,
+        11018,
+        11545,
+        11546,
+        11547,
+        11548,
+        11678,
+        11679,
+        11680,
+        11681,
+        11811,
+        11812,
+        11813
+      ]
+    },
+    {
+      "id": "overworld:prism",
+      "kind": "overworld",
+      "cnName": "棱镜大区域",
+      "jpName": "プリズムエリア",
+      "aliases": [
+        "棱镜エリア",
+        "棱镜区域",
+        "Prism大区域",
+        "Prism Area"
+      ],
+      "allowSuffixFree": false,
+      "overworldKey": "prism",
+      "memberAreaIds": [
+        "chiho:200004",
+        "chiho:250004",
+        "chiho:400004",
+        "chiho:name:7sRef区域4"
+      ],
+      "songIds": [
+        11308,
+        11309,
+        11310,
+        11311,
+        11392,
+        11393,
+        11394,
+        11395,
+        11534,
+        11535,
+        11536,
+        11537,
+        11815,
+        11816,
+        11817
+      ]
+    },
+    {
+      "id": "special:kaleidxscope",
+      "kind": "special",
+      "cnName": "万花筒",
+      "jpName": "KALEIDXSCOPE",
+      "aliases": [
+        "万花筒区域",
+        "万花筒大区域",
+        "KALEIDXSCOPE区域",
+        "KALEIDXSCOPEエリア",
+        "KALEID×SCOPE",
+        "KALEID×SCOPE区域",
+        "カレイドスコープ",
+        "カレイドスコープ区域",
+        "カレイドスコープエリア"
+      ],
+      "allowSuffixFree": true,
+      "songIds": [
+        1819,
+        11740,
+        11745,
+        11749,
+        11753,
+        11809,
+        11814,
+        11818,
+        11820,
+        11821
+      ]
+    }
+  ]
+}

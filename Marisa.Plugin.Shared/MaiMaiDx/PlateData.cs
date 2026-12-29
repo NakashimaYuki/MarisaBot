@@ -35,11 +35,20 @@ public static class PlateData
         /// <summary>
         ///     版本。Versions 是 diving-fish basic_info.from 字段值集合。
         ///     ImpliedThreshold：特例牌子（如霸者）固定自带的成绩要求；用户未显式给阈值时启用。
+        ///     IsSinglePlate：单一版本牌子为 true，多版本/版本区间为 false（不出游戏内姓名框）。
         /// </summary>
-        public sealed record Plate(string Kanji, string[] Versions, PlateScope Scope = PlateScope.VersionGroup, Threshold? ImpliedThreshold = null) : Selector(Kanji);
+        public sealed record Plate(
+            string Kanji,
+            string[] Versions,
+            PlateScope Scope = PlateScope.VersionGroup,
+            Threshold? ImpliedThreshold = null,
+            bool IsSinglePlate = true) : Selector(Kanji);
 
-        /// <summary>谱师。Name 与 song.Charters[i] substring 匹配。</summary>
-        public sealed record Charter(string Name) : Selector(Name);
+        /// <summary>游戏内区域（ちほー / 系列 / 七大区域 / 万花筒）。SongIds 为该区域包含的歌曲 ID 集合。</summary>
+        public sealed record Area(string AreaId, string DisplayName, IReadOnlySet<long> SongIds) : Selector(DisplayName);
+
+        /// <summary>谱师。Name 与 song.Charters[i] 匹配（Scope 模式下执行 ASCII 边界安全匹配）。</summary>
+        public sealed record Charter(string Name, bool Bounded = false) : Selector(Name);
 
         /// <summary>
         ///     谱师别名：用户输中文 / 罗马音别名 → 一组 canonical 谱师 substring，与 song.Charters[i] 做 OR substring 匹配。
@@ -59,14 +68,14 @@ public static class PlateData
         /// </summary>
         public sealed record Revival() : Selector(RevivalGenreToken);
 
-        /// <summary>作曲家。Name 与 song.Info.Artist substring 匹配（song-level，非 chart-level）。</summary>
-        public sealed record Artist(string Name) : Selector(Name);
+        /// <summary>作曲家。Name 与 song.Info.Artist 匹配（song-level；支持 ArtistAliasMap 与黑→黒归一；Scope 模式执行 ASCII 边界安全匹配）。</summary>
+        public sealed record Artist(string Name, bool Bounded = false) : Selector(Name);
 
         /// <summary>
-        ///     谱师 ∪ 作曲家：当 Name 同时是某 charter 名 substring 又是某 artist 名 substring 时使用
+        ///     谱师 ∪ 作曲家：当 Name 同时命中某 charter 与某 artist 时使用
         ///     （例如 "rintaro soma" 既写谱又作曲）。handler 按 OR 筛 — 谱师维度命中或作曲家维度命中均收录。
         /// </summary>
-        public sealed record CharterOrArtist(string Name) : Selector(Name);
+        public sealed record CharterOrArtist(string Name, bool Bounded = false) : Selector(Name);
 
         /// <summary>难度 label：用户输 "13" / "13+" 这种游戏内显示难度，匹 song.Levels[i] 精确相等。</summary>
         public sealed record Level(string Label) : Selector(Label);
@@ -91,7 +100,7 @@ public static class PlateData
     /// <summary>默认阈值（"将"=SSS）。用户未指定阈值时自动应用。</summary>
     public static readonly Threshold DefaultThreshold = new(Dimension.Achievement, 12, "SSS");
 
-    public enum ErrorKind { NotPlateCommand, EmptyQuery, UnknownSelector, ConflictingSelector, InvalidDifficulty }
+    public enum ErrorKind { NotPlateCommand, EmptyQuery, UnknownSelector, ConflictingSelector, InvalidDifficulty, InvalidVersion }
 
     public sealed record ParseError(ErrorKind Kind, string? Detail = null);
 
@@ -304,8 +313,53 @@ public static class PlateData
 
     public static bool IsPlateExcludedSong(Query query, MaiMaiSong song) =>
         song.Id == JingleBellSdSongId
-        && query.Selectors is [Selector.Plate { Kanji: "真" }]
+        && query.Selectors is [Selector.Plate { Kanji: "真", IsSinglePlate: true }]
         && NamePlateImage(query) != null;
+
+    /// <summary>
+    ///     26 代时间顺序表（0..25，不含合集牌 舞/霸者）。
+    ///     7 组繁简异体共享相同 rank，多版本/版本区间按此表从旧到新展开并去重。
+    /// </summary>
+    public static readonly IReadOnlyList<(int Rank, string CanonicalKanji, string[] Aliases, string[] Versions)> VersionChronology =
+    [
+        (0,  "真", ["真"],        ["maimai", "maimai PLUS"]),
+        (1,  "超", ["超"],        ["maimai GreeN"]),
+        (2,  "檄", ["檄"],        ["maimai GreeN PLUS"]),
+        (3,  "橙", ["橙"],        ["maimai ORANGE"]),
+        (4,  "暁", ["暁", "晓"],  ["maimai ORANGE PLUS"]),
+        (5,  "桃", ["桃"],        ["maimai PiNK"]),
+        (6,  "櫻", ["櫻", "樱"],  ["maimai PiNK PLUS"]),
+        (7,  "紫", ["紫"],        ["maimai MURASAKi"]),
+        (8,  "菫", ["菫", "堇"],  ["maimai MURASAKi PLUS"]),
+        (9,  "白", ["白"],        ["maimai MiLK"]),
+        (10, "雪", ["雪"],        ["MiLK PLUS"]),
+        (11, "輝", ["輝", "辉"],  ["maimai FiNALE"]),
+        (12, "熊", ["熊"],        ["maimai でらっくす"]),
+        (13, "華", ["華", "华"],  ["maimai でらっくす"]),
+        (14, "爽", ["爽"],        ["maimai でらっくす Splash"]),
+        (15, "煌", ["煌"],        ["maimai でらっくす Splash"]),
+        (16, "宙", ["宙"],        ["maimai でらっくす UNiVERSE"]),
+        (17, "星", ["星"],        ["maimai でらっくす UNiVERSE"]),
+        (18, "祭", ["祭"],        ["maimai でらっくす FESTiVAL"]),
+        (19, "祝", ["祝"],        ["maimai でらっくす FESTiVAL"]),
+        (20, "双", ["双"],        ["maimai でらっくす BUDDiES"]),
+        (21, "宴", ["宴"],        ["maimai でらっくす BUDDiES"]),
+        (22, "鏡", ["鏡", "镜"],  ["maimai でらっくす PRiSM"]),
+        (23, "彩", ["彩"],        ["maimai でらっくす PRiSM PLUS"]),
+        (24, "丸", ["丸"],        ["maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS"]),
+        (25, "廻", ["廻", "回"],  ["maimai でらっくす CiRCLE", "maimai でらっくす CiRCLE PLUS"]),
+    ];
+
+    private static readonly Dictionary<char, int> OrderedPlateRankMap = BuildOrderedPlateRankMap();
+
+    private static Dictionary<char, int> BuildOrderedPlateRankMap()
+    {
+        var map = new Dictionary<char, int>();
+        foreach (var (rank, _, aliases, _) in VersionChronology)
+            foreach (var alias in aliases)
+                map[alias[0]] = rank;
+        return map;
+    }
 
     /// <summary>
     ///     代字 → diving-fish 版本字符串集合。
@@ -387,7 +441,7 @@ public static class PlateData
     /// </summary>
     public static string? NamePlateImage(Query query)
     {
-        if (query.Selectors is not [Selector.Plate plate]) return null;
+        if (query.Selectors is not [Selector.Plate { IsSinglePlate: true } plate]) return null;
 
         var (dim, level) = (query.Threshold.Dim, query.Threshold.Level);
 
@@ -717,17 +771,150 @@ public static class PlateData
 
     /// <summary>
     ///     精确 Charter 的匹配谓词：输入恰为某身份名（忽略大小写）时按该人全部名义并集（含反向排除）匹配，
-    ///     使真名查询与别名查询结果一致；否则单一 substring（兼容 "サファ太 vs 翠楼屋" 这种合作署名）。
+    ///     使真名查询与别名查询结果一致；否则按单一匹配（<paramref name="bounded"/> 为 true 时执行 ASCII 字母数字边界保护）。
     /// </summary>
-    public static bool MatchCharter(string signedCharter, string input) =>
+    public static bool MatchCharter(string signedCharter, string input, bool bounded = false) =>
         CharterIdentityMap.TryGetValue(input, out var person)
             ? MatchCharter(signedCharter, person.Names, person.Exclude)
-            : signedCharter.Contains(input, StringComparison.OrdinalIgnoreCase);
+            : bounded
+                ? IsBoundedNameMatch(signedCharter, input)
+                : signedCharter.Contains(input, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>名义组 OR 命中且不落 Exclude。CharterAlias selector 与身份查询共用。</summary>
     public static bool MatchCharter(string signedCharter, IReadOnlyList<string> names, IReadOnlyList<string> exclude) =>
         names.Any(n => signedCharter.Contains(n, StringComparison.OrdinalIgnoreCase))
         && !exclude.Any(x => signedCharter.Contains(x, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    ///     曲师别名表（简繁/罗马音/常用译名 → 曲库中实际曲师名集合）。
+    ///     例如「黑魔」→「黒魔」、「Sakuzyo」→「削除」、「Camellia」↔「かめりあ」。
+    /// </summary>
+    public static readonly Dictionary<string, string[]> ArtistAliasMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["黑魔"]     = ["黒魔"],
+        ["Sakuzyo"]  = ["削除", "Sakuzyo"],
+        ["Camellia"] = ["かめりあ", "Camellia"],
+        ["かめりあ"] = ["かめりあ", "Camellia"],
+        ["山茶花"]   = ["かめりあ", "Camellia"],
+        ["森罗万象"] = ["森羅万象"],
+        ["晓Records"] = ["暁Records"],
+        ["tpz"]      = ["t+pazolite"],
+    };
+
+    /// <summary>曲师文本轻量规范化：简体「黑」→ 日文新字体「黒」，全角「＠」→「@」。</summary>
+    public static string NormalizeArtistText(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        return text.Replace('黑', '黒').Replace('＠', '@');
+    }
+
+    /// <summary>
+    ///     ASCII 字母/数字边界安全匹配：仅当 needle 首尾为 ASCII 字母/数字时，要求对应外侧不能紧贴 ASCII 字母/数字。
+    ///     保留全部合作名义（A vs B、feat.、×、(xi+nora2r)、cosMo@暴走P、DECO*27 × ...），
+    ///     消除短 ASCII 曲师/谱师名的子串误命中（xi 不再误匹配 Dixie Flatline / Luxizhel / XinG / MAXION）。
+    /// </summary>
+    public static bool IsBoundedNameMatch(string haystack, string needle)
+    {
+        if (string.IsNullOrEmpty(haystack) || string.IsNullOrEmpty(needle)) return false;
+
+        var checkLeft = IsAsciiAlnum(needle[0]);
+        var checkRight = IsAsciiAlnum(needle[^1]);
+        var at = haystack.IndexOf(needle, StringComparison.OrdinalIgnoreCase);
+        while (at >= 0)
+        {
+            var leftOk = !checkLeft || at == 0 || !IsAsciiAlnum(haystack[at - 1]);
+            var rightOk = !checkRight || at + needle.Length == haystack.Length || !IsAsciiAlnum(haystack[at + needle.Length]);
+            if (leftOk && rightOk) return true;
+            at = haystack.IndexOf(needle, at + 1, StringComparison.OrdinalIgnoreCase);
+        }
+        return false;
+    }
+
+    /// <summary>
+    ///     曲师匹配谓词：支持 <see cref="ArtistAliasMap"/> 展开与 <see cref="NormalizeArtistText"/>（黑→黒、＠→@）。
+    ///     <paramref name="bounded"/> 默认为 true（ASCII 字母数字边界安全匹配，适用于 maivs 等范围筛选）；
+    ///     传统完成表模式可传 false 维持原 substring 语义。
+    /// </summary>
+    public static bool MatchArtist(string? songArtist, string input, bool bounded = true)
+    {
+        if (string.IsNullOrWhiteSpace(songArtist) || string.IsNullOrWhiteSpace(input)) return false;
+
+        var trimmedInput = input.Trim();
+        var normalizedArtist = NormalizeArtistText(songArtist);
+        var normalizedInput = NormalizeArtistText(trimmedInput);
+
+        if (ArtistAliasMap.TryGetValue(trimmedInput, out var targets)
+            || (!string.Equals(normalizedInput, trimmedInput, StringComparison.Ordinal)
+                && ArtistAliasMap.TryGetValue(normalizedInput, out targets)))
+        {
+            return targets.Any(target => MatchSingle(normalizedArtist, NormalizeArtistText(target), bounded));
+        }
+
+        return MatchSingle(normalizedArtist, normalizedInput, bounded);
+
+        static bool MatchSingle(string haystack, string needle, bool useBoundary) =>
+            useBoundary
+                ? IsBoundedNameMatch(haystack, needle)
+                : haystack.Contains(needle, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    ///     供 maivs 裸查询判别：输入是否精确匹配某已知曲师（忽略大小写及黑→黒/＠→@归一）或 <see cref="ArtistAliasMap"/> 别名。
+    ///     不匹配部分前缀（如 "cosMo" 留给通用范围解析），保护歌名优先逻辑。
+    /// </summary>
+    public static bool TryMatchExactArtistOrAlias(
+        string query,
+        IEnumerable<string> knownArtists,
+        out string canonicalArtist)
+    {
+        canonicalArtist = string.Empty;
+        if (string.IsNullOrWhiteSpace(query)) return false;
+
+        var trimmed = query.Trim();
+        var normalized = NormalizeArtistText(trimmed);
+        var artistList = knownArtists as IReadOnlyCollection<string> ?? knownArtists.ToArray();
+        if (artistList.Count == 0) return false;
+
+        if (ArtistAliasMap.TryGetValue(trimmed, out var targets)
+            || (!string.Equals(normalized, trimmed, StringComparison.Ordinal)
+                && ArtistAliasMap.TryGetValue(normalized, out targets)))
+        {
+            if (targets.Any(target => artistList.Any(a => MatchArtist(a, target, bounded: true))))
+            {
+                canonicalArtist = targets[0];
+                return true;
+            }
+        }
+
+        foreach (var artist in artistList)
+        {
+            if (string.IsNullOrWhiteSpace(artist)) continue;
+            if (artist.Equals(trimmed, StringComparison.OrdinalIgnoreCase)
+                || NormalizeArtistText(artist).Equals(normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                canonicalArtist = artist;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     供 maivs 裸查询判别：输入整串是否精确命中一个游戏内区域（ちほー / 系列 / 七大区域 / 万花筒）。
+    /// </summary>
+    public static bool TryMatchAreaOnly(
+        string query,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Selector.Area? area,
+        ChihoData? chihoData = null)
+    {
+        area = null;
+        var data = chihoData ?? ChihoData.Default;
+        if (!data.TryMatchExact(query, out var entry)) return false;
+
+        area = new Selector.Area(entry.Id, entry.DisplayName, entry.SongIds);
+        return true;
+    }
 
     /// <summary>
     ///     阈值表。第一项是用户输入的字符串（中文别名 + ASCII rank/fc/fs 缩写），第二项是阈值定义。
@@ -941,33 +1128,62 @@ public static class PlateData
         string raw,
         IReadOnlyCollection<string> knownCharters,
         IReadOnlyCollection<string> knownArtists,
-        out Query? query,
-        out ParseError? error)
-        => TryParseCore(raw, knownCharters, knownArtists, ParseMode.Plate, out query, out error);
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Query? query,
+        out ParseError? error,
+        ChihoData? chihoData = null)
+        => TryParseCore(raw, knownCharters, knownArtists, ParseMode.Plate, allowNamesInScope: false, chihoData, out query, out error);
 
-    /// <summary>解析批量范围，不接受成绩阈值或谱师/作曲家。</summary>
-    public static bool TryParseScope(string raw, out Query? query, out ParseError? error)
-        => TryParseCore(raw, [], [], ParseMode.Scope, out query, out error);
+    /// <summary>解析批量范围（旧 3 参重载：不接受成绩阈值或谱师/作曲家，保留 7.3=定数 兼容行为）。</summary>
+    public static bool TryParseScope(
+        string raw,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Query? query,
+        out ParseError? error)
+        => TryParseCore(raw, [], [], ParseMode.Scope, allowNamesInScope: false, chihoData: null, out query, out error);
+
+    /// <summary>
+    ///     解析批量范围（支持多版本、区域、边界安全的谱师/作曲家及别名、定数区间，不接受成绩阈值）。
+    /// </summary>
+    public static bool TryParseScope(
+        string raw,
+        IEnumerable<string> knownCharters,
+        IEnumerable<string> knownArtists,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Query? query,
+        out ParseError? error,
+        ChihoData? chihoData = null)
+        => TryParseCore(
+            raw,
+            knownCharters as IReadOnlyCollection<string> ?? knownCharters.ToArray(),
+            knownArtists as IReadOnlyCollection<string> ?? knownArtists.ToArray(),
+            ParseMode.Scope,
+            allowNamesInScope: true,
+            chihoData,
+            out query,
+            out error);
 
     /// <summary>解析「条件 + 50」或「条件 + b50」；未写成绩条件时不限成绩，未写谱面难度时查全难度。</summary>
     public static bool TryParseBest(
         string raw,
         IReadOnlyCollection<string> knownCharters,
         IReadOnlyCollection<string> knownArtists,
-        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Query? query)
-        => TryParseCore(raw, knownCharters, knownArtists, ParseMode.Best, out query, out _);
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Query? query,
+        ChihoData? chihoData = null)
+        => TryParseCore(raw, knownCharters, knownArtists, ParseMode.Best, allowNamesInScope: false, chihoData, out query, out _);
 
     /// <summary>解析课题等功能的谱面筛选：规则同条件 b50，但没有「50」后缀，也不接受成绩阈值。</summary>
     public static bool TryParseFilter(
         string raw,
         IReadOnlyCollection<string> knownCharters,
         IReadOnlyCollection<string> knownArtists,
-        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Query? query)
-        => TryParseCore(raw, knownCharters, knownArtists, ParseMode.Filter, out query, out _);
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Query? query,
+        ChihoData? chihoData = null)
+        => TryParseCore(raw, knownCharters, knownArtists, ParseMode.Filter, allowNamesInScope: false, chihoData, out query, out _);
 
     private enum ParseMode { Plate, Scope, Best, Filter }
 
-    /// <summary>含定数条件时按歌曲 ID 升序，否则按定数降序。</summary>
+    /// <summary>
+    ///     含定数条件时按歌曲 ID 升序，否则按定数降序。
+    ///     默认排除宴谱（song.Id &gt;= 100000，由 <see cref="SelectCharts"/> 统一执行），除非查询中显式包含 <c>Genre("宴会場")</c>。
+    /// </summary>
     public static IReadOnlyList<(double Constant, int LevelIdx, MaiMaiSong Song)> SelectScopeCharts(
         Query query,
         IEnumerable<MaiMaiSong> songs)
@@ -986,7 +1202,9 @@ public static class PlateData
         IEnumerable<MaiMaiSong> songs)
     {
         var includeRevival = query.Selectors.Any(s => s is Selector.Revival);
-        return songs
+        var includeUtage = query.Selectors.Any(s => s is Selector.Genre { FullName: "宴会場" });
+        var eligibleSongs = includeUtage ? songs : songs.Where(song => song.Id < 100000);
+        return eligibleSongs
             .SelectMany(song => song.Constants.Select((constant, levelIdx) => (Constant: constant, LevelIdx: levelIdx, Song: song)))
             .Where(x => query.LevelIdxes.Contains(x.LevelIdx))
             .Where(x => query.Selectors.All(selector => MatchesSelector(selector, x.Constant, x.LevelIdx, x.Song, includeRevival)))
@@ -1002,19 +1220,19 @@ public static class PlateData
         bool includeRevival = false) => selector switch
     {
         Selector.Plate plate => MatchPlate(plate, song, levelIdx, includeRevival),
+        Selector.Area area => area.SongIds.Contains(song.Id),
         Selector.Revival => IsRevivalSong(song.Id),
         Selector.Genre genre => string.Equals(song.Info.Genre, genre.FullName, StringComparison.Ordinal),
         Selector.Level level => levelIdx < song.Levels.Count &&
                                 string.Equals(song.Levels[levelIdx], level.Label, StringComparison.Ordinal),
         Selector.Constant value => Math.Abs(constant - value.Value) < 0.05,
         Selector.ConstantRange range => constant >= range.Minimum - 0.05 && constant <= range.Maximum + 0.05,
-        Selector.Charter charter => levelIdx < song.Charters.Count && MatchCharter(song.Charters[levelIdx], charter.Name),
+        Selector.Charter charter => levelIdx < song.Charters.Count && MatchCharter(song.Charters[levelIdx], charter.Name, charter.Bounded),
         Selector.CharterAlias alias => levelIdx < song.Charters.Count && MatchCharter(song.Charters[levelIdx], alias.Names, alias.Exclude),
-        Selector.Artist artist => !string.IsNullOrEmpty(song.Info.Artist) &&
-                                   song.Info.Artist.Contains(artist.Name, StringComparison.OrdinalIgnoreCase),
+        Selector.Artist artist => MatchArtist(song.Info.Artist, artist.Name, artist.Bounded),
         Selector.CharterOrArtist both =>
-            (levelIdx < song.Charters.Count && MatchCharter(song.Charters[levelIdx], both.Name)) ||
-            (!string.IsNullOrEmpty(song.Info.Artist) && song.Info.Artist.Contains(both.Name, StringComparison.OrdinalIgnoreCase)),
+            (levelIdx < song.Charters.Count && MatchCharter(song.Charters[levelIdx], both.Name, both.Bounded)) ||
+            MatchArtist(song.Info.Artist, both.Name, both.Bounded),
         _ => false
     };
 
@@ -1023,6 +1241,8 @@ public static class PlateData
         IReadOnlyCollection<string> knownCharters,
         IReadOnlyCollection<string> knownArtists,
         ParseMode mode,
+        bool allowNamesInScope,
+        ChihoData? chihoData,
         out Query? query,
         out ParseError? error)
     {
@@ -1030,7 +1250,10 @@ public static class PlateData
         error = null;
 
         var scopeOnly = mode == ParseMode.Scope;
+        var enableNames = !scopeOnly || allowNamesInScope;
+        var boundedNames = scopeOnly && allowNamesInScope;
         var bestLike = mode is ParseMode.Best or ParseMode.Filter;
+        var activeChiho = chihoData ?? ChihoData.Default;
         var trimmed = raw.Trim();
 
         if ((mode == ParseMode.Plate && !trimmed.EndsWith(CommandSuffix, StringComparison.Ordinal))
@@ -1064,7 +1287,29 @@ public static class PlateData
 
         var selectors = new List<Selector>();
         var removed = new bool[inner.Length];
-        var parsePart = scopeOnly ? inner : ExtractNames(inner);
+
+        // 0a. 游戏内区域（ちほー / 系列 / 七大区域 / 万花筒）：必须在 ExtractNames 之前原子剥离，
+        //     避免「DECO*27区域」「天界区域5」「七彩区域」「音击区域9」被拆成曲师/等级/版本/类别。
+        var afterArea = inner;
+        if (activeChiho.TokenCount > 0)
+        {
+            while (activeChiho.TryFindLongestMatch(afterArea, removed, out var aStart, out var aLen, out var areaEntry))
+            {
+                if (selectors.OfType<Selector.Area>().Any())
+                {
+                    error = new(ErrorKind.ConflictingSelector, "区域");
+                    return false;
+                }
+
+                selectors.Add(new Selector.Area(areaEntry.Id, areaEntry.DisplayName, areaEntry.SongIds));
+                afterArea = MaskToken(afterArea, aStart, aLen);
+            }
+        }
+
+        // 0b. 已知谱师 / 曲师 / 别名抽取
+        var parsePart = enableNames && !string.IsNullOrWhiteSpace(afterArea)
+            ? ExtractNames(afterArea)
+            : afterArea;
 
         // 1. 阈值 token —— 字段位置可任意（"真代EXPERT将"=阈值在末尾、"将真EXPERT"=阈值在开头都接受）。
         //    longest-first 顺序遍历表，找 rightmost 满足"边界合法"的出现位置，strip 掉得到剩余字符串。
@@ -1107,28 +1352,14 @@ public static class PlateData
             return false;
         }
 
-        // 3. 多 selector 解析：每轮在 workingPart 内找一个"硬" token（Plate / Genre / Constant / Level）
-        //    的 rightmost-longest match，剥掉，加入 selectors 列表。重复直到无新匹配。
-        //    剩下的连续片段当作 Charter / Artist（substring precise → CharterOrArtist union → catch-all）。
-        //    AND 语义：handler 端对每首 chart 用 selectors.All(MatchSelector) 求交集。
-        //
-        //    冲突规则：同类 selector 出现两次（含 Level + Constant 互斥，因为 Constant 隐含确定 Level）
-        //    → ConflictingSelector 错误。
+        // 3a. 先抽取非版本硬 token（Genre / Revival / CharterAlias / ConstantRange / Constant / Level），
+        //     保证「真超宴谱」「真超檄宴会场」「真超舞萌」不会在版本阶段把「宴」「舞」从类别名里偷走。
         var workingPart = selectorPart;
 
         while (true)
         {
-            // 同一轮内收集 4 种 token 候选，按 (length DESC, start DESC) 取最优。
-            // longest-first 是为了处理像 "宴会场" 的歧义 — "宴" 是 Plate kanji（BUDDiES）
-            // 但 "宴会场" 是 Genre 别名；明确选最长（Genre）。
             int matchStart = -1, matchLen = 0;
             Selector? matched = null;
-
-            if (TryFindRightmostPlateInString(workingPart, out var pStart, out var pLen, out var pSel))
-            {
-                if (pLen > matchLen || (pLen == matchLen && pStart > matchStart))
-                { matchStart = pStart; matchLen = pLen; matched = pSel; }
-            }
 
             if (TryFindRightmostGenreInString(workingPart, out var gStart, out var gLen, out var gSel))
             {
@@ -1136,11 +1367,7 @@ public static class PlateData
                 { matchStart = gStart; matchLen = gLen; matched = gSel; }
             }
 
-            // 谱师别名作为一等 token，且在 Constant 之前检查：多字别名「华火职人」靠长度压过单字代字「华」，
-            // 同长度同位置时（「7.3」vs 定数 7.3）按先检查者胜出 → 别名优先。
-            // 别名/定数 token 嵌在 workingPart 内出现的某个真谱师名/身份名里时（如「隅田川星人 13」
-            // 的「隅田川」）不参与竞争：让等级等 token 先剥，真名整段落到 precise Charter。
-            if (!scopeOnly && TryFindRightmostCharterAliasInString(workingPart, out var caStart, out var caLen, out var caSel)
+            if (enableNames && TryFindRightmostCharterAliasInString(workingPart, skipConstantShapedAliases: scopeOnly, out var caStart, out var caLen, out var caSel)
                 && !TokenEmbeddedInCharterName(workingPart, caStart, caLen, knownCharters))
             {
                 if (caLen > matchLen || (caLen == matchLen && caStart > matchStart))
@@ -1175,22 +1402,17 @@ public static class PlateData
 
             if (matchStart < 0) break;
 
-            // 反查保护：版本代字/类别/谱师别名若只是某真谱师/曲师名的一部分（如"隅田川星人"的"星"、
-            // "超七味"的"超"，或别名"Revo"嵌在真名"Revo@LC"里），它不是 selector，否决匹配让整段落到下面 Charter/Artist。
-            if (matched is Selector.Plate or Selector.Genre or Selector.CharterAlias
-                && workingPart.Length > matchLen
-                && (TryResolveCharterPrecise(workingPart, knownCharters, out _)
-                    || TryResolveArtist(workingPart, knownArtists, out _)))
+            // 反查保护：类别/谱师别名若只是某真谱师/曲师名的一部分，否决匹配让整段落到下面。
+            // 注意比较 Trim 后的长度：MaskToken 用空格填充已剥离的区间，不应把空格算作更长姓名。
+            var trimmedWorking = workingPart.Trim();
+            if (matched is Selector.Genre or Selector.CharterAlias
+                && trimmedWorking.Length > matchLen
+                && (TryResolveCharterPrecise(trimmedWorking, knownCharters, boundedNames, out _)
+                    || TryResolveArtist(trimmedWorking, knownArtists, boundedNames, out _)))
             {
                 break;
             }
 
-            // 同类冲突检查（Level + Constant 视为同类——Constant 隐含 Level，二者只能给一个）
-            if (matched is Selector.Plate && selectors.OfType<Selector.Plate>().Any())
-            {
-                error = new(ErrorKind.ConflictingSelector, "版本");
-                return false;
-            }
             if (matched is Selector.Genre genre)
             {
                 var existingIdx = selectors.FindIndex(s => s is Selector.Genre);
@@ -1232,6 +1454,23 @@ public static class PlateData
 
             selectors.Add(matched!);
             workingPart = MaskToken(workingPart, matchStart, matchLen);
+        }
+
+        // 3b. 版本 / 多版本 / 版本区间抽取（在 Genre/Revival/Constant/Level 之后执行）
+        if (!string.IsNullOrWhiteSpace(workingPart))
+        {
+            if (!TryExtractPlates(workingPart, knownCharters, knownArtists, boundedNames,
+                    out var plateSelector, out var afterPlate, out var versionError))
+            {
+                error = versionError;
+                return false;
+            }
+
+            if (plateSelector is not null)
+            {
+                selectors.Add(plateSelector);
+                workingPart = afterPlate;
+            }
         }
 
         // 残串仅作未知谱师回显，不重新识别拼接出来的 token。
@@ -1297,6 +1536,190 @@ public static class PlateData
             Array.Fill(chars, ' ', start, length);
             Array.Fill(removed, true, start, length);
             return new string(chars);
+        }
+
+        bool TryExtractPlates(
+            string source,
+            IReadOnlyCollection<string> charters,
+            IReadOnlyCollection<string> artists,
+            bool bounded,
+            out Selector.Plate? plateSelector,
+            out string remaining,
+            out ParseError? parseError)
+        {
+            plateSelector = null;
+            remaining = source;
+            parseError = null;
+
+            var trimmedSource = source.Trim();
+            if (trimmedSource.Length > 1
+                && !TryResolvePlate(trimmedSource, out _)
+                && (TryResolveCharterPrecise(trimmedSource, charters, bounded, out _)
+                    || TryResolveArtist(trimmedSource, artists, bounded, out _)))
+            {
+                return true;
+            }
+
+            if (!TryScanVersionAtoms(source, out var atoms))
+                return true;
+
+            var consume = new bool[source.Length];
+            var selectedRanks = new SortedSet<int>();
+            var hasRange = false;
+            var inRange = false;
+            var prevRangeStart = -1;
+
+            // 前导悬挂连接符检查（如「-真」「/真」）
+            var leading = source[..atoms[0].Start].TrimEnd();
+            if (leading.Length > 0 && IsVersionOperatorChar(leading[^1]))
+            {
+                parseError = new(ErrorKind.InvalidVersion, "连接符两侧须为有效版本代字（如 真-辉、真/超）");
+                return false;
+            }
+
+            if (!atoms[0].IsMeta) selectedRanks.Add(atoms[0].Rank);
+            MarkConsume(atoms[0].Start, atoms[0].Length);
+
+            for (var k = 1; k < atoms.Count; k++)
+            {
+                var prev = atoms[k - 1];
+                var cur = atoms[k];
+                var gapStart = prev.Start + prev.Length;
+                var gapLen = cur.Start - gapStart;
+                var gap = source.Substring(gapStart, gapLen);
+                var trimmedGap = gap.Trim();
+
+                if (trimmedGap.Length == 0)
+                {
+                    if (prev.IsMeta || cur.IsMeta)
+                    {
+                        var meta = prev.IsMeta ? prev.Kanji : cur.Kanji;
+                        parseError = new(ErrorKind.InvalidVersion, $"「{meta}」是合集牌子，不能与其他版本组合，请改用具体代字（如 真-熊）");
+                        return false;
+                    }
+
+                    // 紧连或空白隔开：结束上一个区间（若有），并并入多版本
+                    inRange = false;
+                    selectedRanks.Add(cur.Rank);
+                    MarkConsume(cur.Start, cur.Length);
+                    continue;
+                }
+
+                if (trimmedGap.Length == 1 && IsVersionRangeOp(trimmedGap[0]))
+                {
+                    if (prev.IsMeta || cur.IsMeta)
+                    {
+                        var meta = prev.IsMeta ? prev.Kanji : cur.Kanji;
+                        parseError = new(ErrorKind.InvalidVersion, $"「{meta}」是合集牌子，不能用于版本区间，请改用具体代字（如 真-熊）");
+                        return false;
+                    }
+
+                    if (inRange)
+                    {
+                        var chainSpan = source.Substring(prevRangeStart, cur.Start + cur.Length - prevRangeStart).Trim();
+                        parseError = new(ErrorKind.InvalidVersion, $"{chainSpan}（不支持连续区间，请改用如 真-檄 或 真-超/檄）");
+                        return false;
+                    }
+
+                    if (prev.Rank > cur.Rank)
+                    {
+                        var span = source.Substring(prev.Start, cur.Start + cur.Length - prev.Start).Trim();
+                        parseError = new(ErrorKind.InvalidVersion, $"{span}（区间应按时间从旧到新，如 真-辉）");
+                        return false;
+                    }
+
+                    for (var r = prev.Rank; r <= cur.Rank; r++) selectedRanks.Add(r);
+                    hasRange = true;
+                    inRange = true;
+                    prevRangeStart = prev.Start;
+                    MarkConsume(gapStart, gapLen);
+                    MarkConsume(cur.Start, cur.Length);
+                    continue;
+                }
+
+                if (trimmedGap.Length == 1 && IsVersionListOp(trimmedGap[0]))
+                {
+                    if (prev.IsMeta || cur.IsMeta)
+                    {
+                        var meta = prev.IsMeta ? prev.Kanji : cur.Kanji;
+                        parseError = new(ErrorKind.InvalidVersion, $"「{meta}」是合集牌子，不能与其他版本组合，请改用具体代字（如 真-熊）");
+                        return false;
+                    }
+
+                    inRange = false;
+                    selectedRanks.Add(cur.Rank);
+                    MarkConsume(gapStart, gapLen);
+                    MarkConsume(cur.Start, cur.Length);
+                    continue;
+                }
+
+                if (trimmedGap == "+")
+                {
+                    parseError = new(ErrorKind.InvalidVersion, "版本间不支持用 + 连接，请连写或用 /、- 连接（如 真超、真-辉）");
+                    return false;
+                }
+
+                if (IsVersionOperatorChar(trimmedGap[0]) || IsVersionOperatorChar(trimmedGap[^1])
+                    || trimmedGap.All(c => IsVersionOperatorChar(c) || c is '+' or ',' or '，' || char.IsWhiteSpace(c)))
+                {
+                    var badSpan = source.Substring(prev.Start, cur.Start + cur.Length - prev.Start).Trim();
+                    parseError = new(ErrorKind.InvalidVersion, $"版本连接符格式错误：{badSpan}");
+                    return false;
+                }
+
+                // 中间夹了非连接符文本（例如残余未知词）
+                if (prev.IsMeta || cur.IsMeta)
+                {
+                    var meta = prev.IsMeta ? prev.Kanji : cur.Kanji;
+                    parseError = new(ErrorKind.InvalidVersion, $"「{meta}」是合集牌子，不能与其他版本组合，请改用具体代字（如 真-熊）");
+                    return false;
+                }
+
+                inRange = false;
+                selectedRanks.Add(cur.Rank);
+                MarkConsume(cur.Start, cur.Length);
+            }
+
+            // 尾随悬挂连接符检查（如「真-」「真/」「真至」）
+            var lastAtom = atoms[^1];
+            var trailing = source[(lastAtom.Start + lastAtom.Length)..].TrimStart();
+            if (trailing.Length > 0 && IsVersionOperatorChar(trailing[0]))
+            {
+                parseError = new(ErrorKind.InvalidVersion, "连接符两侧须为有效版本代字（如 真-辉、真/超）");
+                return false;
+            }
+
+            if (atoms.Count == 1 && !hasRange)
+            {
+                plateSelector = CreatePlateSelector(atoms[0].Kanji, PlateVersionMap[atoms[0].Kanji]);
+            }
+            else
+            {
+                var versions = BuildChronologicalVersions(selectedRanks);
+                var display = BuildMultiVersionDisplay(source, atoms, consume);
+                plateSelector = new Selector.Plate(display, versions, PlateScope.VersionGroup, ImpliedThreshold: null, IsSinglePlate: false);
+            }
+
+            var sb = new System.Text.StringBuilder(source.Length);
+            for (var i = 0; i < source.Length; i++)
+            {
+                if (consume[i])
+                {
+                    removed[i] = true;
+                    sb.Append(' ');
+                }
+                else
+                {
+                    sb.Append(source[i]);
+                }
+            }
+            remaining = sb.ToString();
+            return true;
+
+            void MarkConsume(int start, int length)
+            {
+                for (var i = start; i < start + length; i++) consume[i] = true;
+            }
         }
 
         bool TryExtractDifficulties(
@@ -1506,13 +1929,25 @@ public static class PlateData
             var explicitConstants = System.Text.RegularExpressions.Regex.Matches(input, @"定数((?:1[0-5]|[1-9])\.\d)")
                 .Where(match => IsCompleteNumberToken(input, match.Groups[1].Index, match.Groups[1].Length))
                 .Select(match => (Start: match.Index, Length: match.Length)).ToArray();
-            if (explicitConstants.Length == 0 && !IsReservedStandaloneToken(input) && TryCreateKnownNameSelector(input, out var wholeName))
+            var constantRanges = scopeOnly
+                ? System.Text.RegularExpressions.Regex.Matches(input, @"(?:定数)?((?:1[0-5]|[1-9])\.\d)\s*[-－~～至]\s*((?:1[0-5]|[1-9])\.\d)")
+                    .Where(match => IsCompleteNumberToken(input, match.Groups[1].Index, match.Groups[1].Length)
+                                    && IsCompleteNumberToken(input, match.Groups[2].Index, match.Groups[2].Length))
+                    .Select(match => (Start: match.Index, Length: match.Length)).ToArray()
+                : [];
+            var trimmedInput = input.Trim();
+            if (explicitConstants.Length == 0 && constantRanges.Length == 0 && trimmedInput.Length > 0
+                && !IsReservedStandaloneToken(trimmedInput) && TryCreateKnownNameSelector(trimmedInput, out var wholeName))
             {
                 selectors.Add(wholeName!);
-                return MaskToken(input, 0, input.Length);
+                var leadSpaces = input.Length - input.TrimStart().Length;
+                return MaskToken(input, leadSpaces, trimmedInput.Length);
             }
 
-            var names = knownCharters.Concat(CharterIdentityMap.Keys).Concat(knownArtists)
+            var activeArtistAliases = ArtistAliasMap.Keys
+                .Where(alias => !scopeOnly || knownArtists.Any(a => MatchArtist(a, alias, bounded: true)))
+                .ToArray();
+            var names = knownCharters.Concat(CharterIdentityMap.Keys).Concat(knownArtists).Concat(activeArtistAliases)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var starts = new bool[input.Length + 1];
@@ -1533,7 +1968,12 @@ public static class PlateData
             var difficulties = new List<(int Start, int Length)>();
             foreach (var name in names)
                 if (!IsReservedStandaloneToken(name)) AddOccurrences(name, null);
-            foreach (var alias in CharterAliasMap.Keys) AddOccurrences(alias, alias);
+            foreach (var alias in CharterAliasMap.Keys)
+            {
+                // Scope 模式（maivs）中 7.3 等定数形态别名留给定数解析（b7.3 / n 5 7.3 保持 Constant(7.3)）
+                if (scopeOnly && TryResolveConstant(alias, out _)) continue;
+                AddOccurrences(alias, alias);
+            }
 
             foreach (var entry in thresholdEntries) AddFieldOccurrences(entry.Token, true);
             foreach (var token in DifficultyAliasMap.Keys) AddFieldOccurrences(token, true, true);
@@ -1556,22 +1996,26 @@ public static class PlateData
                 AddFieldOccurrences(token, false);
                 AddFieldOccurrences(token + OptionalDaiSuffix, false);
             }
+            foreach (var (vStart, vLen) in FindMultiVersionFieldSpans(input))
+                AddFieldBoundary(vStart, vLen);
             foreach (var token in AllGenreFieldTokens)
                 AddGenreFieldOccurrences(token);
+            foreach (var (crStart, crLen) in constantRanges)
+                AddFieldBoundary(crStart, crLen);
             foreach (var match in System.Text.RegularExpressions.Regex.Matches(input, @"(?:定数)?((?:1[0-5]|[1-9])\.\d)|(1[0-5]|[1-9])\+?").Cast<System.Text.RegularExpressions.Match>())
             {
                 var number = match.Groups[1].Success ? match.Groups[1] : match.Groups[2];
                 if (IsCompleteNumberToken(input, number.Index, number.Length)) AddFieldBoundary(match.Index, match.Length);
             }
 
-            var foldedInput = input.ToUpperInvariant();
+            var foldedInput = NormalizeArtistText(input).ToUpperInvariant();
             var firstChars = Enumerable.Range(0, input.Length).Where(i => starts[i])
                 .Select(i => foldedInput[i]).ToHashSet();
             var longest = new int[input.Length];
             var lengths = new int[input.Length + 1];
             foreach (var name in names)
             {
-                var foldedName = name.ToUpperInvariant();
+                var foldedName = NormalizeArtistText(name).ToUpperInvariant();
                 if (!foldedName.Any(firstChars.Contains)) continue;
                 Array.Clear(lengths);
                 for (var j = foldedName.Length - 1; j >= 0; j--)
@@ -1619,18 +2063,20 @@ public static class PlateData
 
             void AddOccurrences(string token, string? alias)
             {
-                for (var at = input.IndexOf(token, StringComparison.OrdinalIgnoreCase); at >= 0;
-                     at = input.IndexOf(token, at + 1, StringComparison.OrdinalIgnoreCase))
-                    if (AddCandidate(at, token.Length, alias))
+                var searchInput = alias is null ? NormalizeArtistText(input) : input;
+                var searchToken = alias is null ? NormalizeArtistText(token) : token;
+                for (var at = searchInput.IndexOf(searchToken, StringComparison.OrdinalIgnoreCase); at >= 0;
+                     at = searchInput.IndexOf(searchToken, at + 1, StringComparison.OrdinalIgnoreCase))
+                    if (AddCandidate(at, searchToken.Length, alias))
                     {
                         starts[at] = true;
-                        ends[at + token.Length] = true;
+                        ends[at + searchToken.Length] = true;
                         if (alias is null)
-                            completeNames.Add((at, token.Length));
+                            completeNames.Add((at, searchToken.Length));
                         else
                         {
                             aliasStarts[at] = true;
-                            aliasEnds[at + token.Length] = true;
+                            aliasEnds[at + searchToken.Length] = true;
                         }
                     }
             }
@@ -1639,7 +2085,9 @@ public static class PlateData
             {
                 while (length > 0 && char.IsWhiteSpace(input[start])) { start++; length--; }
                 while (length > 0 && char.IsWhiteSpace(input[start + length - 1])) length--;
-                if (length == 0 || explicitConstants.Any(c => c.Start < start + length && c.Start + c.Length > start)) return false;
+                if (length == 0
+                    || explicitConstants.Any(c => c.Start < start + length && c.Start + c.Length > start)
+                    || constantRanges.Any(c => c.Start < start + length && c.Start + c.Length > start)) return false;
                 if (alias is null && (IsReservedStandaloneToken(input.Substring(start, length)) ||
                     (length == 1 && input[start] is '/' or '／' or '、' or '或' or '-' or '－' or ',' or '，' or '+') ||
                     (start + length < input.Length && input[start + length] == OptionalDaiSuffix[0]))) return false;
@@ -1690,34 +2138,57 @@ public static class PlateData
 
             bool TryCreateKnownNameSelector(string name, out Selector? knownNameSelector)
             {
-                var charterHit = knownCharters.Concat(CharterIdentityMap.Keys).Any(c => IsKnownName(c, name));
-                var artistHit = knownArtists.Any(a => IsKnownName(a, name));
+                var charterHit = bestLike
+                    ? knownCharters.Concat(CharterIdentityMap.Keys).Any(c => c.Equals(name, StringComparison.OrdinalIgnoreCase))
+                    : boundedNames
+                        ? knownCharters.Concat(CharterIdentityMap.Keys).Any(c => MatchCharter(c, name, bounded: true))
+                        : knownCharters.Concat(CharterIdentityMap.Keys).Any(c => c.Contains(name, StringComparison.OrdinalIgnoreCase));
+
+                bool artistHit;
+                if (bestLike)
+                {
+                    var normalizedName = NormalizeArtistText(name);
+                    artistHit = knownArtists.Any(a => NormalizeArtistText(a).Equals(normalizedName, StringComparison.OrdinalIgnoreCase))
+                                || (ArtistAliasMap.TryGetValue(name, out var bestTargets)
+                                    && knownArtists.Any(a => bestTargets.Any(t => NormalizeArtistText(a).Equals(NormalizeArtistText(t), StringComparison.OrdinalIgnoreCase))));
+                }
+                else if (boundedNames)
+                {
+                    artistHit = knownArtists.Any(a => MatchArtist(a, name, bounded: true));
+                }
+                else
+                {
+                    artistHit = knownArtists.Any(a => MatchArtist(a, name, bounded: false))
+                                || ArtistAliasMap.ContainsKey(name);
+                }
+
                 knownNameSelector = charterHit && artistHit
-                    ? new Selector.CharterOrArtist(name)
+                    ? new Selector.CharterOrArtist(name, Bounded: boundedNames)
                     : charterHit
-                        ? new Selector.Charter(name)
+                        ? new Selector.Charter(name, Bounded: boundedNames)
                         : artistHit
-                            ? new Selector.Artist(name)
+                            ? new Selector.Artist(name, Bounded: boundedNames)
                             : null;
                 return knownNameSelector is not null;
             }
-
-            // 「50」结尾的消息很常见，这里只认完整名字，避免把其他命令的参数（如 song、line）当成曲师
-            bool IsKnownName(string known, string name) => bestLike
-                ? known.Equals(name, StringComparison.OrdinalIgnoreCase)
-                : known.Contains(name, StringComparison.OrdinalIgnoreCase);
         }
 
         bool IsReservedStandaloneToken(string candidate)
         {
-            if (thresholdEntries.Any(x => x.Token.Equals(candidate, StringComparison.OrdinalIgnoreCase)) ||
+            var reservedThresholds = scopeOnly
+                ? ThresholdEntries.Concat(BestThresholdEntries)
+                : thresholdEntries;
+            if (reservedThresholds.Any(x => x.Token.Equals(candidate, StringComparison.OrdinalIgnoreCase)) ||
                 DifficultyAliasMap.ContainsKey(candidate) ||
-                CharterAliasMap.Keys.Contains(candidate, StringComparer.OrdinalIgnoreCase) ||
+                (!scopeOnly && CharterAliasMap.Keys.Contains(candidate, StringComparer.OrdinalIgnoreCase)) ||
+                (scopeOnly && CharterAliasMap.Keys.Any(k => !TryResolveConstant(k, out _) && k.Equals(candidate, StringComparison.OrdinalIgnoreCase))) ||
                 candidate.Equals(RevivalGenreToken, StringComparison.Ordinal) ||
                 GenreAliasMap.ContainsKey(candidate) ||
                 GenreAliasMap.Values.Contains(candidate, StringComparer.OrdinalIgnoreCase) ||
                 TryResolveLevel(candidate, out _) ||
-                TryResolveConstant(candidate, out _))
+                TryResolveConstant(candidate, out _) ||
+                (scopeOnly && TryFindRightmostConstantRangeInString(candidate, out var crS, out var crL, out _)
+                 && crS == 0 && crL == candidate.Length))
             {
                 return true;
             }
@@ -1726,23 +2197,164 @@ public static class PlateData
         }
     }
 
+    private readonly record struct VersionAtom(string Kanji, bool IsMeta, int Rank, int Start, int Length);
+
+    private static bool IsVersionRangeOp(char c) => c is '-' or '－' or '~' or '～' or '至';
+
+    private static bool IsVersionListOp(char c) => c is '/' or '／' or '、';
+
+    private static bool IsVersionOperatorChar(char c) => IsVersionRangeOp(c) || IsVersionListOp(c);
+
+    private static bool TryScanVersionAtoms(string source, out List<VersionAtom> atoms)
+    {
+        atoms = [];
+        for (var i = 0; i < source.Length;)
+        {
+            if (i + 1 < source.Length && source[i] == '霸' && source[i + 1] == '者')
+            {
+                var len = i + 2 < source.Length && source[i + 2] == OptionalDaiSuffix[0] ? 3 : 2;
+                atoms.Add(new VersionAtom("霸者", IsMeta: true, Rank: -1, Start: i, Length: len));
+                i += len;
+                continue;
+            }
+
+            if (source[i] == '舞')
+            {
+                var len = i + 1 < source.Length && source[i + 1] == OptionalDaiSuffix[0] ? 2 : 1;
+                atoms.Add(new VersionAtom("舞", IsMeta: true, Rank: -1, Start: i, Length: len));
+                i += len;
+                continue;
+            }
+
+            if (OrderedPlateRankMap.TryGetValue(source[i], out var rank))
+            {
+                var len = i + 1 < source.Length && source[i + 1] == OptionalDaiSuffix[0] ? 2 : 1;
+                atoms.Add(new VersionAtom(source[i].ToString(), IsMeta: false, Rank: rank, Start: i, Length: len));
+                i += len;
+                continue;
+            }
+
+            i++;
+        }
+
+        return atoms.Count > 0;
+    }
+
     /// <summary>
-    ///     尝试把 selectorPart 解析为代字。允许末尾可选"代"后缀（仅对版本代字生效）。
-    ///     返回 true 表示命中代字，否则由下一阶段解析。
+    ///     扫描输入中所有连续的多版本片段（如「彩華」「真超檄」「真-辉」「真/超/檄」「真代超代」），
+    ///     用于 ExtractNames 字段边界注册，防止「彩華神完成表」被曲师名「早乙女 彩華」子串劫持。
+    ///     不含合集牌 舞/霸者，从而不影响「舞舞10年ズ」等谱师名。
+    /// </summary>
+    private static IEnumerable<(int Start, int Length)> FindMultiVersionFieldSpans(string input)
+    {
+        var i = 0;
+        while (i < input.Length)
+        {
+            if (!OrderedPlateRankMap.ContainsKey(input[i]))
+            {
+                i++;
+                continue;
+            }
+
+            var spanStart = i;
+            var spanEnd = i + 1;
+            if (spanEnd < input.Length && input[spanEnd] == OptionalDaiSuffix[0]) spanEnd++;
+            var atomCount = 1;
+            var cursor = spanEnd;
+
+            while (cursor < input.Length)
+            {
+                var wsEnd = cursor;
+                while (wsEnd < input.Length && char.IsWhiteSpace(input[wsEnd])) wsEnd++;
+
+                var nextAt = cursor;
+                if (wsEnd < input.Length && IsVersionOperatorChar(input[wsEnd]))
+                {
+                    var afterOp = wsEnd + 1;
+                    while (afterOp < input.Length && char.IsWhiteSpace(input[afterOp])) afterOp++;
+                    if (afterOp < input.Length && OrderedPlateRankMap.ContainsKey(input[afterOp]))
+                    {
+                        nextAt = afterOp;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+                else if (OrderedPlateRankMap.ContainsKey(input[cursor]))
+                {
+                    nextAt = cursor;
+                }
+                else
+                {
+                    break;
+                }
+
+                var nextEnd = nextAt + 1;
+                if (nextEnd < input.Length && input[nextEnd] == OptionalDaiSuffix[0]) nextEnd++;
+                atomCount++;
+                spanEnd = nextEnd;
+                cursor = nextEnd;
+            }
+
+            if (atomCount >= 2)
+            {
+                yield return (spanStart, spanEnd - spanStart);
+            }
+
+            i = spanEnd;
+        }
+    }
+
+    private static string[] BuildChronologicalVersions(SortedSet<int> ranks)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rank in ranks)
+        {
+            foreach (var version in VersionChronology[rank].Versions)
+            {
+                if (seen.Add(version)) result.Add(version);
+            }
+        }
+        return result.ToArray();
+    }
+
+    private static string BuildMultiVersionDisplay(string source, List<VersionAtom> atoms, bool[] consume)
+    {
+        var segments = new List<string>();
+        var idx = 0;
+        while (idx < source.Length)
+        {
+            if (!consume[idx]) { idx++; continue; }
+            var segStart = idx;
+            while (idx < source.Length && consume[idx]) idx++;
+            var seg = source.Substring(segStart, idx - segStart).Trim();
+            if (seg.Length > 0) segments.Add(seg);
+        }
+
+        if (segments.Count == 1) return segments[0];
+        return segments.Count > 1
+            ? string.Join("/", segments)
+            : string.Concat(atoms.Select(a => a.Kanji));
+    }
+
+    /// <summary>
+    ///     尝试把整串 selectorPart 解析为单个版本代字或合法多版本/版本区间表达式。
+    ///     允许末尾可选「代」后缀（仅对版本代字生效）。
     /// </summary>
     private static bool TryResolvePlate(string selectorPart, out Selector? selector)
     {
         selector = null;
+        var raw = selectorPart.Trim();
+        if (raw.Length == 0) return false;
 
-        // 首先尝试不剥"代"
-        var raw = selectorPart;
         if (PlateVersionMap.TryGetValue(raw, out var versions))
         {
             selector = CreatePlateSelector(raw, versions);
             return true;
         }
 
-        // 然后尝试剥末尾"代"
         if (raw.EndsWith(OptionalDaiSuffix, StringComparison.Ordinal) && raw.Length > OptionalDaiSuffix.Length)
         {
             var stripped = raw[..^OptionalDaiSuffix.Length];
@@ -1753,7 +2365,42 @@ public static class PlateData
             }
         }
 
-        return false;
+        // 多版本 / 版本区间整串校验（不含合集牌 舞/霸者、无剩余非版本字符、无逆序/连环区间）
+        if (!TryScanVersionAtoms(raw, out var atoms) || atoms.Count < 2) return false;
+        if (atoms[0].Start != 0 || atoms[^1].Start + atoms[^1].Length != raw.Length) return false;
+        if (atoms.Any(a => a.IsMeta)) return false;
+
+        var ranks = new SortedSet<int> { atoms[0].Rank };
+        var inRange = false;
+        for (var k = 1; k < atoms.Count; k++)
+        {
+            var prev = atoms[k - 1];
+            var cur = atoms[k];
+            var gap = raw.Substring(prev.Start + prev.Length, cur.Start - (prev.Start + prev.Length)).Trim();
+            if (gap.Length == 0)
+            {
+                inRange = false;
+                ranks.Add(cur.Rank);
+            }
+            else if (gap.Length == 1 && IsVersionRangeOp(gap[0]))
+            {
+                if (inRange || prev.Rank > cur.Rank) return false;
+                for (var r = prev.Rank; r <= cur.Rank; r++) ranks.Add(r);
+                inRange = true;
+            }
+            else if (gap.Length == 1 && IsVersionListOp(gap[0]))
+            {
+                inRange = false;
+                ranks.Add(cur.Rank);
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        selector = new Selector.Plate(raw, BuildChronologicalVersions(ranks), PlateScope.VersionGroup, ImpliedThreshold: null, IsSinglePlate: false);
+        return true;
     }
 
     /// <summary>
@@ -1812,6 +2459,8 @@ public static class PlateData
 
     private static bool IsAsciiLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
 
+    private static bool IsAsciiAlnum(char c) => IsAsciiLetter(c) || char.IsAsciiDigit(c);
+
     /// <summary>
     ///     针对可能混含 ASCII 与 CJK 的 token（如 "V家"、"东方Project"、"nico"、"utage"）做按端点的 ASCII 词边界校验：
     ///     仅当 token 首字符是 ASCII 字母时要求左侧不是 ASCII 字母，仅当尾字符是 ASCII 字母时要求右侧不是 ASCII 字母。
@@ -1855,11 +2504,11 @@ public static class PlateData
     ///     目的：在引入 Artist 后避免 charter catch-all 抢走本应识别为 artist 的输入。
     /// </summary>
     private static bool TryResolveCharterPrecise(
-        string selectorPart, IReadOnlyCollection<string> knownCharters, out Selector? selector)
+        string selectorPart, IReadOnlyCollection<string> knownCharters, bool bounded, out Selector? selector)
     {
-        if (knownCharters.Any(c => c.Contains(selectorPart, StringComparison.OrdinalIgnoreCase)))
+        if (knownCharters.Any(c => MatchCharter(c, selectorPart, bounded)))
         {
-            selector = new Selector.Charter(selectorPart);
+            selector = new Selector.Charter(selectorPart, Bounded: bounded);
             return true;
         }
         selector = null;
@@ -1867,15 +2516,15 @@ public static class PlateData
     }
 
     /// <summary>
-    ///     精确 artist 匹配：当且仅当 selectorPart 是某个已知 artist 名的 substring 时命中。
+    ///     精确 artist 匹配：当且仅当 selectorPart 命中已知 artist（或 ArtistAliasMap）时命中。
     ///     必须 precise（不能 catch-all），否则会跟 Charter catch-all 冲突。
     /// </summary>
     private static bool TryResolveArtist(
-        string selectorPart, IReadOnlyCollection<string> knownArtists, out Selector? selector)
+        string selectorPart, IReadOnlyCollection<string> knownArtists, bool bounded, out Selector? selector)
     {
-        if (knownArtists.Any(a => a.Contains(selectorPart, StringComparison.OrdinalIgnoreCase)))
+        if (knownArtists.Any(a => MatchArtist(a, selectorPart, bounded)))
         {
-            selector = new Selector.Artist(selectorPart);
+            selector = new Selector.Artist(selectorPart, Bounded: bounded);
             return true;
         }
         selector = null;
@@ -1907,38 +2556,6 @@ public static class PlateData
     // Plate / Genre 直接走表；Level / Constant 走 regex，并要求两侧不是 ASCII 字母
     // （避免吃到 charter / artist 名里的偶然数字，如假想 charter "k14"）。
     // ──────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    ///     找 workingPart 内"最佳"Plate kanji 匹配。优先级 (length DESC, rightmost) —
-    ///     即更长的匹配（带"代"后缀的双字版本）优先；同长度时取靠右的位置。
-    /// </summary>
-    private static bool TryFindRightmostPlateInString(
-        string s, out int start, out int length, out Selector? selector)
-    {
-        start = -1; length = 0; selector = null;
-
-        int bestStart = -1, bestLen = 0;
-        string? bestKanji = null;
-        string[]? bestVersions = null;
-
-        foreach (var (kanji, versions) in PlateVersionMap)
-        {
-            var idx = s.LastIndexOf(kanji, StringComparison.Ordinal);
-            if (idx < 0) continue;
-            // 同位置时优先 "kanji+代"（更长）
-            var withDai = idx + kanji.Length < s.Length && s[idx + kanji.Length] == '代';
-            var len = withDai ? kanji.Length + 1 : kanji.Length;
-            if (len > bestLen || (len == bestLen && idx > bestStart))
-            {
-                bestStart = idx; bestLen = len; bestKanji = kanji; bestVersions = versions;
-            }
-        }
-
-        if (bestStart < 0) return false;
-        start = bestStart; length = bestLen;
-        selector = CreatePlateSelector(bestKanji!, bestVersions!);
-        return true;
-    }
 
     private static Selector.Plate CreatePlateSelector(string kanji, string[] versions) =>
         new(kanji, versions,
@@ -1998,7 +2615,7 @@ public static class PlateData
     ///     OrdinalIgnoreCase：别名含 ASCII（maistar / Revo / 7.3）时大小写不敏感。
     /// </summary>
     private static bool TryFindRightmostCharterAliasInString(
-        string s, out int start, out int length, out Selector? selector)
+        string s, bool skipConstantShapedAliases, out int start, out int length, out Selector? selector)
     {
         start = -1; length = 0; selector = null;
 
@@ -2008,6 +2625,7 @@ public static class PlateData
 
         foreach (var (alias, names) in CharterAliasMap)
         {
+            if (skipConstantShapedAliases && TryResolveConstant(alias, out _)) continue;
             var idx = s.LastIndexOf(alias, StringComparison.OrdinalIgnoreCase);
             if (idx < 0) continue;
             if (alias.Length > bestLen || (alias.Length == bestLen && idx > bestStart))
