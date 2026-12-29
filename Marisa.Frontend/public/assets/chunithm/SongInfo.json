@@ -464,6 +464,15 @@
         "Charter": "ぴちネコ",
         "Bpm": "252.00",
         "ChartName": "0024_03"
+      },
+      {
+        "LevelName": "ULTIMA",
+        "MaxCombo": 1772,
+        "LevelStr": "14",
+        "Constant": 14.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "252.00",
+        "ChartName": "0024_04"
       }
     ]
   },
@@ -6026,6 +6035,15 @@
         "Charter": "月まで届け、S氏の煙",
         "Bpm": "178.00",
         "ChartName": "0190_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 2316,
+        "LevelStr": "狂",
+        "Constant": 0.0,
+        "Charter": "私を壊して蝕んだ",
+        "Bpm": "178.00",
+        "ChartName": "8329_05"
       }
     ]
   },
@@ -7807,8 +7825,44 @@
     "Title": "Garakuta Doll Play (sasakure.UK clutter remix)",
     "Artist": "sasakure.UK",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM PLUS",
+    "Version": "CHUNITHM MATE",
     "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 443,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "256.00",
+        "ChartName": "0242_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 943,
+        "LevelStr": "11",
+        "Constant": 11.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "256.00",
+        "ChartName": "0242_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1516,
+        "LevelStr": "13+",
+        "Constant": 13.8,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "256.00",
+        "ChartName": "0242_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2651,
+        "LevelStr": "15+",
+        "Constant": 15.6,
+        "Charter": "Clutter up the WORLD'S END",
+        "Bpm": "256 (224.00 - 1120.00)",
+        "ChartName": "0242_03"
+      },
       {
         "LevelName": "WORLD'S END",
         "MaxCombo": 2525,
@@ -13991,6 +14045,15 @@
         "Charter": "Welcome to mathworld.",
         "Bpm": "125 (125.00 - 400.00)",
         "ChartName": "0428_04"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 2641,
+        "LevelStr": "両",
+        "Constant": 0.0,
+        "Charter": "AEDXVPANECRETD",
+        "Bpm": "125 (125.00 - 500.00)",
+        "ChartName": "8334_05"
       }
     ]
   },
@@ -18572,6 +18635,15 @@
         "Charter": "Moon Striq",
         "Bpm": "160.00",
         "ChartName": "0567_03"
+      },
+      {
+        "LevelName": "ULTIMA",
+        "MaxCombo": 1613,
+        "LevelStr": "13+",
+        "Constant": 13.7,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "160.00",
+        "ChartName": "0567_04"
       }
     ]
   },
@@ -18896,6 +18968,15 @@
         "Charter": "エメリャルド",
         "Bpm": "205 (205.00 - 290.00)",
         "ChartName": "0575_03"
+      },
+      {
+        "LevelName": "ULTIMA",
+        "MaxCombo": 2111,
+        "LevelStr": "14",
+        "Constant": 14.4,
+        "Charter": "継ぎ接ぎ狂ったじゃこレモン",
+        "Bpm": "205 (205.00 - 290.00)",
+        "ChartName": "0575_04"
       }
     ]
   },
@@ -20381,6 +20462,15 @@
         "Charter": "みぞれヤナギ",
         "Bpm": "200.00",
         "ChartName": "0628_04"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 3088,
+        "LevelStr": "両",
+        "Constant": 0.0,
+        "Charter": "MRAESTTSEARM",
+        "Bpm": "200.00",
+        "ChartName": "8335_05"
       }
     ]
   },
@@ -26509,7 +26599,7 @@
     "Title": "ビッグブリッヂの死闘 -シアトリズムFFAC Arrange- from FFV",
     "Artist": "SQUARE ENIX",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -31856,6 +31946,15 @@
         "Charter": "羅破々斬 + écologie",
         "Bpm": "175.00",
         "ChartName": "0971_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 2479,
+        "LevelStr": "狂",
+        "Constant": 0.0,
+        "Charter": "Ushumgallu",
+        "Bpm": "175.00",
+        "ChartName": "8325_05"
       }
     ]
   },
@@ -43009,6 +43108,15 @@
         "ChartName": "2175_03"
       },
       {
+        "LevelName": "ULTIMA",
+        "MaxCombo": 2040,
+        "LevelStr": "14+",
+        "Constant": 14.5,
+        "Charter": "大統領じゃこレモン",
+        "Bpm": "176.00",
+        "ChartName": "2175_04"
+      },
+      {
         "LevelName": "WORLD'S END",
         "MaxCombo": 2998,
         "LevelStr": "敷",
@@ -48488,6 +48596,15 @@
         "Charter": "一ノ瀬 リズ",
         "Bpm": "220.00",
         "ChartName": "2317_03"
+      },
+      {
+        "LevelName": "ULTIMA",
+        "MaxCombo": 2511,
+        "LevelStr": "15",
+        "Constant": 15.0,
+        "Charter": "ミニミライト@Now everyone can be happy.",
+        "Bpm": "220.00",
+        "ChartName": "2317_04"
       }
     ]
   },
@@ -61394,6 +61511,15 @@
         "Charter": "「ミストルティン」",
         "Bpm": "183.00",
         "ChartName": "2658_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 2958,
+        "LevelStr": "敷",
+        "Constant": 0.0,
+        "Charter": "「」",
+        "Bpm": "183.00",
+        "ChartName": "8332_05"
       }
     ]
   },
@@ -64715,6 +64841,15 @@
         "Charter": "ミニミライト",
         "Bpm": "185.00",
         "ChartName": "2748_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 1295,
+        "LevelStr": "止",
+        "Constant": 0.0,
+        "Charter": "■■■■■■",
+        "Bpm": "185.00",
+        "ChartName": "8331_05"
       }
     ]
   },
@@ -66829,7 +66964,7 @@
     "Title": "RE Aoharu",
     "Artist": "Nor「ブルーアーカイブ -Blue Archive-」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -66874,7 +67009,7 @@
     "Title": "Unwelcome School",
     "Artist": "Mitsukiyo「ブルーアーカイブ -Blue Archive-」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -66928,7 +67063,7 @@
     "Title": "彩りキャンバス",
     "Artist": "SUGAR RUSH「ブルーアーカイブ -Blue Archive-」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -66973,7 +67108,7 @@
     "Title": "TAIDADA",
     "Artist": "ずっと真夜中でいいのに。",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67018,7 +67153,7 @@
     "Title": "モエチャッカファイア",
     "Artist": "弌誠「ゲーム『ゼンレスゾーンゼロ』エレン・ジョー 同人イメージソング」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67072,7 +67207,7 @@
     "Title": "はいよろこんで",
     "Artist": "こっちのけんと",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67117,7 +67252,7 @@
     "Title": "ラヴィ",
     "Artist": "すりぃ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67171,7 +67306,7 @@
     "Title": "テトリス",
     "Artist": "柊マグネタイト",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67216,7 +67351,7 @@
     "Title": "モ　ミ　ア　ゲ　ヲ　シ　ャ　カ　ア　ゲ　ヲ",
     "Artist": "ぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬぬ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67261,7 +67396,7 @@
     "Title": "最終鬼畜妹フランドール・S (Chroma Remix)",
     "Artist": "ビートまりお × 黒魔",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67306,7 +67441,7 @@
     "Title": "ニルヴの心臓",
     "Artist": "TJ.hangneil + Atomic Sphere feat.Annabel",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67351,7 +67486,7 @@
     "Title": "Individual on parade!",
     "Artist": "曲：渡部チェル／歌：珠洲島 有栖(CV：長縄 まりあ)、皇城 セツナ(CV：八巻 アンナ)、柏木 咲姫(CV：石見 舞菜香)、日向 千夏(CV：岡咲 美保)、井之原 小星(CV：ももの はるな)",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67396,7 +67531,7 @@
     "Title": "Energizing Flame",
     "Artist": "Artifact vs. Dualcast",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67441,7 +67576,7 @@
     "Title": "Daydreama",
     "Artist": "HiTECH NINJA",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67486,7 +67621,7 @@
     "Title": "χρόνος",
     "Artist": "Street",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67531,7 +67666,7 @@
     "Title": "TOXIC",
     "Artist": "Zekk",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67576,7 +67711,7 @@
     "Title": "並行天涯",
     "Artist": "BilliumMoto",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67613,6 +67748,15 @@
         "Charter": "Ataraxia beyond the horizon",
         "Bpm": "333 (287.00 - 333.00)",
         "ChartName": "2833_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 2851,
+        "LevelStr": "狂",
+        "Constant": 0.0,
+        "Charter": "Parallel Dimensions",
+        "Bpm": "333 (287.00 - 333.00)",
+        "ChartName": "8326_05"
       }
     ]
   },
@@ -67621,7 +67765,7 @@
     "Title": "luminoid love PART2",
     "Artist": "DÉ DÉ MOUSE",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67658,6 +67802,15 @@
         "Charter": "じゃこレモン",
         "Bpm": "155.00",
         "ChartName": "2834_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 1828,
+        "LevelStr": "弾",
+        "Constant": 0.0,
+        "Charter": "um no d  ove PART2",
+        "Bpm": "155.00",
+        "ChartName": "8327_05"
       }
     ]
   },
@@ -67666,7 +67819,7 @@
     "Title": "Wing:No.6223",
     "Artist": "NAMV & Game-i",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67711,7 +67864,7 @@
     "Title": "エモーション・キャプチャー",
     "Artist": "藍月なくる",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67756,7 +67909,7 @@
     "Title": "Flap&Clap",
     "Artist": "棗いつき",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67793,6 +67946,15 @@
         "Charter": "Clematis&Mistilteinn",
         "Bpm": "190.00",
         "ChartName": "2837_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 2974,
+        "LevelStr": "跳",
+        "Constant": 0.0,
+        "Charter": "Jump&Jump",
+        "Bpm": "190.00",
+        "ChartName": "8328_05"
       }
     ]
   },
@@ -67801,7 +67963,7 @@
     "Title": "神鳴",
     "Artist": "Rígr feat. 光吉猛修",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67846,7 +68008,7 @@
     "Title": "ブタサンダー",
     "Artist": "ゆこぴ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67891,7 +68053,7 @@
     "Title": "私の歯医者さん",
     "Artist": "ゆこぴ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67936,7 +68098,7 @@
     "Title": "少女A",
     "Artist": "椎名もた",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -67981,7 +68143,7 @@
     "Title": "え？あぁ、そう。- 10th Anniversary Edition -",
     "Artist": "蝶々P",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68026,7 +68188,7 @@
     "Title": "ノーライ",
     "Artist": "鬱P feat.鯖",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68071,7 +68233,7 @@
     "Title": "あの日、あの部屋で、あったこと",
     "Artist": "wotaku feat. SHIKI",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68116,7 +68278,7 @@
     "Title": "Star Saveler",
     "Artist": "ShiBa",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68161,7 +68323,7 @@
     "Title": "Tru'nembra",
     "Artist": "Team Grimoire & 穴山大輔",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68206,7 +68368,7 @@
     "Title": "単位がない！",
     "Artist": "五十嵐 撫子(CV:花井 美春)",
     "Genre": "イロドリミドリ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68251,7 +68413,7 @@
     "Title": "アージェントシンメトリー",
     "Artist": "Sta feat.b",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68288,6 +68450,15 @@
         "Charter": "みぞれヤナギ",
         "Bpm": "172.00",
         "ChartName": "2848_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 2364,
+        "LevelStr": "両",
+        "Constant": 0.0,
+        "Charter": "EXPERT／TREPXE",
+        "Bpm": "172.00",
+        "ChartName": "8333_05"
       }
     ]
   },
@@ -68296,7 +68467,7 @@
     "Title": "1番輝く星",
     "Artist": "アーリャ（CV：上坂すみれ）「時々ボソッとロシア語でデレる隣のアーリャさん」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68341,7 +68512,7 @@
     "Title": "うい麦畑でつかまえて",
     "Artist": "しぐれうい",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68386,7 +68557,7 @@
     "Title": "幽霊船戦",
     "Artist": "宝鐘マリン（ホロライブ）",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68431,7 +68602,7 @@
     "Title": "オブソミート",
     "Artist": "サツキ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68476,7 +68647,7 @@
     "Title": "スーパーヒーロー",
     "Artist": "Guiano",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68521,7 +68692,7 @@
     "Title": "カルチャ",
     "Artist": "ツミキ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68566,7 +68737,7 @@
     "Title": "内臓♡マニピ",
     "Artist": "Kijibato feat. をとは",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68611,7 +68782,7 @@
     "Title": "Steamed on the Beat",
     "Artist": "電気式華憐音楽集団",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68656,7 +68827,7 @@
     "Title": "Challenger!!",
     "Artist": "シャティ",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68701,7 +68872,7 @@
     "Title": "Everything Will Be One",
     "Artist": "void (Mournfinale)",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68746,7 +68917,7 @@
     "Title": "Burn!!!",
     "Artist": "藤堂 陽南袴(CV:八島 さらら)",
     "Genre": "イロドリミドリ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68791,7 +68962,7 @@
     "Title": "スパイダーダンス",
     "Artist": "Toby Fox「UNDERTALE」",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68836,7 +69007,7 @@
     "Title": "きゅびずむ",
     "Artist": "超てんちゃん",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68881,7 +69052,7 @@
     "Title": "きゅびびびびずむ",
     "Artist": "超てんちゃん",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68926,7 +69097,7 @@
     "Title": "ナラク・オン・エア",
     "Artist": "吉田夜世 feat.棗いつき",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -68971,7 +69142,7 @@
     "Title": "システム",
     "Artist": "大漠波新 feat.ウォルピスカーター",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69016,7 +69187,7 @@
     "Title": "恋伯色",
     "Artist": "瀬名水紀 feat.六宮",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69061,7 +69232,7 @@
     "Title": "OUTRAGE",
     "Artist": "USAO vs DJ Myosuke",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69106,7 +69277,7 @@
     "Title": "ソウルのピース",
     "Artist": "葛城 華(CV:丸岡 和佳奈)",
     "Genre": "イロドリミドリ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69151,7 +69322,7 @@
     "Title": "Idoratrize World",
     "Artist": "A-One",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69196,7 +69367,7 @@
     "Title": "Necromantic",
     "Artist": "暁Records",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69241,7 +69412,7 @@
     "Title": "Galaxy Collapse",
     "Artist": "黒皇帝",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69286,7 +69457,7 @@
     "Title": "はじまりの未来",
     "Artist": "40mP × sasakure.UK / 初音ミク「劇場版プロジェクトセカイ　壊れたセカイと歌えないミク」",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69331,7 +69502,7 @@
     "Title": "Worlders",
     "Artist": "じん / バーチャル・シンガー、Leo/need、MORE MORE JUMP！、Vivid BAD SQUAD、ワンダーランズ×ショウタイム、25時、ナイトコードで。「劇場版プロジェクトセカイ　壊れたセカイと歌えないミク」",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69376,7 +69547,7 @@
     "Title": "渦状銀河のシンフォニエッタ",
     "Artist": "山本真央樹",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69421,7 +69592,7 @@
     "Title": "Warp Speed",
     "Artist": "Nhato",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69466,7 +69637,7 @@
     "Title": "In the Straying Story",
     "Artist": "polysha",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69511,7 +69682,7 @@
     "Title": "PhenomenoN",
     "Artist": "Laur feat.Tia",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69556,7 +69727,7 @@
     "Title": "輪廻玲々",
     "Artist": "suzu",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69601,7 +69772,7 @@
     "Title": "Hardsync",
     "Artist": "桔梗 小夜曲(CV:原田 彩楓)",
     "Genre": "イロドリミドリ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69646,7 +69817,7 @@
     "Title": "しとしとと",
     "Artist": "t+pazolite",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69691,7 +69862,7 @@
     "Title": "最愛人生ランナー",
     "Artist": "かいりきベア",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69736,7 +69907,7 @@
     "Title": "ウィーアーピコピコハンマーズ!!!!",
     "Artist": "cosMo＠暴走P",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69781,7 +69952,7 @@
     "Title": "ジェットブラック",
     "Artist": "雄之助",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69826,7 +69997,7 @@
     "Title": "トレジャーガーデン",
     "Artist": "Ponchi♪ feat.初音ミク",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69871,7 +70042,7 @@
     "Title": "電光刹歌",
     "Artist": "かめりあ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69916,7 +70087,7 @@
     "Title": "hyperreality",
     "Artist": "tn-shi",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -69961,7 +70132,7 @@
     "Title": "Deep Blue",
     "Artist": "technoplanet feat. Tamako Kinoshita",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70006,7 +70177,7 @@
     "Title": "DEvourER",
     "Artist": "ZxNX + Redsign",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70051,7 +70222,7 @@
     "Title": "創 -汝ら新世界へ歩む者なり-",
     "Artist": "BlackY VS Yooh VS siromaru VS xi VS モリモリあつし",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70096,7 +70267,7 @@
     "Title": "Kaleidoscope",
     "Artist": "Lycoris in the parterre",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70150,7 +70321,7 @@
     "Title": "ぎゅむ！",
     "Artist": "ぷにる（CV：篠原 侑）「ぷにるはかわいいスライム」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70195,7 +70366,7 @@
     "Title": "ずんだシェイキング",
     "Artist": "なみぐる",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70240,7 +70411,7 @@
     "Title": "夢と希望",
     "Artist": "Toby Fox「UNDERTALE」",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSE",
+    "Version": "CHUNITHM X-VERSE",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70285,7 +70456,7 @@
     "Title": "BOW AND ARROW （アニメ・オープニングver.）",
     "Artist": "米津玄師",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70339,7 +70510,7 @@
     "Title": "Ave Mujica",
     "Artist": "Ave Mujica",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70384,7 +70555,7 @@
     "Title": "KiLLKiSS",
     "Artist": "Ave Mujica",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70429,7 +70600,7 @@
     "Title": "怪獣",
     "Artist": "サカナクション",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70474,7 +70645,7 @@
     "Title": "一旦ステイ TONIGHT",
     "Artist": "不破湊",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70519,7 +70690,7 @@
     "Title": "モニタリング",
     "Artist": "DECO*27",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70564,7 +70735,7 @@
     "Title": "化けの花",
     "Artist": "なきそ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70618,7 +70789,7 @@
     "Title": "キャンディークッキーチョコレート",
     "Artist": "はろける",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70672,7 +70843,7 @@
     "Title": "Ultimate taste",
     "Artist": "ぱらどっと",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70717,7 +70888,7 @@
     "Title": "MORNINGLOOM",
     "Artist": "saaa",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70762,7 +70933,7 @@
     "Title": "Angelic Layer",
     "Artist": "SHIKI",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70807,7 +70978,7 @@
     "Title": "AiAe",
     "Artist": "DJ'TEKINA//SOMETHING a.k.a ゆよゆっぺ",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70852,7 +71023,7 @@
     "Title": "WakeUP MakeUP FEVER!",
     "Artist": "曲：アオワイファイ／歌：オンゲキシューターズ",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70897,7 +71068,7 @@
     "Title": "Starlight★Limited",
     "Artist": "カタオカツグミ",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70942,7 +71113,7 @@
     "Title": "BIRTH",
     "Artist": "llliiillliiilll",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -70987,7 +71158,7 @@
     "Title": "当たり前田の小野美苗",
     "Artist": "小野 美苗(CV:伊藤 美来)",
     "Genre": "イロドリミドリ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71032,7 +71203,7 @@
     "Title": "魔法に照らされたアンコール",
     "Artist": "MIMI feat.wawa",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71077,7 +71248,7 @@
     "Title": "ジナ",
     "Artist": "niki feat.DELUTAYA",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71122,7 +71293,7 @@
     "Title": "Road to Aventura",
     "Artist": "s-don",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71167,7 +71338,7 @@
     "Title": "☆をつなぐシュトラール",
     "Artist": "ああああ",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71212,7 +71383,7 @@
     "Title": "MOMOCO68000",
     "Artist": "AKIRA YAMAOKA",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71257,7 +71428,7 @@
     "Title": "〚回帰〛 ～Scherzo ~フォルトゥーナの悪戯~",
     "Artist": "MIssionary & DCWH",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71302,7 +71473,7 @@
     "Title": "tHE uNcontRollaBle ciNdeRella",
     "Artist": "Felysrator (feat. Lamanya)",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71347,7 +71518,7 @@
     "Title": "轆轤首",
     "Artist": "かねこちはる",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71392,7 +71563,7 @@
     "Title": "アイドゥーミー！",
     "Artist": "蓮ノ空女学院スクールアイドルクラブ「Link！Like！ラブライブ！」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71437,7 +71608,7 @@
     "Title": "Edelied",
     "Artist": "Edel Note[セラス 柳田 リリエンフェルト(CV.三宅美羽)、桂城 泉(CV.進藤あまね)]「Link！Like！ラブライブ！」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71482,7 +71653,7 @@
     "Title": "㋰責任集合体",
     "Artist": "マサラダ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71527,7 +71698,7 @@
     "Title": "バカ通信",
     "Artist": "isonosuke",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71572,7 +71743,7 @@
     "Title": "ヤババイナ",
     "Artist": "さたぱんP",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71609,6 +71780,15 @@
         "Charter": "じゃこレモン(_ _).｡o○",
         "Bpm": "200 (140.00 - 200.00)",
         "ChartName": "2924_03"
+      },
+      {
+        "LevelName": "WORLD'S END",
+        "MaxCombo": 4342,
+        "LevelStr": "狂",
+        "Constant": 0.0,
+        "Charter": "祟るんだ!るんだった",
+        "Bpm": "200 (92.00 - 2600.00)",
+        "ChartName": "8330_05"
       }
     ]
   },
@@ -71617,7 +71797,7 @@
     "Title": "A-Yah-YAh-YaH-YAH!",
     "Artist": "凋叶棕 feat. めらみぽっぷ",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71662,7 +71842,7 @@
     "Title": "アマノジャクリバース feat. ｙｔｒ",
     "Artist": "魂音泉",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71707,7 +71887,7 @@
     "Title": "The Music of Violent Eating",
     "Artist": "Jerico",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71752,7 +71932,7 @@
     "Title": "New World",
     "Artist": "FELT",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71797,7 +71977,7 @@
     "Title": "メイドノココロハアヤツリドール",
     "Artist": "森羅万象",
     "Genre": "東方Project",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71842,7 +72022,7 @@
     "Title": "愛と煩悩と輪廻と常識の極彩世界",
     "Artist": "sound piercer feat.Ritsu",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71887,7 +72067,7 @@
     "Title": "ゼイタクするまで抱きしめて",
     "Artist": "kei_iwata / KeiuO",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71932,7 +72112,7 @@
     "Title": "LAST PROPOZE",
     "Artist": "あとぅす feat.橘花音",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -71977,7 +72157,7 @@
     "Title": "天地のうた",
     "Artist": "駄菓子O型 feat.みょみょ",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72022,7 +72202,7 @@
     "Title": "Aether Wind",
     "Artist": "OSTER project feat. 常盤ゆう",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72067,7 +72247,7 @@
     "Title": "そして春めくモノローグ",
     "Artist": "Qutabire feat.柚子花",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72112,7 +72292,7 @@
     "Title": "Sweet & Sour",
     "Artist": "Sakuzyo or Sobrem",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72157,7 +72337,7 @@
     "Title": "ソレイユ",
     "Artist": "芒崎 奏(CV:立花 理香)",
     "Genre": "イロドリミドリ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72202,7 +72382,7 @@
     "Title": "もっと！",
     "Artist": "花鋏キョウ、獅子神レオナ、水瓶ミア、夢川かなう",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72247,7 +72427,7 @@
     "Title": "はっぴーでいず！",
     "Artist": "獅子神レオナ",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72292,7 +72472,7 @@
     "Title": "Behavior",
     "Artist": "花鋏キョウ",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72337,7 +72517,7 @@
     "Title": "M@GICAL☆CURE! LOVE ♥ SHOT!",
     "Artist": "SAWTOWNE",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72382,7 +72562,7 @@
     "Title": "LEMON MELON COOKIE",
     "Artist": "TAK",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72427,7 +72607,7 @@
     "Title": "無敵的ハピネス！(SOS団5人Ver.)",
     "Artist": "涼宮ハルヒ(CV.平野綾),長門有希(CV.茅原実里),朝比奈みくる(CV.後藤邑子)、キョン(CV.杉田智和)、古泉一樹(CV.小野大輔)",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72472,7 +72652,7 @@
     "Title": "Chasing destiny",
     "Artist": "涼宮ハルヒ(CV.平野綾)",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72517,7 +72697,7 @@
     "Title": "Colorful Starting Line",
     "Artist": "涼宮ハルヒ(CV.平野綾)",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72562,7 +72742,7 @@
     "Title": "THE TRiANGLE",
     "Artist": "Yuta Imai",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72607,7 +72787,7 @@
     "Title": "Verse X",
     "Artist": "Yu_Asahina",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72652,7 +72832,7 @@
     "Title": "DOMiNUS_GRAiL",
     "Artist": "xi",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72697,7 +72877,7 @@
     "Title": "パステル・シタイ！",
     "Artist": "もちうつね feat.桃寝ちのい",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72742,7 +72922,7 @@
     "Title": "彩祭ワンダーワン！",
     "Artist": "Ponchi♪ feat.はぁち",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72787,7 +72967,7 @@
     "Title": "Fly Better!",
     "Artist": "ShiBa × U-Ruri",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72832,7 +73012,7 @@
     "Title": "Phantom Crisis",
     "Artist": "t+pazolite vs Yuta Imai",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72877,7 +73057,7 @@
     "Title": "Future Refrain",
     "Artist": "萩原 七々瀬(CV:東城 日沙子)",
     "Genre": "イロドリミドリ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72922,7 +73102,7 @@
     "Title": "ウルトラトレーラー",
     "Artist": "マサラダ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -72967,7 +73147,7 @@
     "Title": "ふぁんぶる！",
     "Artist": "藤原ハガネ",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73012,7 +73192,7 @@
     "Title": "僕達のギャグマンガ日和",
     "Artist": "うえだゆうじ",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73057,7 +73237,7 @@
     "Title": "無双の咆哮 Warcry Overload",
     "Artist": "永田泰之",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73102,7 +73282,7 @@
     "Title": "God only knows",
     "Artist": "A-One",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73147,7 +73327,7 @@
     "Title": "New Starlight",
     "Artist": "DiGiTAL WiNG",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73192,7 +73372,7 @@
     "Title": "バンバード ～Piano Version～",
     "Artist": "mozell",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73237,7 +73417,7 @@
     "Title": "Beenden",
     "Artist": "隣の庭は青い(庭師+Aoi)",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73282,7 +73462,7 @@
     "Title": "EFX",
     "Artist": "Avans",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73327,7 +73507,7 @@
     "Title": "薄明のクオリア",
     "Artist": "polysha feat. 高城みよ",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73372,7 +73552,7 @@
     "Title": "月葬",
     "Artist": "黒魔 × rintaro soma",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73417,7 +73597,7 @@
     "Title": "YOUNITHM",
     "Artist": "大国奏音",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73471,7 +73651,7 @@
     "Title": "PANDORA PARADOXXX",
     "Artist": "削除",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73516,7 +73696,7 @@
     "Title": "μ3",
     "Artist": "水野健治 VS 穴山大輔",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73561,7 +73741,7 @@
     "Title": "†渚の小悪魔ラヴリィ～レイディオ†",
     "Artist": "夏色ビキニのPrim",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73606,7 +73786,7 @@
     "Title": "聖者の息吹",
     "Artist": "世阿弥 vs Tatsh「グルーヴコースター」",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73651,7 +73831,7 @@
     "Title": "超MANJIラッシュ",
     "Artist": "Massive New Krew「WACCA」",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73696,7 +73876,7 @@
     "Title": "Lips XTC -Sorist Remix-",
     "Artist": "from PACA PACA PASSION Special",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73741,7 +73921,7 @@
     "Title": "Marigold",
     "Artist": "M2U / Arranger: M2U, NICODE / Vocal: Guriri, M2U 「DEEMO」",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73786,7 +73966,7 @@
     "Title": "glory MAX -to the MAXimum-",
     "Artist": "TAK",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73831,7 +74011,7 @@
     "Title": "DESTRUCTION 3,2,1",
     "Artist": "Normal1zer vs. Broken Nerdz「Phigros」",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73876,7 +74056,7 @@
     "Title": "Ré：Ré",
     "Artist": "モリモリあつし vs. uma「Muse Dash」",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73921,7 +74101,7 @@
     "Title": "ALTER EGO",
     "Artist": "Yuta Imai vs Qlarabelle「Arcaea」",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -73966,7 +74146,7 @@
     "Title": "キスキツネ",
     "Artist": "HIMEHINA",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74011,7 +74191,7 @@
     "Title": "WWW",
     "Artist": "HIMEHINA",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74065,7 +74245,7 @@
     "Title": "花弁、それにまつわる音声",
     "Artist": "あばらや",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74110,7 +74290,7 @@
     "Title": "愛して愛して愛して",
     "Artist": "きくお",
     "Genre": "niconico",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74155,7 +74335,7 @@
     "Title": "BANG!",
     "Artist": "Shoichiro Hirata feat.Sana",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74200,7 +74380,7 @@
     "Title": "All Over Again",
     "Artist": "Zekk",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74245,7 +74425,7 @@
     "Title": "Amatsu",
     "Artist": "Juggernaut.",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74290,7 +74470,7 @@
     "Title": "Reverie ft. xia",
     "Artist": "Gardens",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74335,7 +74515,7 @@
     "Title": "Imprinting",
     "Artist": "Sakuzyo",
     "Genre": "VARIETY",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74380,7 +74560,7 @@
     "Title": "Re:Still",
     "Artist": "イロドリミドリ",
     "Genre": "イロドリミドリ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74425,7 +74605,7 @@
     "Title": "恋せよ乙女！",
     "Artist": "歌：米倉千尋 作詞：Riryka（AngelNote） 作曲：Famishin（ゆずソフト） 編曲：井ノ原 智（AngelNote）「サノバウィッチ」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74470,7 +74650,7 @@
     "Title": "sweet treasure",
     "Artist": "歌：綾地寧々（CV：桐谷華） 作詞：中山♡マミ（AngelNote） 作曲：篠原瑞希 編曲：篠原瑞希「サノバウィッチ」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74515,7 +74695,7 @@
     "Title": "空気力学少女と少年の詩",
     "Artist": "はな",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74560,7 +74740,7 @@
     "Title": "こころに響く恋ほたる",
     "Artist": "橋本みゆき",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74605,7 +74785,7 @@
     "Title": "プリズム△▽リズム",
     "Artist": "Shoichiro Hirata feat.Sana",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74650,7 +74830,7 @@
     "Title": "ARAIS",
     "Artist": "千本松 仁",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74695,7 +74875,7 @@
     "Title": "いちげき！のテーマ",
     "Artist": "曲：ヒゲドライバー／歌：いちげきしゅーたーず！",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74740,7 +74920,7 @@
     "Title": "アイシング・ドリーム",
     "Artist": "曲：卯乃／歌：珠洲島 有栖(CV：長縄 まりあ)、西館 ハク(CV：佐藤 実季)",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74785,7 +74965,7 @@
     "Title": "Pastel Sprinkles",
     "Artist": "pan",
     "Genre": "ゲキマイ",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74830,7 +75010,7 @@
     "Title": "Melodiniq",
     "Artist": "onoken a.k.a. owl＊tree",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74884,7 +75064,7 @@
     "Title": "Linked Tune",
     "Artist": "水野健治",
     "Genre": "ORIGINAL",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74929,7 +75109,7 @@
     "Title": "うたかたよいかないで",
     "Artist": "HIMEHINA",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -74974,7 +75154,7 @@
     "Title": "Choose!!!",
     "Artist": "サイダーガール TVアニメ「悪役令嬢転生おじさん」",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -75019,7 +75199,7 @@
     "Title": "さくらんぼキッス～爆発だも～ん～",
     "Artist": "KOTOKO",
     "Genre": "POPS & ANIME",
-    "Version": "CHUNITHM XVERSEX",
+    "Version": "CHUNITHM X-VERSE-X",
     "Beatmaps": [
       {
         "LevelName": "BASIC",
@@ -75056,6 +75236,3678 @@
         "Charter": "そらいろカリン",
         "Bpm": "140.00",
         "ChartName": "3004_03"
+      }
+    ]
+  },
+  {
+    "Id": 3005,
+    "Title": "ハッピーラッキーチャッピー",
+    "Artist": "ano「タコピーの原罪」",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 291,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "128 (128.00 - 900.00)",
+        "ChartName": "3005_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 475,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "128 (128.00 - 900.00)",
+        "ChartName": "3005_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 749,
+        "LevelStr": "8+",
+        "Constant": 8.5,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "128 (128.00 - 900.00)",
+        "ChartName": "3005_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1075,
+        "LevelStr": "11+",
+        "Constant": 11.9,
+        "Charter": "ミストルティン",
+        "Bpm": "128 (128.00 - 900.00)",
+        "ChartName": "3005_03"
+      }
+    ]
+  },
+  {
+    "Id": 3006,
+    "Title": "Bling-Bang-Bang-Born",
+    "Artist": "covered by 光吉猛修",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 248,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "157.00",
+        "ChartName": "3006_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 393,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "157.00",
+        "ChartName": "3006_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 638,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "じゃこレモン",
+        "Bpm": "157.00",
+        "ChartName": "3006_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1028,
+        "LevelStr": "13",
+        "Constant": 13.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "157.00",
+        "ChartName": "3006_03"
+      }
+    ]
+  },
+  {
+    "Id": 3007,
+    "Title": "明日の私に幸あれ",
+    "Artist": "ナナヲアカリ",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 235,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "132.00",
+        "ChartName": "3007_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 431,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "132.00",
+        "ChartName": "3007_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 559,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "じゃこレモン",
+        "Bpm": "132.00",
+        "ChartName": "3007_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 833,
+        "LevelStr": "12+",
+        "Constant": 12.7,
+        "Charter": "イノシカ提灯",
+        "Bpm": "132.00",
+        "ChartName": "3007_03"
+      }
+    ]
+  },
+  {
+    "Id": 3009,
+    "Title": "ダイダイダイダイダイキライ",
+    "Artist": "雨良 Amala",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 405,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "130.00",
+        "ChartName": "3009_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 776,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "130.00",
+        "ChartName": "3009_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1025,
+        "LevelStr": "10",
+        "Constant": 10.3,
+        "Charter": "イノシカ提灯",
+        "Bpm": "130.00",
+        "ChartName": "3009_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1557,
+        "LevelStr": "13+",
+        "Constant": 13.5,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "130.00",
+        "ChartName": "3009_03"
+      }
+    ]
+  },
+  {
+    "Id": 3010,
+    "Title": "お返事まだカナ？おじさん構文！",
+    "Artist": "吉本おじさん",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 537,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "225.00",
+        "ChartName": "3010_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 846,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "225.00",
+        "ChartName": "3010_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1284,
+        "LevelStr": "10",
+        "Constant": 10.1,
+        "Charter": "イノシカ提灯",
+        "Bpm": "225.00",
+        "ChartName": "3010_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1832,
+        "LevelStr": "13",
+        "Constant": 13.1,
+        "Charter": "じゃこレおじさん",
+        "Bpm": "225.00",
+        "ChartName": "3010_03"
+      },
+      {
+        "LevelName": "ULTIMA",
+        "MaxCombo": 1875,
+        "LevelStr": "14",
+        "Constant": 14.3,
+        "Charter": "ミニミライト",
+        "Bpm": "225.00",
+        "ChartName": "3010_04"
+      }
+    ]
+  },
+  {
+    "Id": 3011,
+    "Title": "テレパシ",
+    "Artist": "DECO*27",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 554,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "205.00",
+        "ChartName": "3011_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 923,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "205.00",
+        "ChartName": "3011_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1444,
+        "LevelStr": "10",
+        "Constant": 10.0,
+        "Charter": "じゃこレモン",
+        "Bpm": "205.00",
+        "ChartName": "3011_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1914,
+        "LevelStr": "12+",
+        "Constant": 12.9,
+        "Charter": "この譜面はみぞれの提供でお送りしました。",
+        "Bpm": "205.00",
+        "ChartName": "3011_03"
+      },
+      {
+        "LevelName": "ULTIMA",
+        "MaxCombo": 2036,
+        "LevelStr": "14",
+        "Constant": 14.3,
+        "Charter": "はぁ「転生したら提灯だった」",
+        "Bpm": "205.00",
+        "ChartName": "3011_04"
+      }
+    ]
+  },
+  {
+    "Id": 3012,
+    "Title": "最終鬼畜妹フランドール・S (原口沙輔は鬼畜なのか？remix)",
+    "Artist": "ビートまりお × 原口沙輔",
+    "Genre": "東方Project",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 475,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "200.00",
+        "ChartName": "3012_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 875,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "200.00",
+        "ChartName": "3012_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1343,
+        "LevelStr": "11",
+        "Constant": 11.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "200.00",
+        "ChartName": "3012_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1848,
+        "LevelStr": "14+",
+        "Constant": 14.7,
+        "Charter": "みぞれヤナギは鬼畜なのか？",
+        "Bpm": "200.00",
+        "ChartName": "3012_03"
+      }
+    ]
+  },
+  {
+    "Id": 3013,
+    "Title": "キミとのテトテコネクト",
+    "Artist": "MASAKI(ZUNTATA)×ドロシィ(CV:水瀬いのり)「テトテ×コネクト」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 351,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "137.00",
+        "ChartName": "3013_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 695,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "137.00",
+        "ChartName": "3013_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 875,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "ミストルティン",
+        "Bpm": "137.00",
+        "ChartName": "3013_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1161,
+        "LevelStr": "12",
+        "Constant": 12.3,
+        "Charter": "ロシェ＠ドロシィ推し",
+        "Bpm": "137.00",
+        "ChartName": "3013_03"
+      }
+    ]
+  },
+  {
+    "Id": 3014,
+    "Title": "零號車輛",
+    "Artist": "seatrus「Paradigm: Reboot」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 476,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "240.00",
+        "ChartName": "3014_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 991,
+        "LevelStr": "9+",
+        "Constant": 9.5,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "240.00",
+        "ChartName": "3014_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1438,
+        "LevelStr": "13+",
+        "Constant": 13.8,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "240.00",
+        "ChartName": "3014_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2149,
+        "LevelStr": "15",
+        "Constant": 15.2,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "240.00",
+        "ChartName": "3014_03"
+      }
+    ]
+  },
+  {
+    "Id": 3015,
+    "Title": "RE:UNION -Duo Blade Against-",
+    "Artist": "Ice vs. Morimori Atsushi",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 512,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "202.00",
+        "ChartName": "3015_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1034,
+        "LevelStr": "8",
+        "Constant": 8.0,
+        "Charter": "イノシカ提灯 supported by ミストルティン",
+        "Bpm": "202.00",
+        "ChartName": "3015_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1763,
+        "LevelStr": "13+",
+        "Constant": 13.6,
+        "Charter": "イノシカ提灯",
+        "Bpm": "202.00",
+        "ChartName": "3015_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2226,
+        "LevelStr": "15",
+        "Constant": 15.1,
+        "Charter": "Dual Piercing Blade",
+        "Bpm": "202.00",
+        "ChartName": "3015_03"
+      }
+    ]
+  },
+  {
+    "Id": 3016,
+    "Title": "英雄の証",
+    "Artist": "カプコン・サウンドチーム",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 339,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "108 (102.00 - 116.00)",
+        "ChartName": "3016_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 731,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ミストルティン",
+        "Bpm": "108 (102.00 - 116.00)",
+        "ChartName": "3016_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1037,
+        "LevelStr": "10+",
+        "Constant": 10.7,
+        "Charter": "ミストルティン",
+        "Bpm": "108 (102.00 - 116.00)",
+        "ChartName": "3016_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1477,
+        "LevelStr": "14",
+        "Constant": 14.3,
+        "Charter": "ミニミライト@メゼポルタ広場",
+        "Bpm": "108 (102.00 - 116.00)",
+        "ChartName": "3016_03"
+      }
+    ]
+  },
+  {
+    "Id": 3017,
+    "Title": "白光に響く生命の叫び",
+    "Artist": "カプコン・サウンドチーム",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 417,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "155.00",
+        "ChartName": "3017_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 906,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "155.00",
+        "ChartName": "3017_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1442,
+        "LevelStr": "10+",
+        "Constant": 10.8,
+        "Charter": "ミストルティン",
+        "Bpm": "155.00",
+        "ChartName": "3017_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2147,
+        "LevelStr": "14",
+        "Constant": 14.1,
+        "Charter": "鎖刃解放ペンギン",
+        "Bpm": "155.00",
+        "ChartName": "3017_03"
+      }
+    ]
+  },
+  {
+    "Id": 3018,
+    "Title": "PEACE BREAKER",
+    "Artist": "Omnipotenx",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 408,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "160.00",
+        "ChartName": "3018_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 686,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "そらいろカリン",
+        "Bpm": "160.00",
+        "ChartName": "3018_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1447,
+        "LevelStr": "13+",
+        "Constant": 13.8,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "160.00",
+        "ChartName": "3018_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2367,
+        "LevelStr": "15",
+        "Constant": 15.3,
+        "Charter": "Piercing Blade",
+        "Bpm": "160.00",
+        "ChartName": "3018_03"
+      }
+    ]
+  },
+  {
+    "Id": 3019,
+    "Title": "Honey Bear",
+    "Artist": "Freezer",
+    "Genre": "ゲキマイ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 491,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "175.00",
+        "ChartName": "3019_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 920,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "イノシカ提灯 supported by ミストルティン",
+        "Bpm": "175.00",
+        "ChartName": "3019_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1164,
+        "LevelStr": "11",
+        "Constant": 11.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "175.00",
+        "ChartName": "3019_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1726,
+        "LevelStr": "13+",
+        "Constant": 13.6,
+        "Charter": "ミストルティン",
+        "Bpm": "175.00",
+        "ChartName": "3019_03"
+      }
+    ]
+  },
+  {
+    "Id": 3020,
+    "Title": "勦滅",
+    "Artist": "siqlo",
+    "Genre": "ゲキマイ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 557,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "200 (150.00 - 200.00)",
+        "ChartName": "3020_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 899,
+        "LevelStr": "8",
+        "Constant": 8.0,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "200 (150.00 - 200.00)",
+        "ChartName": "3020_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1366,
+        "LevelStr": "13",
+        "Constant": 13.0,
+        "Charter": "Clematis",
+        "Bpm": "200 (150.00 - 200.00)",
+        "ChartName": "3020_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2358,
+        "LevelStr": "14+",
+        "Constant": 14.9,
+        "Charter": "イノシカ提灯",
+        "Bpm": "200 (150.00 - 200.00)",
+        "ChartName": "3020_03"
+      }
+    ]
+  },
+  {
+    "Id": 3021,
+    "Title": "ALLNIGHT_DANCER",
+    "Artist": "brz1128",
+    "Genre": "ゲキマイ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 457,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "182.00",
+        "ChartName": "3021_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 870,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "182.00",
+        "ChartName": "3021_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1190,
+        "LevelStr": "10+",
+        "Constant": 10.5,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "182.00",
+        "ChartName": "3021_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1647,
+        "LevelStr": "14+",
+        "Constant": 14.5,
+        "Charter": "アミノハバキリ",
+        "Bpm": "182.00",
+        "ChartName": "3021_03"
+      }
+    ]
+  },
+  {
+    "Id": 3022,
+    "Title": "私たちは、花になる",
+    "Artist": "イロドリミドリ｜HaNaMiNa｜S.S.L.",
+    "Genre": "イロドリミドリ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 553,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "168.00",
+        "ChartName": "3022_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 882,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "168.00",
+        "ChartName": "3022_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1819,
+        "LevelStr": "10",
+        "Constant": 10.0,
+        "Charter": "ミストルティン",
+        "Bpm": "168.00",
+        "ChartName": "3022_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2058,
+        "LevelStr": "14",
+        "Constant": 14.1,
+        "Charter": "Get Our MIRAI!!!!!!!!!!!!!!",
+        "Bpm": "168.00",
+        "ChartName": "3022_03"
+      }
+    ]
+  },
+  {
+    "Id": 3023,
+    "Title": "Luminous CANDY",
+    "Artist": "7mai",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 487,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "185.00",
+        "ChartName": "3023_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 798,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "185.00",
+        "ChartName": "3023_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1304,
+        "LevelStr": "12",
+        "Constant": 12.3,
+        "Charter": "そらいろカリン",
+        "Bpm": "185.00",
+        "ChartName": "3023_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2057,
+        "LevelStr": "14+",
+        "Constant": 14.5,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "185.00",
+        "ChartName": "3023_03"
+      }
+    ]
+  },
+  {
+    "Id": 3024,
+    "Title": "SOMA TONE",
+    "Artist": "MYUKKE.",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 411,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "170.00",
+        "ChartName": "3024_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 783,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "170.00",
+        "ChartName": "3024_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1373,
+        "LevelStr": "11",
+        "Constant": 11.2,
+        "Charter": "イノシカ提灯",
+        "Bpm": "170.00",
+        "ChartName": "3024_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1639,
+        "LevelStr": "14",
+        "Constant": 14.3,
+        "Charter": "ミストルティン",
+        "Bpm": "170.00",
+        "ChartName": "3024_03"
+      }
+    ]
+  },
+  {
+    "Id": 3025,
+    "Title": "Tachy∅n",
+    "Artist": "CHUBAY",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 682,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "206.00",
+        "ChartName": "3025_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1138,
+        "LevelStr": "8+",
+        "Constant": 8.5,
+        "Charter": "そらいろカリン",
+        "Bpm": "206.00",
+        "ChartName": "3025_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 2096,
+        "LevelStr": "13+",
+        "Constant": 13.7,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "206.00",
+        "ChartName": "3025_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2850,
+        "LevelStr": "15",
+        "Constant": 15.3,
+        "Charter": "tachyonic-Morph∅",
+        "Bpm": "206.00",
+        "ChartName": "3025_03"
+      }
+    ]
+  },
+  {
+    "Id": 3026,
+    "Title": "ひなたでワチャチャ",
+    "Artist": "瀬名航 feat.ねんね",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 468,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "155.00",
+        "ChartName": "3026_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 668,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "155.00",
+        "ChartName": "3026_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1057,
+        "LevelStr": "10",
+        "Constant": 10.0,
+        "Charter": "ミストルティン",
+        "Bpm": "155.00",
+        "ChartName": "3026_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1238,
+        "LevelStr": "12+",
+        "Constant": 12.9,
+        "Charter": "夕凪アロエ",
+        "Bpm": "155.00",
+        "ChartName": "3026_03"
+      }
+    ]
+  },
+  {
+    "Id": 3027,
+    "Title": "白昼熱演",
+    "Artist": "ぬゆり feat.SHiNO from 雨ニマケテモ",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 500,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "165.00",
+        "ChartName": "3027_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 685,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "165.00",
+        "ChartName": "3027_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1325,
+        "LevelStr": "11",
+        "Constant": 11.4,
+        "Charter": "イノシカ提灯",
+        "Bpm": "165.00",
+        "ChartName": "3027_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1520,
+        "LevelStr": "14",
+        "Constant": 14.2,
+        "Charter": "アミノハバキリ",
+        "Bpm": "165.00",
+        "ChartName": "3027_03"
+      }
+    ]
+  },
+  {
+    "Id": 3028,
+    "Title": "絶対一生これで生きていく！",
+    "Artist": "えびかれー伯爵 feat.叶 響",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 499,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "185.00",
+        "ChartName": "3028_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 850,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "185.00",
+        "ChartName": "3028_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1333,
+        "LevelStr": "10+",
+        "Constant": 10.8,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "185.00",
+        "ChartName": "3028_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1781,
+        "LevelStr": "13+",
+        "Constant": 13.9,
+        "Charter": "ミニミライト",
+        "Bpm": "185.00",
+        "ChartName": "3028_03"
+      }
+    ]
+  },
+  {
+    "Id": 3029,
+    "Title": "ちゅ、お注射。",
+    "Artist": "なみぐる feat.をとは somunia",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 467,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "160.00",
+        "ChartName": "3029_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 728,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "160.00",
+        "ChartName": "3029_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1134,
+        "LevelStr": "11",
+        "Constant": 11.1,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "160.00",
+        "ChartName": "3029_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1847,
+        "LevelStr": "14",
+        "Constant": 14.4,
+        "Charter": "じゃ！じゃ！じゃこレモン",
+        "Bpm": "160.00",
+        "ChartName": "3029_03"
+      }
+    ]
+  },
+  {
+    "Id": 3030,
+    "Title": "チュウニペンギンのテーマ～左下より愛をこめて～",
+    "Artist": "cosMo＠暴走P",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 592,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "214 (110.00 - 214.00)",
+        "ChartName": "3030_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 864,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "214 (110.00 - 214.00)",
+        "ChartName": "3030_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1608,
+        "LevelStr": "13",
+        "Constant": 13.3,
+        "Charter": "じゃこレモン",
+        "Bpm": "214 (110.00 - 214.00)",
+        "ChartName": "3030_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2356,
+        "LevelStr": "15",
+        "Constant": 15.1,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "214 (110.00 - 214.00)",
+        "ChartName": "3030_03"
+      }
+    ]
+  },
+  {
+    "Id": 3031,
+    "Title": "シャオシャオ蘭々♪",
+    "Artist": "いずれ菖蒲か杜若",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 550,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "168 (40.00 - 170.10)",
+        "ChartName": "3031_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 974,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "168 (40.00 - 170.10)",
+        "ChartName": "3031_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1215,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "168 (40.00 - 170.10)",
+        "ChartName": "3031_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2259,
+        "LevelStr": "13",
+        "Constant": 13.0,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "168 (40.00 - 170.10)",
+        "ChartName": "3031_03"
+      }
+    ]
+  },
+  {
+    "Id": 3032,
+    "Title": "偉大なる悪魔は実は大天使パトラちゃん様なのだ！",
+    "Artist": "周防パトラ",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 576,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "195.00",
+        "ChartName": "3032_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1009,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "195.00",
+        "ChartName": "3032_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1246,
+        "LevelStr": "9+",
+        "Constant": 9.5,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "195.00",
+        "ChartName": "3032_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2452,
+        "LevelStr": "13+",
+        "Constant": 13.7,
+        "Charter": "むにむにペンギン",
+        "Bpm": "195.00",
+        "ChartName": "3032_03"
+      }
+    ]
+  },
+  {
+    "Id": 3033,
+    "Title": "ウニ",
+    "Artist": "Adeliae",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 427,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "186.00",
+        "ChartName": "3033_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 732,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "186.00",
+        "ChartName": "3033_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1105,
+        "LevelStr": "10",
+        "Constant": 10.2,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "186.00",
+        "ChartName": "3033_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1432,
+        "LevelStr": "12+",
+        "Constant": 12.6,
+        "Charter": "ミニミライト",
+        "Bpm": "186.00",
+        "ChartName": "3033_03"
+      }
+    ]
+  },
+  {
+    "Id": 3034,
+    "Title": "ウニの歌(Nanoru Naganai Remix)",
+    "Artist": "作詞・作曲・編曲・ボーカル：周防パトラ　アレンジ：Nanoru Naganai",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 529,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "250 (100.00 - 300.00)",
+        "ChartName": "3034_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 978,
+        "LevelStr": "8+",
+        "Constant": 8.5,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "250 (100.00 - 300.00)",
+        "ChartName": "3034_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1452,
+        "LevelStr": "13+",
+        "Constant": 13.7,
+        "Charter": "イノシカ提灯",
+        "Bpm": "250 (100.00 - 300.00)",
+        "ChartName": "3034_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2316,
+        "LevelStr": "15",
+        "Constant": 15.0,
+        "Charter": "Jako Remon",
+        "Bpm": "250 (100.00 - 300.00)",
+        "ChartName": "3034_03"
+      }
+    ]
+  },
+  {
+    "Id": 3035,
+    "Title": "ときめき★メテオストライク",
+    "Artist": "水無瀬ミナミ (CV.田村ゆかり)「銀河特急 ミルキー☆サブウェイ」",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 468,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "160.00",
+        "ChartName": "3035_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 972,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "160.00",
+        "ChartName": "3035_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1116,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "ミストルティン",
+        "Bpm": "160.00",
+        "ChartName": "3035_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1732,
+        "LevelStr": "12+",
+        "Constant": 12.8,
+        "Charter": "夕凪アロエ",
+        "Bpm": "160 (80.80 - 8080.00)",
+        "ChartName": "3035_03"
+      }
+    ]
+  },
+  {
+    "Id": 3036,
+    "Title": "幕を下ろそう、パレードへ",
+    "Artist": "海茶、多良レイト",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 426,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "146 (140.00 - 146.00)",
+        "ChartName": "3036_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 719,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "146 (140.00 - 146.00)",
+        "ChartName": "3036_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1180,
+        "LevelStr": "9+",
+        "Constant": 9.5,
+        "Charter": "イノシカ提灯",
+        "Bpm": "146 (140.00 - 146.00)",
+        "ChartName": "3036_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1546,
+        "LevelStr": "13",
+        "Constant": 13.0,
+        "Charter": "ミニミライト",
+        "Bpm": "146 (109.50 - 3212.00)",
+        "ChartName": "3036_03"
+      }
+    ]
+  },
+  {
+    "Id": 3037,
+    "Title": "Ribbon",
+    "Artist": "sabio/高村風太",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 379,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "128.00",
+        "ChartName": "3037_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 640,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "128.00",
+        "ChartName": "3037_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1049,
+        "LevelStr": "10",
+        "Constant": 10.2,
+        "Charter": "ミストルティン",
+        "Bpm": "128.00",
+        "ChartName": "3037_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1567,
+        "LevelStr": "12",
+        "Constant": 12.3,
+        "Charter": "イノシカ提灯",
+        "Bpm": "128.00",
+        "ChartName": "3037_03"
+      }
+    ]
+  },
+  {
+    "Id": 3038,
+    "Title": "On And On!!",
+    "Artist": "ETIA. feat. Jenga",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 392,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "170.00",
+        "ChartName": "3038_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 834,
+        "LevelStr": "8",
+        "Constant": 8.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "170.00",
+        "ChartName": "3038_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1277,
+        "LevelStr": "11",
+        "Constant": 11.3,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "170.00",
+        "ChartName": "3038_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1496,
+        "LevelStr": "14+",
+        "Constant": 14.8,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "170.00",
+        "ChartName": "3038_03"
+      }
+    ]
+  },
+  {
+    "Id": 3040,
+    "Title": "E.V.E",
+    "Artist": "SOMON",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 377,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "158.00",
+        "ChartName": "3040_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 681,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "158.00",
+        "ChartName": "3040_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 925,
+        "LevelStr": "13+",
+        "Constant": 13.7,
+        "Charter": "ミストルティン",
+        "Bpm": "158.00",
+        "ChartName": "3040_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1333,
+        "LevelStr": "15",
+        "Constant": 15.0,
+        "Charter": "Hard-Attacker",
+        "Bpm": "158.00",
+        "ChartName": "3040_03"
+      }
+    ]
+  },
+  {
+    "Id": 3041,
+    "Title": "Glitch Street",
+    "Artist": "KARUT「ブルーアーカイブ -Blue Archive-」",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 358,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "160.00",
+        "ChartName": "3041_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 750,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "160.00",
+        "ChartName": "3041_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1234,
+        "LevelStr": "12",
+        "Constant": 12.1,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "160.00",
+        "ChartName": "3041_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1619,
+        "LevelStr": "14+",
+        "Constant": 14.5,
+        "Charter": "アミノハバキリ&ミストルティン@生活健康部",
+        "Bpm": "160.00",
+        "ChartName": "3041_03"
+      }
+    ]
+  },
+  {
+    "Id": 3042,
+    "Title": "Bunny Bunny Carrot Carrot",
+    "Artist": "Mitsukiyo「ブルーアーカイブ -Blue Archive-」",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 354,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "170.00",
+        "ChartName": "3042_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 705,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "170.00",
+        "ChartName": "3042_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1009,
+        "LevelStr": "10+",
+        "Constant": 10.7,
+        "Charter": "じゃこレモン",
+        "Bpm": "170.00",
+        "ChartName": "3042_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1335,
+        "LevelStr": "14",
+        "Constant": 14.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "170.00",
+        "ChartName": "3042_03"
+      }
+    ]
+  },
+  {
+    "Id": 3043,
+    "Title": "Prismatic Theory",
+    "Artist": "荒谷サトル",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 458,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "148.00",
+        "ChartName": "3043_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 924,
+        "LevelStr": "8+",
+        "Constant": 8.5,
+        "Charter": "そらいろカリン",
+        "Bpm": "148.00",
+        "ChartName": "3043_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1433,
+        "LevelStr": "13",
+        "Constant": 13.4,
+        "Charter": "アミノハバキリ",
+        "Bpm": "148.00",
+        "ChartName": "3043_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1881,
+        "LevelStr": "14+",
+        "Constant": 14.6,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "148.00",
+        "ChartName": "3043_03"
+      }
+    ]
+  },
+  {
+    "Id": 3044,
+    "Title": "Knockout Ravebox",
+    "Artist": "Hommarju",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 415,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "170.00",
+        "ChartName": "3044_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 785,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "そらいろカリン",
+        "Bpm": "170.00",
+        "ChartName": "3044_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1285,
+        "LevelStr": "12",
+        "Constant": 12.1,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "170.00",
+        "ChartName": "3044_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1708,
+        "LevelStr": "14",
+        "Constant": 14.1,
+        "Charter": "Clematis",
+        "Bpm": "170.00",
+        "ChartName": "3044_03"
+      }
+    ]
+  },
+  {
+    "Id": 3045,
+    "Title": "アンサレステラー",
+    "Artist": "花徒めと",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 596,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "220.00",
+        "ChartName": "3045_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1120,
+        "LevelStr": "8",
+        "Constant": 8.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "220.00",
+        "ChartName": "3045_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1565,
+        "LevelStr": "10+",
+        "Constant": 10.7,
+        "Charter": "イノシカ提灯",
+        "Bpm": "220.00",
+        "ChartName": "3045_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2452,
+        "LevelStr": "14+",
+        "Constant": 14.5,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "220.00",
+        "ChartName": "3045_03"
+      }
+    ]
+  },
+  {
+    "Id": 3046,
+    "Title": "[IMPERIALDISORDER]",
+    "Artist": "Blacklolita",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 539,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "170.00",
+        "ChartName": "3046_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1062,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "170.00",
+        "ChartName": "3046_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1828,
+        "LevelStr": "12+",
+        "Constant": 12.8,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "170.00",
+        "ChartName": "3046_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2700,
+        "LevelStr": "15",
+        "Constant": 15.3,
+        "Charter": "[MONSTER] VS [MORPHO]",
+        "Bpm": "170.00",
+        "ChartName": "3046_03"
+      }
+    ]
+  },
+  {
+    "Id": 3047,
+    "Title": "Smell of the Game",
+    "Artist": "NAOKI「GUILTY GEAR -STRIVE-」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 425,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "208.00",
+        "ChartName": "3047_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 855,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "208.00",
+        "ChartName": "3047_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1147,
+        "LevelStr": "10+",
+        "Constant": 10.9,
+        "Charter": "じゃこレモン",
+        "Bpm": "208.00",
+        "ChartName": "3047_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1700,
+        "LevelStr": "14",
+        "Constant": 14.1,
+        "Charter": "Jack",
+        "Bpm": "208.00",
+        "ChartName": "3047_03"
+      }
+    ]
+  },
+  {
+    "Id": 3048,
+    "Title": "Find Your One Way",
+    "Artist": "NAOKI「GUILTY GEAR -STRIVE-」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 339,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "128.00",
+        "ChartName": "3048_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 648,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "128.00",
+        "ChartName": "3048_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 876,
+        "LevelStr": "10",
+        "Constant": 10.2,
+        "Charter": "じゃこレモン",
+        "Bpm": "128.00",
+        "ChartName": "3048_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1642,
+        "LevelStr": "14",
+        "Constant": 14.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "128.00",
+        "ChartName": "3048_03"
+      }
+    ]
+  },
+  {
+    "Id": 3049,
+    "Title": "Drift",
+    "Artist": "NAOKI「GUILTY GEAR -STRIVE-」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 563,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "208 (154.00 - 208.00)",
+        "ChartName": "3049_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 985,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "208 (154.00 - 208.00)",
+        "ChartName": "3049_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1576,
+        "LevelStr": "12",
+        "Constant": 12.3,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "208 (154.00 - 208.00)",
+        "ChartName": "3049_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1896,
+        "LevelStr": "14+",
+        "Constant": 14.8,
+        "Charter": "イノシカ提灯",
+        "Bpm": "208 (154.00 - 208.00)",
+        "ChartName": "3049_03"
+      }
+    ]
+  },
+  {
+    "Id": 3050,
+    "Title": "The Disaster of Passion",
+    "Artist": "AISHA「GUILTY GEAR -STRIVE-」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 357,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "180.00",
+        "ChartName": "3050_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 697,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "180.00",
+        "ChartName": "3050_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 897,
+        "LevelStr": "9+",
+        "Constant": 9.5,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "180.00",
+        "ChartName": "3050_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1255,
+        "LevelStr": "13",
+        "Constant": 13.1,
+        "Charter": "ミニミライト@突撃！突撃ぃ～！",
+        "Bpm": "180 (90.00 - 360.00)",
+        "ChartName": "3050_03"
+      }
+    ]
+  },
+  {
+    "Id": 3051,
+    "Title": "JACKY [Remix]",
+    "Artist": "バーチャファイター",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 236,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "135.00",
+        "ChartName": "3051_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 447,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "135.00",
+        "ChartName": "3051_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 635,
+        "LevelStr": "11+",
+        "Constant": 11.9,
+        "Charter": "サファ太",
+        "Bpm": "135.00",
+        "ChartName": "3051_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1095,
+        "LevelStr": "14",
+        "Constant": 14.3,
+        "Charter": "JACKY LEMON",
+        "Bpm": "135.00",
+        "ChartName": "3051_03"
+      }
+    ]
+  },
+  {
+    "Id": 3052,
+    "Title": "雑魚",
+    "Artist": "柊マグネタイト",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 350,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "135.00",
+        "ChartName": "3052_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 604,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "135.00",
+        "ChartName": "3052_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 952,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "135.00",
+        "ChartName": "3052_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1535,
+        "LevelStr": "13",
+        "Constant": 13.1,
+        "Charter": "ざぁこレモン",
+        "Bpm": "135.00",
+        "ChartName": "3052_03"
+      }
+    ]
+  },
+  {
+    "Id": 3054,
+    "Title": "風呂入るプロファイル",
+    "Artist": "もちうつね",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 469,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "190.00",
+        "ChartName": "3054_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 975,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "190.00",
+        "ChartName": "3054_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1055,
+        "LevelStr": "9+",
+        "Constant": 9.5,
+        "Charter": "じゃこレモン",
+        "Bpm": "190.00",
+        "ChartName": "3054_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1777,
+        "LevelStr": "13",
+        "Constant": 13.0,
+        "Charter": "◆ミニミライト( ; >ω<)",
+        "Bpm": "190.00",
+        "ChartName": "3054_03"
+      }
+    ]
+  },
+  {
+    "Id": 3055,
+    "Title": "SAN値直葬",
+    "Artist": "STEAKA",
+    "Genre": "niconico",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 500,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "168.00",
+        "ChartName": "3055_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 951,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "168.00",
+        "ChartName": "3055_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1432,
+        "LevelStr": "12+",
+        "Constant": 12.5,
+        "Charter": "サファ太",
+        "Bpm": "168.00",
+        "ChartName": "3055_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2281,
+        "LevelStr": "15",
+        "Constant": 15.1,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "168.00",
+        "ChartName": "3055_03"
+      }
+    ]
+  },
+  {
+    "Id": 3056,
+    "Title": "コトバノ廃都",
+    "Artist": "ぽりふぉ(PolyphonicBranch) feat. 松下",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 641,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "200.00",
+        "ChartName": "3056_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1176,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "200.00",
+        "ChartName": "3056_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1369,
+        "LevelStr": "10+",
+        "Constant": 10.5,
+        "Charter": "イノシカ提灯",
+        "Bpm": "200.00",
+        "ChartName": "3056_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2222,
+        "LevelStr": "14+",
+        "Constant": 14.6,
+        "Charter": "ミニミライト",
+        "Bpm": "200.00",
+        "ChartName": "3056_03"
+      }
+    ]
+  },
+  {
+    "Id": 3057,
+    "Title": "Your Reality (Kenji Mizuno Remix)",
+    "Artist": "Dan Salvato／水野健治",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 493,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "111.00",
+        "ChartName": "3057_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 865,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "111.00",
+        "ChartName": "3057_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1334,
+        "LevelStr": "10",
+        "Constant": 10.2,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "111.00",
+        "ChartName": "3057_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1922,
+        "LevelStr": "14+",
+        "Constant": 14.6,
+        "Charter": "aloe.chr",
+        "Bpm": "111 (55.50 - 6105.00)",
+        "ChartName": "3057_03"
+      }
+    ]
+  },
+  {
+    "Id": 3058,
+    "Title": "LaVI-Bavellabion",
+    "Artist": "三木谷奈々 SLAVE.V-V-R",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 405,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "142.00",
+        "ChartName": "3058_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 732,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "142.00",
+        "ChartName": "3058_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1185,
+        "LevelStr": "9+",
+        "Constant": 9.5,
+        "Charter": "ミストルティン",
+        "Bpm": "142.00",
+        "ChartName": "3058_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1813,
+        "LevelStr": "13+",
+        "Constant": 13.9,
+        "Charter": "bloody-Morpho",
+        "Bpm": "142.00",
+        "ChartName": "3058_03"
+      }
+    ]
+  },
+  {
+    "Id": 3059,
+    "Title": "奇々解体",
+    "Artist": "MURASAKI/かたたかんな",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 395,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "148.00",
+        "ChartName": "3059_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 562,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "148.00",
+        "ChartName": "3059_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 897,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "じゃこレモン",
+        "Bpm": "148.00",
+        "ChartName": "3059_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1520,
+        "LevelStr": "13",
+        "Constant": 13.4,
+        "Charter": "ロシェ＠調査員",
+        "Bpm": "148.00",
+        "ChartName": "3059_03"
+      }
+    ]
+  },
+  {
+    "Id": 3060,
+    "Title": "ふわパチ星雲PTL-3",
+    "Artist": "海茶、多良レイト feat. 桃寝ちのい",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 383,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "160.00",
+        "ChartName": "3060_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 749,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ミストルティン",
+        "Bpm": "160.00",
+        "ChartName": "3060_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1101,
+        "LevelStr": "10",
+        "Constant": 10.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "160.00",
+        "ChartName": "3060_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1613,
+        "LevelStr": "13",
+        "Constant": 13.2,
+        "Charter": "Meteian",
+        "Bpm": "160.00",
+        "ChartName": "3060_03"
+      }
+    ]
+  },
+  {
+    "Id": 3061,
+    "Title": "Fox Hunt",
+    "Artist": "よしぶる feat.街風めい",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 573,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "190.00",
+        "ChartName": "3061_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1001,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "190.00",
+        "ChartName": "3061_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1335,
+        "LevelStr": "10",
+        "Constant": 10.4,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "190.00",
+        "ChartName": "3061_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2026,
+        "LevelStr": "14",
+        "Constant": 14.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "190.00",
+        "ChartName": "3061_03"
+      }
+    ]
+  },
+  {
+    "Id": 3062,
+    "Title": "コンクエスト・チャレンジ",
+    "Artist": "サツキ feat.ろん",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 709,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "210.00",
+        "ChartName": "3062_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1098,
+        "LevelStr": "8+",
+        "Constant": 8.5,
+        "Charter": "そらいろカリン",
+        "Bpm": "210.00",
+        "ChartName": "3062_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1741,
+        "LevelStr": "11",
+        "Constant": 11.3,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "210.00",
+        "ChartName": "3062_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2630,
+        "LevelStr": "14+",
+        "Constant": 14.7,
+        "Charter": "ミニミライト",
+        "Bpm": "210.00",
+        "ChartName": "3062_03"
+      }
+    ]
+  },
+  {
+    "Id": 3063,
+    "Title": "命スクリプト",
+    "Artist": "原口沙輔 feat.ななひら",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 436,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "140.00",
+        "ChartName": "3063_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 841,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "140.00",
+        "ChartName": "3063_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1030,
+        "LevelStr": "11",
+        "Constant": 11.3,
+        "Charter": "じゃこレモン",
+        "Bpm": "140.00",
+        "ChartName": "3063_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1362,
+        "LevelStr": "13+",
+        "Constant": 13.7,
+        "Charter": "透明絵具",
+        "Bpm": "140.00",
+        "ChartName": "3063_03"
+      }
+    ]
+  },
+  {
+    "Id": 3064,
+    "Title": "ハイボルテージガール",
+    "Artist": "マサラダ feat.あられ",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 578,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "164.00",
+        "ChartName": "3064_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 810,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "164.00",
+        "ChartName": "3064_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1429,
+        "LevelStr": "11+",
+        "Constant": 11.9,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "164.00",
+        "ChartName": "3064_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1668,
+        "LevelStr": "14",
+        "Constant": 14.1,
+        "Charter": "イノシカ提灯",
+        "Bpm": "164.00",
+        "ChartName": "3064_03"
+      }
+    ]
+  },
+  {
+    "Id": 3065,
+    "Title": "P-KATSU",
+    "Artist": "P丸様。",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 401,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "140.00",
+        "ChartName": "3065_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 711,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "140.00",
+        "ChartName": "3065_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1141,
+        "LevelStr": "10",
+        "Constant": 10.2,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "140.00",
+        "ChartName": "3065_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1629,
+        "LevelStr": "13",
+        "Constant": 13.1,
+        "Charter": "イノシカ提灯",
+        "Bpm": "140.00",
+        "ChartName": "3065_03"
+      }
+    ]
+  },
+  {
+    "Id": 3066,
+    "Title": "天天天国地獄国 (feat. ななひら & P丸様。)",
+    "Artist": "Aiobahn +81",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 434,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "140.00",
+        "ChartName": "3066_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 722,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "140.00",
+        "ChartName": "3066_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1078,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "ウミウシぷりん",
+        "Bpm": "140.00",
+        "ChartName": "3066_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1594,
+        "LevelStr": "13",
+        "Constant": 13.3,
+        "Charter": "ミニミライト",
+        "Bpm": "140.00",
+        "ChartName": "3066_03"
+      }
+    ]
+  },
+  {
+    "Id": 3067,
+    "Title": "さっきゅんライト（2025）",
+    "Artist": "石鹸屋",
+    "Genre": "東方Project",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 349,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "246.00",
+        "ChartName": "3067_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 509,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "246.00",
+        "ChartName": "3067_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 934,
+        "LevelStr": "10",
+        "Constant": 10.0,
+        "Charter": "じゃこレモン",
+        "Bpm": "246.00",
+        "ChartName": "3067_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1659,
+        "LevelStr": "13+",
+        "Constant": 13.9,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "246.00",
+        "ChartName": "3067_03"
+      }
+    ]
+  },
+  {
+    "Id": 3068,
+    "Title": "物凄い狂っとるフランちゃんが物凄いうた",
+    "Artist": "Halozy feat. ななひら",
+    "Genre": "東方Project",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 386,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "170 (128.00 - 170.00)",
+        "ChartName": "3068_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 607,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "170 (128.00 - 170.00)",
+        "ChartName": "3068_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1256,
+        "LevelStr": "10+",
+        "Constant": 10.8,
+        "Charter": "ミストルティン",
+        "Bpm": "170 (128.00 - 170.00)",
+        "ChartName": "3068_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1880,
+        "LevelStr": "14",
+        "Constant": 14.1,
+        "Charter": "物凄いじゃこっとるアロエちゃん",
+        "Bpm": "170 (127.50 - 510.00)",
+        "ChartName": "3068_03"
+      }
+    ]
+  },
+  {
+    "Id": 3069,
+    "Title": "狂命",
+    "Artist": "Capchii feat. ChumuNote",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 649,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "220 (170.00 - 250.00)",
+        "ChartName": "3069_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1234,
+        "LevelStr": "11",
+        "Constant": 11.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "220 (170.00 - 250.00)",
+        "ChartName": "3069_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1629,
+        "LevelStr": "13+",
+        "Constant": 13.5,
+        "Charter": "そらいろカリン",
+        "Bpm": "220 (170.00 - 250.00)",
+        "ChartName": "3069_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2451,
+        "LevelStr": "15",
+        "Constant": 15.2,
+        "Charter": "イノシカ提灯",
+        "Bpm": "220 (170.00 - 250.00)",
+        "ChartName": "3069_03"
+      }
+    ]
+  },
+  {
+    "Id": 3070,
+    "Title": "ふたりのスタートボタン",
+    "Artist": "歌：リリー・ベイカー（CV：天城サリー）、草壁葵衣（CV：小山内怜央） 作詞・作編曲：TAG「ゲーセン少女と異文化交流」",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 283,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "181.00",
+        "ChartName": "3070_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 460,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "181.00",
+        "ChartName": "3070_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 791,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "ミストルティン",
+        "Bpm": "181.00",
+        "ChartName": "3070_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1127,
+        "LevelStr": "13",
+        "Constant": 13.0,
+        "Charter": "漢気ペンギン",
+        "Bpm": "181.00",
+        "ChartName": "3070_03"
+      }
+    ]
+  },
+  {
+    "Id": 3071,
+    "Title": "Amusing Flavor",
+    "Artist": "歌：リリー・ベイカー（CV：天城サリー） 作詞・作編曲：t+pazolite「ゲーセン少女と異文化交流」",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 440,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "270 (140.00 - 270.00)",
+        "ChartName": "3071_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 734,
+        "LevelStr": "8",
+        "Constant": 8.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "270 (140.00 - 270.00)",
+        "ChartName": "3071_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1387,
+        "LevelStr": "12+",
+        "Constant": 12.5,
+        "Charter": "イノシカ提灯",
+        "Bpm": "270 (140.00 - 270.00)",
+        "ChartName": "3071_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2063,
+        "LevelStr": "14",
+        "Constant": 14.4,
+        "Charter": "Let's have fun with Mistilteinn.",
+        "Bpm": "270 (140.00 - 270.00)",
+        "ChartName": "3071_03"
+      }
+    ]
+  },
+  {
+    "Id": 3072,
+    "Title": "ぴるぐライド!",
+    "Artist": "MOSAIC.WAV「MUSIC DIVER」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 397,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "153.00",
+        "ChartName": "3072_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 636,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "153.00",
+        "ChartName": "3072_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1074,
+        "LevelStr": "10+",
+        "Constant": 10.7,
+        "Charter": "じゃこレモン",
+        "Bpm": "153.00",
+        "ChartName": "3072_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1657,
+        "LevelStr": "14",
+        "Constant": 14.2,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "153.00",
+        "ChartName": "3072_03"
+      }
+    ]
+  },
+  {
+    "Id": 3073,
+    "Title": "Dark Falchion",
+    "Artist": "MASAKI(ZUNTATA)「MUSIC DIVER」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 547,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "180.00",
+        "ChartName": "3073_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 898,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "180.00",
+        "ChartName": "3073_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1516,
+        "LevelStr": "13",
+        "Constant": 13.3,
+        "Charter": "イノシカ提灯",
+        "Bpm": "180.00",
+        "ChartName": "3073_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2387,
+        "LevelStr": "15",
+        "Constant": 15.0,
+        "Charter": "ロシェ＠ペンギン vs みぞれヤナギ",
+        "Bpm": "180.00",
+        "ChartName": "3073_03"
+      }
+    ]
+  },
+  {
+    "Id": 3074,
+    "Title": "Metaverse Do Be Like This",
+    "Artist": "かめりあ「MUSIC DIVER」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 585,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "180.00",
+        "ChartName": "3074_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1096,
+        "LevelStr": "8",
+        "Constant": 8.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "180.00",
+        "ChartName": "3074_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1643,
+        "LevelStr": "13+",
+        "Constant": 13.6,
+        "Charter": "イノシカ提灯",
+        "Bpm": "180.00",
+        "ChartName": "3074_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2076,
+        "LevelStr": "14+",
+        "Constant": 14.9,
+        "Charter": "ROCHER+++ Season 3",
+        "Bpm": "180.00",
+        "ChartName": "3074_03"
+      }
+    ]
+  },
+  {
+    "Id": 3075,
+    "Title": "HYPER SAMPLER",
+    "Artist": "EmoCosine「MUSIC DIVER」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 388,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "160.00",
+        "ChartName": "3075_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 815,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "160.00",
+        "ChartName": "3075_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1135,
+        "LevelStr": "11",
+        "Constant": 11.3,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "160.00",
+        "ChartName": "3075_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1660,
+        "LevelStr": "14",
+        "Constant": 14.2,
+        "Charter": "じゃこレモン",
+        "Bpm": "160.00",
+        "ChartName": "3075_03"
+      }
+    ]
+  },
+  {
+    "Id": 3076,
+    "Title": "Blur ℃ircuit",
+    "Artist": "Ryo Fukuda",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 490,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "184.00",
+        "ChartName": "3076_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 924,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "184.00",
+        "ChartName": "3076_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1913,
+        "LevelStr": "13+",
+        "Constant": 13.9,
+        "Charter": "アミノハバキリ",
+        "Bpm": "184.00",
+        "ChartName": "3076_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2105,
+        "LevelStr": "15",
+        "Constant": 15.1,
+        "Charter": "イノシカ提灯",
+        "Bpm": "184.00",
+        "ChartName": "3076_03"
+      }
+    ]
+  },
+  {
+    "Id": 3077,
+    "Title": "EVERYTHING I CAN LAYER",
+    "Artist": "Alicemetix",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 563,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "200.00",
+        "ChartName": "3077_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1054,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "200.00",
+        "ChartName": "3077_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1860,
+        "LevelStr": "14",
+        "Constant": 14.2,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "200.00",
+        "ChartName": "3077_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 3038,
+        "LevelStr": "15",
+        "Constant": 15.3,
+        "Charter": "じゃこレモン vs そらいろカリン",
+        "Bpm": "200.00",
+        "ChartName": "3077_03"
+      }
+    ]
+  },
+  {
+    "Id": 3078,
+    "Title": "星界のプレアデス",
+    "Artist": "Snail's House",
+    "Genre": "ORIGINAL",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 363,
+        "LevelStr": "1",
+        "Constant": 1.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "164 (38.00 - 180.00)",
+        "ChartName": "3078_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 588,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "164 (38.00 - 180.00)",
+        "ChartName": "3078_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1250,
+        "LevelStr": "9",
+        "Constant": 9.0,
+        "Charter": "ミストルティン",
+        "Bpm": "164 (38.00 - 180.00)",
+        "ChartName": "3078_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2500,
+        "LevelStr": "13",
+        "Constant": 13.0,
+        "Charter": "エンディング",
+        "Bpm": "164 (38.00 - 180.00)",
+        "ChartName": "3078_03"
+      },
+      {
+        "LevelName": "ULTIMA",
+        "MaxCombo": 2500,
+        "LevelStr": "15+",
+        "Constant": 15.6,
+        "Charter": "譜面ボーイズからの挑戦状",
+        "Bpm": "164 (38.00 - 180.00)",
+        "ChartName": "3078_04"
+      }
+    ]
+  },
+  {
+    "Id": 3079,
+    "Title": "Hello! My World!!",
+    "Artist": "ああああ ＋ 翡乃イスカ",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 472,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "195.00",
+        "ChartName": "3079_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 929,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "195.00",
+        "ChartName": "3079_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1181,
+        "LevelStr": "12+",
+        "Constant": 12.9,
+        "Charter": "じゃこレモン",
+        "Bpm": "195.00",
+        "ChartName": "3079_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2023,
+        "LevelStr": "14+",
+        "Constant": 14.6,
+        "Charter": "ミニミライト from W-205",
+        "Bpm": "195 (162.50 - 487.50)",
+        "ChartName": "3079_03"
+      }
+    ]
+  },
+  {
+    "Id": 3080,
+    "Title": "The Cursed Doll",
+    "Artist": "清風明月（Drop×葉月ゆら）",
+    "Genre": "ゲキマイ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 366,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "131.00",
+        "ChartName": "3080_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 635,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "131.00",
+        "ChartName": "3080_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 895,
+        "LevelStr": "10",
+        "Constant": 10.2,
+        "Charter": "アミノハバキリ",
+        "Bpm": "131.00",
+        "ChartName": "3080_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1355,
+        "LevelStr": "13+",
+        "Constant": 13.6,
+        "Charter": "夕凪アロエ",
+        "Bpm": "131.00",
+        "ChartName": "3080_03"
+      }
+    ]
+  },
+  {
+    "Id": 3081,
+    "Title": "oboro",
+    "Artist": "ヒゲドライバー",
+    "Genre": "ゲキマイ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 363,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "175.00",
+        "ChartName": "3081_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 648,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "175.00",
+        "ChartName": "3081_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1030,
+        "LevelStr": "10+",
+        "Constant": 10.7,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "175.00",
+        "ChartName": "3081_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1245,
+        "LevelStr": "13+",
+        "Constant": 13.7,
+        "Charter": "アミノハバキリ",
+        "Bpm": "175.00",
+        "ChartName": "3081_03"
+      }
+    ]
+  },
+  {
+    "Id": 3082,
+    "Title": "Glitter-Glitter",
+    "Artist": "曲：睦月周平／歌：星咲 あかり(CV：赤尾 ひかる)",
+    "Genre": "ゲキマイ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 397,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "138.00",
+        "ChartName": "3082_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 640,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "138.00",
+        "ChartName": "3082_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1031,
+        "LevelStr": "10",
+        "Constant": 10.1,
+        "Charter": "イノシカ提灯",
+        "Bpm": "138.00",
+        "ChartName": "3082_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1571,
+        "LevelStr": "13",
+        "Constant": 13.0,
+        "Charter": "からくるみ",
+        "Bpm": "138.00",
+        "ChartName": "3082_03"
+      }
+    ]
+  },
+  {
+    "Id": 3083,
+    "Title": "Zitronectar",
+    "Artist": "Reku Mochizuki",
+    "Genre": "ゲキマイ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 508,
+        "LevelStr": "4",
+        "Constant": 4.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "222.00",
+        "ChartName": "3083_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 935,
+        "LevelStr": "7+",
+        "Constant": 7.5,
+        "Charter": "そらいろカリン",
+        "Bpm": "222.00",
+        "ChartName": "3083_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1206,
+        "LevelStr": "12",
+        "Constant": 12.2,
+        "Charter": "アミノハバキリ",
+        "Bpm": "222.00",
+        "ChartName": "3083_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1767,
+        "LevelStr": "14+",
+        "Constant": 14.7,
+        "Charter": "すみれ忍者",
+        "Bpm": "222.00",
+        "ChartName": "3083_03"
+      }
+    ]
+  },
+  {
+    "Id": 3084,
+    "Title": "Earthly Light",
+    "Artist": "曲：ヘリP／歌：Trium Tone＆⊿TRiEDGE",
+    "Genre": "ゲキマイ",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 755,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "192.00",
+        "ChartName": "3084_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 1033,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "192.00",
+        "ChartName": "3084_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1714,
+        "LevelStr": "10+",
+        "Constant": 10.8,
+        "Charter": "じゃこレモン",
+        "Bpm": "192.00",
+        "ChartName": "3084_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 2306,
+        "LevelStr": "14+",
+        "Constant": 14.8,
+        "Charter": "Earthly Light",
+        "Bpm": "192.00",
+        "ChartName": "3084_03"
+      }
+    ]
+  },
+  {
+    "Id": 3085,
+    "Title": "OMAKENO Stroke",
+    "Artist": "t+pazolite「グルーヴコースター」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 368,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "240.00",
+        "ChartName": "3085_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 661,
+        "LevelStr": "8+",
+        "Constant": 8.5,
+        "Charter": "ロシェ＠ペンギン supported by ミストルティン",
+        "Bpm": "240.00",
+        "ChartName": "3085_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 983,
+        "LevelStr": "12",
+        "Constant": 12.3,
+        "Charter": "じゃこレモン",
+        "Bpm": "240.00",
+        "ChartName": "3085_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1559,
+        "LevelStr": "14+",
+        "Constant": 14.6,
+        "Charter": "ぷれあらんす＠労働反対大王",
+        "Bpm": "240.00",
+        "ChartName": "3085_03"
+      }
+    ]
+  },
+  {
+    "Id": 3086,
+    "Title": "Colossus",
+    "Artist": "加藤 浩義（ノイジークローク）",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 262,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "155.00",
+        "ChartName": "3086_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 457,
+        "LevelStr": "6",
+        "Constant": 6.0,
+        "Charter": "そらいろカリン",
+        "Bpm": "155.00",
+        "ChartName": "3086_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 748,
+        "LevelStr": "10",
+        "Constant": 10.3,
+        "Charter": "イノシカ提灯",
+        "Bpm": "155.00",
+        "ChartName": "3086_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 990,
+        "LevelStr": "14",
+        "Constant": 14.2,
+        "Charter": "限粛の緻精弓 ミストルティン／Chart",
+        "Bpm": "155.00",
+        "ChartName": "3086_03"
+      }
+    ]
+  },
+  {
+    "Id": 3088,
+    "Title": "愛♡スクリ～ム！",
+    "Artist": "AiScReam[黒澤ルビィ(CV.降幡 愛)、上原歩夢(CV.大西亜玖璃)、若菜四季(CV.大熊和奏)]",
+    "Genre": "POPS & ANIME",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 429,
+        "LevelStr": "2",
+        "Constant": 2.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "132.00",
+        "ChartName": "3088_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 729,
+        "LevelStr": "5",
+        "Constant": 5.0,
+        "Charter": "ロシェ＠ペンギン",
+        "Bpm": "132.00",
+        "ChartName": "3088_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1194,
+        "LevelStr": "9+",
+        "Constant": 9.5,
+        "Charter": "みぞれヤナギ",
+        "Bpm": "132.00",
+        "ChartName": "3088_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1468,
+        "LevelStr": "12+",
+        "Constant": 12.8,
+        "Charter": "夕凪アロエ",
+        "Bpm": "132.00",
+        "ChartName": "3088_03"
+      }
+    ]
+  },
+  {
+    "Id": 3089,
+    "Title": "Cryogenic",
+    "Artist": "Camellia ft. Petra Gurin「In Falsus」",
+    "Genre": "VARIETY",
+    "Version": "CHUNITHM MATE",
+    "Beatmaps": [
+      {
+        "LevelName": "BASIC",
+        "MaxCombo": 430,
+        "LevelStr": "3",
+        "Constant": 3.0,
+        "Charter": "イノシカ提灯",
+        "Bpm": "145.00",
+        "ChartName": "3089_00"
+      },
+      {
+        "LevelName": "ADVANCED",
+        "MaxCombo": 822,
+        "LevelStr": "7",
+        "Constant": 7.0,
+        "Charter": "ミストルティン",
+        "Bpm": "145.00",
+        "ChartName": "3089_01"
+      },
+      {
+        "LevelName": "EXPERT",
+        "MaxCombo": 1377,
+        "LevelStr": "11+",
+        "Constant": 11.6,
+        "Charter": "イノシカ提灯",
+        "Bpm": "145.00",
+        "ChartName": "3089_02"
+      },
+      {
+        "LevelName": "MASTER",
+        "MaxCombo": 1676,
+        "LevelStr": "14",
+        "Constant": 14.0,
+        "Charter": "Falsely Lemon",
+        "Bpm": "145.00",
+        "ChartName": "3089_03"
       }
     ]
   }
