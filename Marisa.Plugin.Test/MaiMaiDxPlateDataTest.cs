@@ -256,13 +256,50 @@ public class MaiMaiDxPlateDataTest
 
     [TestCase("术力口将完成表",  "niconico & VOCALOID")]
     [TestCase("V家舞舞完成表",   "niconico & VOCALOID")]
+    [TestCase("v家将完成表",     "niconico & VOCALOID")]
+    [TestCase("nico将完成表",    "niconico & VOCALOID")]
+    [TestCase("nico&vocaloid完成表", "niconico & VOCALOID")]
+    [TestCase("niconico&vocaloid完成表", "niconico & VOCALOID")]
+    [TestCase("niconico＆vocaloid完成表", "niconico & VOCALOID")]
+    [TestCase("niconico与vocaloid完成表", "niconico & VOCALOID")]
     [TestCase("东方神完成表",    "东方Project")]
+    [TestCase("东方project神完成表", "东方Project")]
+    [TestCase("東方project神完成表", "东方Project")]
+    [TestCase("touhou神完成表",  "东方Project")]
     [TestCase("击中极完成表",    "音击&中二节奏")]
+    [TestCase("音击中二完成表",  "音击&中二节奏")]
+    [TestCase("音击&中二完成表", "音击&中二节奏")]
+    [TestCase("音击＆中二完成表", "音击&中二节奏")]
+    [TestCase("音击/中二完成表", "音击&中二节奏")]
+    [TestCase("音击与中二完成表", "音击&中二节奏")]
+    [TestCase("音击和中二完成表", "音击&中二节奏")]
+    [TestCase("音击中二节奏完成表", "音击&中二节奏")]
+    [TestCase("音击&中二节奏完成表", "音击&中二节奏")]
+    [TestCase("中二音击完成表",  "音击&中二节奏")]
+    [TestCase("オンゲキ＆CHUNITHM完成表", "音击&中二节奏")]
+    [TestCase("オンゲキ&CHUNITHM完成表", "音击&中二节奏")]
+    [TestCase("ongeki&chunithm完成表", "音击&中二节奏")]
     [TestCase("流行将完成表",    "流行&动漫")]
+    [TestCase("动漫将完成表",    "流行&动漫")]
     [TestCase("流行动漫大将完成表", "流行&动漫")]
+    [TestCase("流行&动漫完成表", "流行&动漫")]
+    [TestCase("流行＆动漫完成表", "流行&动漫")]
+    [TestCase("流行/动漫完成表", "流行&动漫")]
+    [TestCase("流行与动漫完成表", "流行&动漫")]
+    [TestCase("流行和动漫完成表", "流行&动漫")]
+    [TestCase("pops&anime完成表", "流行&动漫")]
+    [TestCase("pops＆anime完成表", "流行&动漫")]
     [TestCase("其他SSS+完成表",   "其他游戏")]
+    [TestCase("其他游戏将完成表", "其他游戏")]
+    [TestCase("游戏将完成表",     "其他游戏")]
+    [TestCase("variety将完成表",  "其他游戏")]
+    [TestCase("其他品种将完成表", "其他游戏")]
     [TestCase("宴会场FC完成表",   "宴会場")]
+    [TestCase("宴谱FC完成表",     "宴会場")]
+    [TestCase("utage将完成表",    "宴会場")]
     [TestCase("舞萌将完成表",     "舞萌")]
+    [TestCase("舞萌dx将完成表",   "舞萌")]
+    [TestCase("maimai将完成表",   "舞萌")]
     [TestCase("原创将完成表",     "舞萌")]
     [TestCase("东方Project将完成表", "东方Project")] // 全名直传
     public void ParsesGenre(string raw, string fullName)
@@ -271,6 +308,81 @@ public class MaiMaiDxPlateDataTest
         Assert.That(query.Selectors.Single(), Is.InstanceOf<PlateData.Selector.Genre>());
         var g = (PlateData.Selector.Genre)query.Selectors.Single();
         Assert.That(g.FullName, Is.EqualTo(fullName));
+    }
+
+    [TestCase("音击中二13.9神完成表", "音击&中二节奏", 13.9, "AP")]
+    [TestCase("音击&中二13.9神完成表", "音击&中二节奏", 13.9, "AP")]
+    [TestCase("音击 中二 13.9神完成表", "音击&中二节奏", 13.9, "AP")]
+    [TestCase("流行 动漫 14.2将完成表", "流行&动漫", 14.2, "SSS")]
+    [TestCase("niconico vocaloid 13.5神完成表", "niconico & VOCALOID", 13.5, "AP")]
+    public void CompoundAndSameGenreAliasesParseWithoutDuplicateGenreConflict(
+        string raw, string expectedGenre, double expectedConstant, string expectedThreshold)
+    {
+        var query = MustParse(raw);
+        Assert.Multiple(() =>
+        {
+            Assert.That(query.Selectors, Has.Exactly(2).Items);
+            Assert.That(query.Selectors.OfType<PlateData.Selector.Genre>().Single().FullName, Is.EqualTo(expectedGenre));
+            Assert.That(query.Selectors.OfType<PlateData.Selector.Constant>().Single().Value, Is.EqualTo(expectedConstant).Within(0.001));
+            Assert.That(query.Threshold.DisplayName, Is.EqualTo(expectedThreshold));
+            Assert.That(query.LevelIdxes, Is.EqualTo(new[] { 0, 1, 2, 3, 4 }));
+        });
+    }
+
+    [TestCase("舞萌完成表")]
+    [TestCase("舞萌dx完成表")]
+    [TestCase("maimai完成表")]
+    public void MaimaiGenreAliasesDoNotCollideWithWuPlate(string raw)
+    {
+        var query = MustParse(raw);
+        Assert.Multiple(() =>
+        {
+            Assert.That(query.Selectors, Has.None.InstanceOf<PlateData.Selector.Plate>());
+            Assert.That(query.Selectors.OfType<PlateData.Selector.Genre>().Single().FullName, Is.EqualTo("舞萌"));
+            Assert.That(query.LevelIdxes, Is.EqualTo(new[] { 3, 4 }));
+        });
+    }
+
+    [Test]
+    public void UtageAliasDefaultsToAllDifficultiesAndDoesNotCollideWithArtistTag()
+    {
+        var okUtage = PlateData.TryParse("utage完成表", Charters, [.. Artists, "TAG"], out var utageQuery, out var utageErr);
+        var okTag = PlateData.TryParse("TAG完成表", Charters, [.. Artists, "TAG"], out var tagQuery, out var tagErr);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(okUtage, Is.True, $"utage failed: {utageErr}");
+            Assert.That(utageQuery!.Selectors.OfType<PlateData.Selector.Genre>().Single().FullName, Is.EqualTo("宴会場"));
+            Assert.That(utageQuery.LevelIdxes, Is.EqualTo(new[] { 0, 1, 2, 3, 4 }));
+
+            Assert.That(okTag, Is.True, $"TAG failed: {tagErr}");
+            Assert.That(tagQuery!.Selectors.OfType<PlateData.Selector.Artist>().Single().Name, Is.EqualTo("TAG"));
+        });
+    }
+
+    [TestCase("nicolas完成表", "nicolas")]
+    [TestCase("outage完成表", "outage")]
+    [TestCase("maimaier完成表", "maimaier")]
+    [TestCase("varietys完成表", "varietys")]
+    public void AsciiGenreAliasesRespectWordBoundariesForUnknownNames(string raw, string expectedCharter)
+    {
+        var query = MustParse(raw);
+        Assert.Multiple(() =>
+        {
+            Assert.That(query.Selectors, Has.None.InstanceOf<PlateData.Selector.Genre>());
+            Assert.That(query.Selectors.OfType<PlateData.Selector.Charter>().Single().Name, Is.EqualTo(expectedCharter));
+        });
+    }
+
+    [TestCase("东方舞萌完成表")]
+    [TestCase("音击中二东方完成表")]
+    [TestCase("流行动漫V家完成表")]
+    [TestCase("其他游戏舞萌完成表")]
+    public void Conflict_DistinctGenresStillReturnConflictingCategoryError(string raw)
+    {
+        var err = MustFail(raw);
+        Assert.That(err.Kind, Is.EqualTo(PlateData.ErrorKind.ConflictingSelector));
+        Assert.That(err.Detail, Is.EqualTo("类别"));
     }
 
     [TestCase("丸将完成表",   "丸")]

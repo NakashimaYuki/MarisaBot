@@ -1797,51 +1797,214 @@ public partial class MaiMaiDx
     }
 
     private const string PlateUsage =
-        "完成表用于查看指定范围内，还有哪些谱面没有达到目标成绩。\n" +
-        "\n" +
-        "用法：mai <范围><目标成绩><谱面难度>完成表\n" +
-        "范围、目标成绩、谱面难度的顺序不固定。\n" +
-        "\n" +
-        "范围必须填写；多个范围条件需同时满足，多个谱面难度满足任一即可。\n" +
-        "  · 版本代字：舞 / 真 / 超 / 橙 / 暁 / 熊 / 華 / 鏡 / 彩 / 丸 / 廻 等，可加“代”，如 熊代、丸代\n" +
-        "  · 谱师：例如 翠楼屋。合作名义也会匹配，如 サファ太 vs 翠楼屋\n" +
-        "  · 类别：术力口 / V家 / 东方 / 击中 / 流行 / 动漫 / 其他 / 宴会场 / 舞萌 / 复活曲\n" +
-        "  · 作曲家：例如 HIMEHINA、DECO*27。合作名义也会匹配\n" +
-        "  · 难度等级：13 / 13+ / 14 / 14+ 等\n" +
-        "  · 定数：13.5 / 14.7 等，必须写 1 位小数\n" +
-        "\n" +
-        "目标成绩不写时按 将（SSS）计算。\n" +
-        "  · 将=SSS / 大将=SSS+\n" +
-        "  · 神=AP / 理论值=AP+ / 极=FC\n" +
-        "  · 舞舞=FDX，也可以直接写 SSS+ / SS / FC+ / AP+ / FDX+ 等\n" +
-        "  · DX 分星档：一星到五星，或 1星到5星\n" +
-        "\n" +
-        "谱面难度不写时，普通版本代字默认只查紫谱；舞和其他范围默认查紫谱和白谱。\n" +
-        "指定等级或定数时，或只查宴会场时，默认查全难度。可显式指定一个或多个谱面难度：\n" +
-        "  · 单项：绿谱 / 黄谱 / 红谱 / 紫谱 / 白谱，或 BSC / ADV / EXP / MST / Re:MASTER\n" +
-        "  · 多项：用 / 连接，如 红谱/紫谱、EXP/MST；也支持“或”“、”，中文可直接连写，如 红谱紫谱\n" +
-        "  · 区间：用 - 表示从低到高并包含两端，如 红谱-白谱、EXP-MST\n" +
-        "\n" +
-        "示例：\n" +
-        "  mai 真完成表\n" +
-        "  mai 舞将完成表\n" +
-        "  mai 霸者完成表\n" +
-        "  mai 真代复活曲完成表\n" +
-        "  mai 翠楼屋将完成表\n" +
-        "  mai HIMEHINA神完成表\n" +
-        "  mai 14+大将完成表\n" +
-        "  mai 13.5神完成表\n" +
-        "  mai 真代13红谱/紫谱理论值完成表\n" +
-        "  mai 镜代V家将完成表\n" +
-        "  mai 14+四星完成表";
+        "用法：mai <范围><目标成绩><谱面难度>完成表（例：mai 真完成表、mai 丸将完成表、mai 廻神完成表、mai 音击中二13.9神完成表），顺序不固定；发送「mai 完成表 帮助」查看完整图解。";
+
+    internal static Func<Guid, Task<string>>? RenderPlateHelpOverride { get; set; }
+
+    public static bool IsPlateHelpRequest(ReadOnlyMemory<char> command)
+    {
+        var trimmed = command.Trim();
+        if (!trimmed.Span.StartsWith(PlateData.CommandSuffix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var rest = trimmed[PlateData.CommandSuffix.Length..].Trim();
+        return rest.IsEmpty
+               || rest.Span.Equals("帮助", StringComparison.Ordinal)
+               || rest.Span.Equals("help", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static object BuildPlateHelpPayload() => new
+    {
+        eyebrow = "MARISA BOT · MAIMAI DX",
+        title = "舞萌 DX · 完成表使用指南",
+        chip = "COMMAND GUIDE",
+        subtitle = "命令格式：`mai <范围><目标成绩><谱面难度>完成表` · 字段顺序不固定，末尾可 `@群友` 查他人",
+        footer = "多范围条件取**交集**，多谱面难度取**并集** · 发送 `mai 完成表` 或 `mai 完成表 帮助` 可随时查看本图",
+        sections = new object[]
+        {
+            new
+            {
+                cmd = new[] { "mai ...完成表" },
+                doc = "查看指定范围内尚未达到目标成绩的谱面完成进度；支持按版本、类别、谱师、作曲家、等级与定数自由组合筛选。",
+                param = "`范围`（必填）+ `目标成绩`（可选）+ `谱面难度`（可选）+ `完成表`",
+                sub = new object[]
+                {
+                    new
+                    {
+                        cmd = new[] { "范围条件（必填）" },
+                        doc = "多个范围条件须**同时满足**（取交集）；不同类别不可混用，同类重复别名自动合并。",
+                        param = (string?)null,
+                        sub = new object[]
+                        {
+                            new
+                            {
+                                cmd = new[] { "版本代字" },
+                                doc = "`舞` `真` `超` `檄` `橙` `暁/晓` `桃` `櫻/樱` `紫` `菫/堇` `白` `雪` `輝/辉` `熊` `華/华` `爽` `煌` `宙` `星` `祭` `祝` `双` `宴` `鏡/镜` `彩` `丸` `廻/回` `霸者`（可加`代`，如`丸代`）",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "曲目类别" },
+                                doc = "`音击中二`（`音击&中二` `击中` `ongeki&chunithm`）· `流行动漫`（`流行&动漫` `pops&anime`）· `V家`（`术力口` `nico` `niconico&vocaloid`）· `东方`（`touhou`）· `其他游戏`（`其他` `游戏` `variety`）· `舞萌`（`原创` `舞萌dx` `maimai`）· `宴会场`（`宴谱` `utage`）· `复活曲`",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "谱师 / 作曲家" },
+                                doc = "支持原名、合作名义与常用谱师别名，例如 `翠楼屋`、`沙发太`、`HIMEHINA`、`DECO*27`。",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "等级 / 定数" },
+                                doc = "等级写 `13` `13+` `14` `14+`；定数须写 **1 位小数**，如 `13.9` `14.7`（查定数 7.3 请写 `定数7.3` 与谱师别名消歧）。",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            }
+                        }
+                    },
+                    new
+                    {
+                        cmd = new[] { "目标成绩（可选）" },
+                        doc = "省略时默认按 **将（SSS）** 计算；特例牌 `霸者` 默认按 **A（80%）** 计算。",
+                        param = (string?)null,
+                        sub = new object[]
+                        {
+                            new
+                            {
+                                cmd = new[] { "牌子档位" },
+                                doc = "`将`=SSS · `大将`=SSS+ · `极`=FC · `神`=AP · `理论值`=AP+ · `舞舞`=FDX",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "直接评级" },
+                                doc = "支持 `SSS+` `SSS` `SS+` `SS` `S+` `S` `FC+` `FC` `AP+` `AP` `FDX+` `FDX` `FS+` `FS` 等。",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "DX 分星档" },
+                                doc = "`一星`~`五星`、`1星`~`5星` 或 `1*`~`5*`（85% / 90% / 93% / 95% / 97% DX 分）。",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            }
+                        }
+                    },
+                    new
+                    {
+                        cmd = new[] { "谱面难度（可选）" },
+                        doc = "多个谱面难度取**并集**（满足任一即可）；显式指定时会覆盖默认难度。",
+                        param = (string?)null,
+                        sub = new object[]
+                        {
+                            new
+                            {
+                                cmd = new[] { "默认难度" },
+                                doc = "普通版本代字默认 **紫谱**；`舞` / 类别 / 谱师 / 曲师默认 **紫谱+白谱**；指定等级、定数或仅查 `宴会场` 默认 **全难度**。",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "单项 / 多项" },
+                                doc = "`绿谱/BSC` `黄谱/ADV` `红谱/EXP` `紫谱/MST` `白谱/Re:MASTER`；多项可用 `/` `、` `或` 连接，如 `红谱/紫谱`、`EXP/MST`、`红谱紫谱`。",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "难度区间" },
+                                doc = "用 `-` 表示从低到高闭区间（含两端），如 `红谱-白谱`、`红-紫谱`、`EXP-MST`。",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            }
+                        }
+                    },
+                    new
+                    {
+                        cmd = new[] { "常用示例" },
+                        doc = "可尝试以下指令（任意指令末尾均可 `@群友` 查对方进度）：",
+                        param = (string?)null,
+                        sub = new object[]
+                        {
+                            new
+                            {
+                                cmd = new[] { "版本与牌子" },
+                                doc = "`mai 真完成表` · `mai 舞将完成表` · `mai 霸者完成表` · `mai 丸神完成表` · `mai 真代复活曲完成表`",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "类别与定数" },
+                                doc = "`mai 音击中二13.9神完成表` · `mai 流行动漫14+大将完成表` · `mai 镜代V家将完成表` · `mai 14+四星完成表`",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            },
+                            new
+                            {
+                                cmd = new[] { "谱师与多难度" },
+                                doc = "`mai 翠楼屋将完成表` · `mai HIMEHINA神完成表` · `mai 真代13红谱/紫谱理论值完成表`",
+                                param = (string?)null,
+                                sub = Array.Empty<object>()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    private static async Task ReplyPlateHelpAsync(Message message, string? errorLine)
+    {
+        try
+        {
+            var context = new WebContext(new { help = BuildPlateHelpPayload() });
+            var renderer = RenderPlateHelpOverride ?? WebApi.HelpCustom;
+            var imgB64 = await renderer(context.Id);
+
+            if (string.IsNullOrWhiteSpace(errorLine))
+            {
+                message.Reply(MessageDataImage.FromBase64(imgB64));
+            }
+            else
+            {
+                message.Reply(
+                    new MessageDataText(errorLine),
+                    MessageDataImage.FromBase64(imgB64));
+            }
+        }
+        catch
+        {
+            var fallback = string.IsNullOrWhiteSpace(errorLine)
+                ? PlateUsage
+                : $"{errorLine}\n{PlateUsage}";
+            message.Reply(fallback);
+        }
+    }
 
     public static MarisaPluginTrigger.PluginTrigger PlateTrigger => (message, _) =>
-        message.Command.EndsWith(PlateData.CommandSuffix);
+        message.Command.Trim().EndsWith(PlateData.CommandSuffix)
+        || IsPlateHelpRequest(message.Command);
 
     [MarisaPluginDoc("按版本/谱师/类别/作曲家/等级/定数筛选完成表，支持多谱面难度")]
     [MarisaPluginTrigger(typeof(MaiMaiDx), nameof(PlateTrigger))]
     private async Task<MarisaPluginTaskState> Plate(Message message)
     {
+        if (IsPlateHelpRequest(message.Command))
+        {
+            await ReplyPlateHelpAsync(message, errorLine: null);
+            return MarisaPluginTaskState.CompletedTask;
+        }
+
         var raw = message.Command.ToString();
         var (charters, artists) = ChartersAndArtists();
 
@@ -1853,7 +2016,9 @@ public partial class MaiMaiDx
                 return MarisaPluginTaskState.NoResponse;
             }
 
-            message.Reply(FormatError(error) + "\n\n" + PlateUsage);
+            await ReplyPlateHelpAsync(
+                message,
+                errorLine: error.Kind == PlateData.ErrorKind.EmptyQuery ? null : FormatError(error));
             return MarisaPluginTaskState.CompletedTask;
         }
 

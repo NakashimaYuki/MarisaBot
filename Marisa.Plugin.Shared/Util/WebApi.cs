@@ -507,6 +507,9 @@ public static class WebApi
         return $"{baseUrl}/{relativeUrl}";
     }
 
+    public static Task<string> HelpCustom(Guid contextId) =>
+        RenderUrl("/help?id=" + contextId);
+
     public static async Task<string> MaiMaiBest(Guid guid)
     {
         return await RenderUrl("/maimai/best?id=" + guid);

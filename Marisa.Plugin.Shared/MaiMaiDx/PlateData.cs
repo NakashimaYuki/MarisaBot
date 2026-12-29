@@ -487,26 +487,141 @@ public static class PlateData
     /// <summary>类别别名 → diving-fish basic_info.genre 实际值。</summary>
     public static readonly Dictionary<string, string> GenreAliasMap = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["术力口"]    = "niconico & VOCALOID",
-        ["V家"]       = "niconico & VOCALOID",
-        ["VOCALOID"]  = "niconico & VOCALOID",
-        ["niconico"]  = "niconico & VOCALOID",
-        ["ボカロ"]    = "niconico & VOCALOID",
-        ["东方"]      = "东方Project",
-        ["東方"]      = "东方Project",
-        ["東方Project"] = "东方Project",
-        ["击中"]      = "音击&中二节奏",
-        ["音击"]      = "音击&中二节奏",
-        ["中二"]      = "音击&中二节奏",
-        ["流行"]      = "流行&动漫",
-        ["动漫"]      = "流行&动漫",
-        ["流行动漫"]  = "流行&动漫",
-        ["其他"]      = "其他游戏",
-        ["宴会场"]    = "宴会場",
-        ["宴谱"]      = "宴会場",
-        ["舞萌"]      = "舞萌",
-        ["原创"]      = "舞萌",
+        // niconico & VOCALOID
+        ["niconico&VOCALOID"]   = "niconico & VOCALOID",
+        ["niconico＆VOCALOID"]  = "niconico & VOCALOID",
+        ["niconico ＆ VOCALOID"] = "niconico & VOCALOID",
+        ["niconico/VOCALOID"]   = "niconico & VOCALOID",
+        ["niconico／VOCALOID"]  = "niconico & VOCALOID",
+        ["niconico与VOCALOID"]  = "niconico & VOCALOID",
+        ["niconico和VOCALOID"]  = "niconico & VOCALOID",
+        ["nico&VOCALOID"]       = "niconico & VOCALOID",
+        ["nico＆VOCALOID"]      = "niconico & VOCALOID",
+        ["nico & VOCALOID"]     = "niconico & VOCALOID",
+        ["nico/VOCALOID"]       = "niconico & VOCALOID",
+        ["nico与VOCALOID"]      = "niconico & VOCALOID",
+        ["nico和VOCALOID"]      = "niconico & VOCALOID",
+        ["niconico&ボカロ"]     = "niconico & VOCALOID",
+        ["niconico＆ボカロ"]    = "niconico & VOCALOID",
+        ["niconico&V家"]        = "niconico & VOCALOID",
+        ["niconico＆V家"]       = "niconico & VOCALOID",
+        ["术力口&V家"]          = "niconico & VOCALOID",
+        ["V家&术力口"]          = "niconico & VOCALOID",
+        ["术力口"]              = "niconico & VOCALOID",
+        ["V家"]                 = "niconico & VOCALOID",
+        ["VOCALOID"]            = "niconico & VOCALOID",
+        ["niconico"]            = "niconico & VOCALOID",
+        ["nico"]                = "niconico & VOCALOID",
+        ["ボカロ"]              = "niconico & VOCALOID",
+
+        // 东方Project
+        ["東方Project"]         = "东方Project",
+        ["东方"]                = "东方Project",
+        ["東方"]                = "东方Project",
+        ["touhou"]              = "东方Project",
+
+        // 音击&中二节奏（组合写法优先走 longest-match，避免拆成「音击」+「中二」触发类别冲突）
+        ["音击＆中二节奏"]      = "音击&中二节奏",
+        ["音击 & 中二节奏"]     = "音击&中二节奏",
+        ["音击 ＆ 中二节奏"]    = "音击&中二节奏",
+        ["音击/中二节奏"]       = "音击&中二节奏",
+        ["音击／中二节奏"]      = "音击&中二节奏",
+        ["音击与中二节奏"]      = "音击&中二节奏",
+        ["音击和中二节奏"]      = "音击&中二节奏",
+        ["音击中二节奏"]        = "音击&中二节奏",
+        ["音击&中二"]           = "音击&中二节奏",
+        ["音击＆中二"]          = "音击&中二节奏",
+        ["音击 & 中二"]         = "音击&中二节奏",
+        ["音击 ＆ 中二"]        = "音击&中二节奏",
+        ["音击/中二"]           = "音击&中二节奏",
+        ["音击／中二"]          = "音击&中二节奏",
+        ["音击 / 中二"]         = "音击&中二节奏",
+        ["音击与中二"]          = "音击&中二节奏",
+        ["音击和中二"]          = "音击&中二节奏",
+        ["音击中二"]            = "音击&中二节奏",
+        ["中二&音击"]           = "音击&中二节奏",
+        ["中二＆音击"]          = "音击&中二节奏",
+        ["中二/音击"]           = "音击&中二节奏",
+        ["中二与音击"]          = "音击&中二节奏",
+        ["中二和音击"]          = "音击&中二节奏",
+        ["中二音击"]            = "音击&中二节奏",
+        ["中二节奏"]            = "音击&中二节奏",
+        ["オンゲキ＆CHUNITHM"]  = "音击&中二节奏",
+        ["オンゲキ&CHUNITHM"]   = "音击&中二节奏",
+        ["オンゲキ ＆ CHUNITHM"] = "音击&中二节奏",
+        ["オンゲキ & CHUNITHM"] = "音击&中二节奏",
+        ["オンゲキ＆チュウニズム"] = "音击&中二节奏",
+        ["オンゲキ&チュウニズム"] = "音击&中二节奏",
+        ["オンゲキ"]            = "音击&中二节奏",
+        ["チュウニズム"]        = "音击&中二节奏",
+        ["ongeki&chunithm"]     = "音击&中二节奏",
+        ["ongeki＆chunithm"]    = "音击&中二节奏",
+        ["ongeki & chunithm"]   = "音击&中二节奏",
+        ["ongeki/chunithm"]     = "音击&中二节奏",
+        ["ongeki"]              = "音击&中二节奏",
+        ["chunithm"]            = "音击&中二节奏",
+        ["击中"]                = "音击&中二节奏",
+        ["音击"]                = "音击&中二节奏",
+        ["中二"]                = "音击&中二节奏",
+
+        // 流行&动漫
+        ["流行＆动漫"]          = "流行&动漫",
+        ["流行 & 动漫"]         = "流行&动漫",
+        ["流行 ＆ 动漫"]        = "流行&动漫",
+        ["流行/动漫"]           = "流行&动漫",
+        ["流行／动漫"]          = "流行&动漫",
+        ["流行 / 动漫"]         = "流行&动漫",
+        ["流行与动漫"]          = "流行&动漫",
+        ["流行和动漫"]          = "流行&动漫",
+        ["流行动漫"]            = "流行&动漫",
+        ["动漫&流行"]           = "流行&动漫",
+        ["动漫＆流行"]          = "流行&动漫",
+        ["动漫/流行"]           = "流行&动漫",
+        ["动漫与流行"]          = "流行&动漫",
+        ["动漫和流行"]          = "流行&动漫",
+        ["动漫流行"]            = "流行&动漫",
+        ["pops&anime"]          = "流行&动漫",
+        ["pops＆anime"]         = "流行&动漫",
+        ["pops & anime"]        = "流行&动漫",
+        ["pops ＆ anime"]       = "流行&动漫",
+        ["pops/anime"]          = "流行&动漫",
+        ["POPS＆アニメ"]        = "流行&动漫",
+        ["POPS&アニメ"]         = "流行&动漫",
+        ["流行"]                = "流行&动漫",
+        ["动漫"]                = "流行&动漫",
+
+        // 其他游戏
+        ["游戏&バラエティ"]     = "其他游戏",
+        ["ゲーム＆バラエティ"]  = "其他游戏",
+        ["ゲーム&バラエティ"]   = "其他游戏",
+        ["游戏&杂项"]           = "其他游戏",
+        ["游戏＆杂项"]          = "其他游戏",
+        ["其他品种"]            = "其他游戏",
+        ["其他"]                = "其他游戏",
+        ["游戏"]                = "其他游戏",
+        ["variety"]             = "其他游戏",
+
+        // 宴会場
+        ["宴会场"]              = "宴会場",
+        ["宴谱"]                = "宴会場",
+        ["utage"]               = "宴会場",
+
+        // 舞萌
+        ["舞萌DX"]              = "舞萌",
+        ["舞萌 DX"]             = "舞萌",
+        ["舞萌"]                = "舞萌",
+        ["原创"]                = "舞萌",
+        ["maimaiDX"]            = "舞萌",
+        ["maimai DX"]           = "舞萌",
+        ["maimai"]              = "舞萌",
     };
+
+    private static readonly string[] DistinctGenreFullNames =
+        GenreAliasMap.Values.Distinct(StringComparer.Ordinal).ToArray();
+
+    private static readonly string[] AllGenreFieldTokens =
+        GenreAliasMap.Keys.Concat(DistinctGenreFullNames).Append(RevivalGenreToken)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     /// <summary>
     ///     谱师别名 → 一组 canonical 谱师 substring（与 song.Charters[i] 做 OR substring 匹配）。
@@ -1076,10 +1191,28 @@ public static class PlateData
                 error = new(ErrorKind.ConflictingSelector, "版本");
                 return false;
             }
-            if (matched is Selector.Genre && selectors.OfType<Selector.Genre>().Any())
+            if (matched is Selector.Genre genre)
             {
-                error = new(ErrorKind.ConflictingSelector, "类别");
-                return false;
+                var existingIdx = selectors.FindIndex(s => s is Selector.Genre);
+                if (existingIdx >= 0)
+                {
+                    var existingGenre = (Selector.Genre)selectors[existingIdx];
+                    if (!string.Equals(existingGenre.FullName, genre.FullName, StringComparison.Ordinal))
+                    {
+                        error = new(ErrorKind.ConflictingSelector, "类别");
+                        return false;
+                    }
+
+                    // 同一类别的拆开/同义写法（如「音击 中二」「流行 动漫」「niconico vocaloid」）
+                    // 归并为同一个 canonical 类别，避免误报「类别只能指定一次」；不同类别仍报错。
+                    if (!string.Equals(existingGenre.Alias, genre.Alias, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectors[existingIdx] = new Selector.Genre(existingGenre.FullName, existingGenre.FullName);
+                    }
+
+                    workingPart = MaskToken(workingPart, matchStart, matchLen);
+                    continue;
+                }
             }
             if ((!scopeOnly && matched is Selector.Level or Selector.Constant
                  && selectors.Any(s => s is Selector.Level or Selector.Constant))
@@ -1384,6 +1517,8 @@ public static class PlateData
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var starts = new bool[input.Length + 1];
             var ends = new bool[input.Length + 1];
+            var aliasStarts = new bool[input.Length + 1];
+            var aliasEnds = new bool[input.Length + 1];
             starts[0] = ends[input.Length] = true;
             for (var i = 0; i < input.Length; i++)
                 if (char.IsWhiteSpace(input[i]))
@@ -1421,8 +1556,8 @@ public static class PlateData
                 AddFieldOccurrences(token, false);
                 AddFieldOccurrences(token + OptionalDaiSuffix, false);
             }
-            foreach (var token in GenreAliasMap.Keys.Concat(GenreAliasMap.Values).Append(RevivalGenreToken))
-                AddFieldOccurrences(token, false);
+            foreach (var token in AllGenreFieldTokens)
+                AddGenreFieldOccurrences(token);
             foreach (var match in System.Text.RegularExpressions.Regex.Matches(input, @"(?:定数)?((?:1[0-5]|[1-9])\.\d)|(1[0-5]|[1-9])\+?").Cast<System.Text.RegularExpressions.Match>())
             {
                 var number = match.Groups[1].Success ? match.Groups[1] : match.Groups[2];
@@ -1490,7 +1625,13 @@ public static class PlateData
                     {
                         starts[at] = true;
                         ends[at + token.Length] = true;
-                        if (alias is null) completeNames.Add((at, token.Length));
+                        if (alias is null)
+                            completeNames.Add((at, token.Length));
+                        else
+                        {
+                            aliasStarts[at] = true;
+                            aliasEnds[at + token.Length] = true;
+                        }
                     }
             }
 
@@ -1517,6 +1658,21 @@ public static class PlateData
                     return false;
                 }
                 return true;
+            }
+
+            void AddGenreFieldOccurrences(string token)
+            {
+                for (var at = input.IndexOf(token, StringComparison.OrdinalIgnoreCase); at >= 0;
+                     at = input.IndexOf(token, at + 1, StringComparison.OrdinalIgnoreCase))
+                {
+                    var leftAsciiBlocked = IsAsciiLetter(input[at]) && at > 0 && IsAsciiLetter(input[at - 1]) && !aliasEnds[at];
+                    var rightAsciiBlocked = IsAsciiLetter(input[at + token.Length - 1])
+                                            && at + token.Length < input.Length
+                                            && IsAsciiLetter(input[at + token.Length])
+                                            && !aliasStarts[at + token.Length];
+                    if (leftAsciiBlocked || rightAsciiBlocked) continue;
+                    AddFieldBoundary(at, token.Length);
+                }
             }
 
             void AddFieldOccurrences(string token, bool bounded, bool difficulty = false)
@@ -1656,6 +1812,31 @@ public static class PlateData
 
     private static bool IsAsciiLetter(char c) => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
 
+    /// <summary>
+    ///     针对可能混含 ASCII 与 CJK 的 token（如 "V家"、"东方Project"、"nico"、"utage"）做按端点的 ASCII 词边界校验：
+    ///     仅当 token 首字符是 ASCII 字母时要求左侧不是 ASCII 字母，仅当尾字符是 ASCII 字母时要求右侧不是 ASCII 字母。
+    ///     避免 "nico"/"utage" 误拆无关英文词（如 "nicolas"/"outage"），同时放行 "镜代v家"、"东方Project神" 等自然连写。
+    /// </summary>
+    private static bool HasValidAsciiEdgeBoundary(string s, int start, int length)
+    {
+        if (length <= 0) return false;
+        if (IsAsciiLetter(s[start]) && start > 0 && IsAsciiLetter(s[start - 1])) return false;
+        if (IsAsciiLetter(s[start + length - 1]) && start + length < s.Length && IsAsciiLetter(s[start + length])) return false;
+        return true;
+    }
+
+    private static int FindBoundedRightmostGenreToken(string haystack, string token)
+    {
+        var at = haystack.LastIndexOf(token, StringComparison.OrdinalIgnoreCase);
+        while (at >= 0)
+        {
+            if (HasValidAsciiEdgeBoundary(haystack, at, token.Length)) return at;
+            if (at == 0) return -1;
+            at = haystack.LastIndexOf(token, at - 1, StringComparison.OrdinalIgnoreCase);
+        }
+        return -1;
+    }
+
     /// <summary>候选 token 区间被 workingPart 内出现的某个更长真谱师名/身份名覆盖时，它是名字的一部分而非 selector。</summary>
     private static bool TokenEmbeddedInCharterName(
         string s, int start, int length, IReadOnlyCollection<string> knownCharters)
@@ -1788,7 +1969,7 @@ public static class PlateData
 
         foreach (var (alias, fullName) in GenreAliasMap)
         {
-            var idx = s.LastIndexOf(alias, StringComparison.OrdinalIgnoreCase);
+            var idx = FindBoundedRightmostGenreToken(s, alias);
             if (idx < 0) continue;
             if (alias.Length > bestLen || (alias.Length == bestLen && idx > bestStart))
             {
@@ -1796,9 +1977,9 @@ public static class PlateData
                 bestSel = new Selector.Genre(fullName, alias);
             }
         }
-        foreach (var fullName in GenreAliasMap.Values.Distinct(StringComparer.Ordinal))
+        foreach (var fullName in DistinctGenreFullNames)
         {
-            var idx = s.LastIndexOf(fullName, StringComparison.OrdinalIgnoreCase);
+            var idx = FindBoundedRightmostGenreToken(s, fullName);
             if (idx < 0) continue;
             if (fullName.Length > bestLen || (fullName.Length == bestLen && idx > bestStart))
             {

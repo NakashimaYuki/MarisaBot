@@ -169,11 +169,14 @@ defineProps<{
 
 .node-doc :deep(.text-cyan-400),
 .param-text :deep(.text-cyan-400) {
-    padding: 1px 4px;
+    display: inline-block;
+    max-width: 100%;
+    margin-block: 1px;
+    padding: 0 5px;
     border-radius: 4px;
     background: rgb(94 212 255 / 9%);
     color: #93e7ff;
-    font: 700 14px/1.5 Consolas, ui-monospace, 'Microsoft YaHei', 'PingFang SC', monospace;
+    font: 700 14px/1.45 Consolas, ui-monospace, 'Microsoft YaHei', 'PingFang SC', monospace;
     white-space: normal;
     overflow-wrap: anywhere;
 }

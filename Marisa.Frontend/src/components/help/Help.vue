@@ -2,14 +2,18 @@
     <MaiCardShell class="help-card" :bg-key="bgKey" accent="#5ed4ff" :width="960" pad-bottom="pb-8">
         <header class="help-header">
             <div>
-                <div class="eyebrow">MARISA BOT · COMMAND DIRECTORY</div>
+                <div class="eyebrow">{{ customMeta.eyebrow || 'MARISA BOT · COMMAND DIRECTORY' }}</div>
                 <div class="title-row">
-                    <h1 v-if="pluginQuery">插件帮助 · <span class="plugin-name">{{ pluginDisplayName }}</span></h1>
+                    <h1 v-if="contextIdQuery && customMeta.title">{{ customMeta.title }}</h1>
+                    <h1 v-else-if="pluginQuery">插件帮助 · <span class="plugin-name">{{ pluginDisplayName }}</span></h1>
                     <h1 v-else>MarisaBot 使用指南</h1>
-                    <span class="version-chip">{{ pluginQuery ? 'PLUGIN DETAIL' : 'QUICK START' }}</span>
+                    <span class="version-chip">{{ customMeta.chip || (isDetailMode ? 'PLUGIN DETAIL' : 'QUICK START') }}</span>
                 </div>
                 <p class="subtitle">
-                    <template v-if="pluginQuery">
+                    <template v-if="contextIdQuery && customMeta.subtitle">
+                        <span v-html="renderSafeDoc(customMeta.subtitle)"></span>
+                    </template>
+                    <template v-else-if="pluginQuery">
                         命令格式：<code>主命令 子命令 [参数]</code> · 支持直接发送 <code>help</code> 返回总览卡片
                     </template>
                     <template v-else>
@@ -19,12 +23,17 @@
             </div>
         </header>
 
-        <!-- Mode 1: Plugin Detail View (/help?plugin=...) -->
-        <section v-if="pluginQuery" class="detail-body">
-            <div v-if="loading" class="state-box">正在加载插件帮助文档…</div>
+        <!-- Mode 1: Plugin Detail View (/help?plugin=...) or Custom Help Document (/help?id=...) -->
+        <section v-if="isDetailMode" class="detail-body">
+            <div v-if="loading" class="state-box">正在加载帮助文档…</div>
             <div v-else-if="error" class="state-box state-error">{{ error }}</div>
             <div v-else-if="helpData.length === 0" class="state-box">
-                未找到名为「{{ pluginQuery }}」的插件，试试发送 <code>help mai</code>、<code>help chu</code>、<code>help ai</code> 或 <code>help osu</code>。
+                <template v-if="pluginQuery">
+                    未找到名为「{{ pluginQuery }}」的插件，试试发送 <code>help mai</code>、<code>help chu</code>、<code>help ai</code> 或 <code>help osu</code>。
+                </template>
+                <template v-else>
+                    未找到对应的帮助文档内容，请稍后重试。
+                </template>
             </div>
             <div v-else class="detail-list">
                 <HelpSection v-for="(section, i) in helpData" :key="i" :section="section" :depth="0" />
@@ -54,7 +63,8 @@
         </section>
 
         <footer class="help-footer">
-            <span>提示：舞萌 / 中二指令均支持在末尾 <code>@群友</code> 查询他人成绩 · 群聊可引用战绩卡片 <code>@魔理沙</code> 锐评</span>
+            <span v-if="contextIdQuery && customMeta.footer" v-html="renderSafeDoc(customMeta.footer)"></span>
+            <span v-else>提示：舞萌 / 中二指令均支持在末尾 <code>@群友</code> 查询他人成绩 · 群聊可引用战绩卡片 <code>@魔理沙</code> 锐评</span>
             <strong>MARISA BOT · HELP</strong>
         </footer>
     </MaiCardShell>
@@ -64,16 +74,29 @@
 import {computed, onMounted, ref} from 'vue'
 import axios from 'axios'
 import {useRoute} from 'vue-router'
-import {host} from '@/GlobalVars'
+import {context_get, host} from '@/GlobalVars'
 import {bgKeyOf} from '@/components/maimai/utils/song_card'
 import MaiCardShell from '@/components/maimai/MaiCardShell.vue'
 import HelpSection from '@/components/help/HelpSection.vue'
+import {renderDoc} from '@/components/help/render'
 
 interface HelpNode {
     cmd: string[]
     doc: string
     param?: string
     sub: HelpNode[]
+}
+
+interface CustomHelpMeta {
+    eyebrow?: string
+    title?: string
+    chip?: string
+    subtitle?: string
+    footer?: string
+}
+
+interface CustomHelpPayload extends CustomHelpMeta {
+    sections?: HelpNode[]
 }
 
 interface QuickCommandItem {
@@ -97,6 +120,19 @@ const pluginQuery = computed(() => {
     const q = route.query.plugin
     return typeof q === 'string' && q.trim() ? q.trim() : ''
 })
+const contextIdQuery = computed(() => {
+    const q = route.query.id
+    return typeof q === 'string' && q.trim() ? q.trim() : ''
+})
+const isDetailMode = computed(() => Boolean(pluginQuery.value || contextIdQuery.value))
+
+function renderSafeDoc(text: string): string {
+    const escaped = text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+    return renderDoc(escaped)
+}
 
 const pluginDisplayName = computed(() => {
     const key = pluginQuery.value.toLowerCase()
@@ -198,15 +234,36 @@ const quickGroups: QuickCommandGroup[] = [
 ]
 
 const helpData = ref<HelpNode[]>([])
+const customMeta = ref<CustomHelpMeta>({})
 const loading = ref(false)
 const error = ref('')
 
 onMounted(async () => {
-    if (!pluginQuery.value) return
+    if (!isDetailMode.value) return
     loading.value = true
     try {
-        const resp = await axios.get(`${host}/Help/Get`, {params: {name: pluginQuery.value}})
-        helpData.value = Array.isArray(resp.data) ? resp.data : []
+        if (contextIdQuery.value) {
+            const resp = await axios.get<CustomHelpPayload | HelpNode[]>(context_get, {
+                params: {id: contextIdQuery.value, name: 'help'},
+            })
+            if (Array.isArray(resp.data)) {
+                helpData.value = resp.data
+            } else if (resp.data && typeof resp.data === 'object') {
+                helpData.value = Array.isArray(resp.data.sections) ? resp.data.sections : []
+                customMeta.value = {
+                    eyebrow: resp.data.eyebrow,
+                    title: resp.data.title,
+                    chip: resp.data.chip,
+                    subtitle: resp.data.subtitle,
+                    footer: resp.data.footer,
+                }
+            } else {
+                helpData.value = []
+            }
+        } else if (pluginQuery.value) {
+            const resp = await axios.get(`${host}/Help/Get`, {params: {name: pluginQuery.value}})
+            helpData.value = Array.isArray(resp.data) ? resp.data : []
+        }
     } catch (e) {
         if (axios.isAxiosError(e) && e.response) {
             error.value = `${e.response.status}: ${e.response.data?.message ?? e.message}`
@@ -283,13 +340,21 @@ h1 {
 
 .subtitle code,
 .help-footer code,
-.state-box code {
+.state-box code,
+.subtitle :deep(.text-cyan-400),
+.help-footer :deep(.text-cyan-400) {
     padding: 2px 7px;
     border-radius: 6px;
     background: rgba(255, 255, 255, 0.1);
     color: #8ee8ff;
     font-family: Consolas, ui-monospace, 'Microsoft YaHei', 'PingFang SC', monospace;
     font-size: 14px;
+    font-weight: 700;
+}
+
+.subtitle :deep(.font-bold.text-white),
+.help-footer :deep(.font-bold.text-white) {
+    color: #ffffff;
     font-weight: 700;
 }
 
