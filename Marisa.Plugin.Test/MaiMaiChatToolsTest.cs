@@ -405,25 +405,284 @@ public class MaiMaiChatToolsTest
     }
 
     [Test]
-    public void GetSongDetail_Should_Return_Notes_Fitting_Aliases_Titles_And_Plates()
+    public void GetSongDetail_Should_Omit_Stats_And_BreakBreakdown_ByDefault_And_Surface_ChartProfile_And_DanCourses()
     {
         var tools = CreateFixtureTools();
+
+        // 1. Default call (include_stats=false, include_break_detail=false): clean notes + chartProfile + danCourses, ZERO 4-metric / break hype
         var detail = tools.GetSongDetail(new JObject { ["query"] = "白潘" });
 
         Assert.That(detail["found"]?.Value<bool>(), Is.True);
         Assert.That(detail["id"]?.Value<long>(), Is.EqualTo(834));
         Assert.That(detail["versionPlates"]?.Select(x => x.Value<string>()), Does.Contain("辉"));
         Assert.That(detail["aliases"]?.Select(x => x.Value<string>()), Does.Contain("潘多拉"));
+        Assert.That(detail["danCourses"]?.Select(x => x.Value<string>()), Does.Contain("1.55 真十段 (Master(紫))"));
+
+        var master = detail["charts"]?[3]!;
+        Assert.That(master["danCourses"]?.Select(x => x.Value<string>()), Does.Contain("1.55 真十段"));
+        Assert.That(master["chartProfile"]?["danCourses"]?.Select(x => x.Value<string>()), Does.Contain("1.55 真十段"));
 
         var remaster = detail["charts"]?[4]!;
         Assert.That(remaster["ds"]?.Value<double>(), Is.EqualTo(15.0));
         Assert.That(remaster["notes"]?["break"]?.Value<long>(), Is.EqualTo(100));
         Assert.That(remaster["notes"]?["total"]?.Value<long>(), Is.EqualTo(1559));
         Assert.That(remaster["notes"]?["maxDxScore"]?.Value<long>(), Is.EqualTo(4677));
-        Assert.That(remaster["fitting"]?["fittedDs"]?.Value<double>(), Is.EqualTo(15.052).Within(0.001));
-        Assert.That(remaster["fitting"]?["ssspToApRatePct"]?.Value<double>(), Is.EqualTo(32.3).Within(0.05));
+        Assert.That(remaster["notes"]?["breakRatioPct"], Is.Null);
+        Assert.That(remaster["notes"]?["trueBreak"], Is.Null);
+        Assert.That(remaster["notes"]?["exBreak"], Is.Null);
+        Assert.That(remaster["notes"]?["breakSlide"], Is.Null);
+        Assert.That(remaster["notes"]?["trueBreakRatioPct"], Is.Null);
+        Assert.That(remaster["fitting"], Is.Null);
+        Assert.That(remaster["chartProfile"], Is.Not.Null);
+        Assert.That(remaster["chartProfile"]?["tempo"]?.Value<string>(), Does.Contain("150 BPM"));
 
         Assert.That(detail["unlockableTitles"]?[0]?["name"]?.Value<string>(), Is.EqualTo("PANDORA BOXXX"));
+
+        // 2. Explicit include_stats=true returns fitting from static difficulty_curves
+        var withStats = tools.GetSongDetail(new JObject { ["query"] = "白潘", ["include_stats"] = true });
+        var remasterStats = withStats["charts"]?[4]!;
+        Assert.That(remasterStats["fitting"]?["source"]?.Value<string>(), Is.EqualTo(DivingFishChartStatsCatalog.StaticDifficultySource));
+        Assert.That(remasterStats["fitting"]?["fittedDs"]?.Value<double>(), Is.EqualTo(15.052).Within(0.001));
+        Assert.That(remasterStats["fitting"]?["ssspToApRatePct"]?.Value<double>(), Is.EqualTo(32.3).Within(0.05));
+        Assert.That(remasterStats["notes"]?["trueBreak"], Is.Null);
+    }
+
+    [Test]
+    public void GetSongDetail_Should_Handle_Chuten_And_Sunaneko_DefaultProfile_DanCourses_And_DivingFishFallback()
+    {
+        var chartsRoot = Path.Combine(_tempDir, "profile-charts");
+        Directory.CreateDirectory(Path.Combine(chartsRoot, "charts", "11590"));
+
+        // Synthetic high-density ending-kill .ma2 chart for 宙天 Master (BPM 125, dense 16ths + spins + ending surge)
+        var sb = new StringBuilder();
+        sb.AppendLine("VERSION\t0.00.00\t1.04.00");
+        sb.AppendLine("BPM_DEF\t125.000\t125.000\t125.000\t125.000");
+        sb.AppendLine("RESOLUTION\t384");
+        sb.AppendLine("BPM\t0\t0\t125.000");
+        for (var bar = 1; bar <= 32; bar++)
+        {
+            var step = bar >= 26 ? 24 : 96; // Ending surge!
+            var idx = 0;
+            for (var tick = 0; tick < 384; tick += step)
+            {
+                var btn = idx % 8;
+                var op = (bar >= 28 && tick % 96 == 0) ? "BRTAP" : "NMTAP";
+                sb.AppendLine($"{op}\t{bar}\t{tick}\t{btn}");
+                idx++;
+            }
+        }
+        sb.AppendLine("BXTAP\t29\t0\t0");
+        sb.AppendLine("NMSTR\t30\t0\t0");
+        sb.AppendLine("BRSI_\t30\t0\t0\t96\t48\t4");
+
+        File.WriteAllText(Path.Combine(chartsRoot, "charts", "11590", "11590_03.ma2"), sb.ToString());
+        File.WriteAllText(Path.Combine(chartsRoot, "manifest.json"), """
+        [
+          {
+            "id": 11590, "title": "宙天", "artist": "t+pazolite vs かめりあ", "bpm": 125, "addVersion": "BUDDiES", "isUtage": false,
+            "charts": [{ "diffIdx": 3, "file": "charts/11590/11590_03.ma2", "format": "ma2", "level": 14, "levelDecimal": 9, "notesDesigner": "Luxizhel", "isEnable": true }]
+          }
+        ]
+        """);
+
+        var catalog = new Ma2ChartCatalog(chartsRoot);
+        var aliasPath = Path.Combine(_tempDir, "profile_aliases.tsv");
+        File.WriteAllText(aliasPath, "宙天\t大宙天\nスナネコのうた\t沙猫\n");
+
+        var songDb = new SongDb<MaiMaiSong>(aliasPath, Path.Combine(_tempDir, "profile_tmp.tsv"), () =>
+        [
+            MakeSong(11590, "宙天", "DX", "t+pazolite vs かめりあ", "舞萌", 125, "maimai でらっくす BUDDiES", false,
+                ["7", "11", "13+", "14+"], [7.0, 11.0, 13.7, 14.9],
+                ["-", "-", "Luxizhel", "Luxizhel"],
+                [[100, 10, 10, 5, 4], [250, 20, 20, 10, 8], [550, 40, 70, 30, 20], [725, 55, 89, 82, 107]]),
+            // Newer PRiSM PLUS song NOT in static difficulty_curves.json and NOT in .ma2 catalog
+            MakeSong(11888, "スナネコのうた", "DX", "Test Artist", "流行&动漫", 92, "maimai でらっくす PRiSM PLUS", true,
+                ["4", "7", "10+", "13+"], [4.0, 7.0, 10.5, 13.7],
+                ["-", "-", "CharterA", "CharterB"],
+                [[60, 5, 5, 10, 2], [120, 10, 15, 25, 4], [240, 20, 30, 60, 8], [340, 42, 58, 118, 8]])
+        ]);
+
+        var staticDiff = RecommendationDifficultyCatalog.FromJson("""
+        {
+          "11590": {
+            "charts": [
+              { "li": 3, "ds": 14.9, "kind": "fitted_ds", "pooled": 0.545, "band_pct": 82.9, "n": 16358,
+                "score_rank": { "rank": 1, "of": 10 }, "badge": { "rank": 1, "of": 10, "ap_rate_pct": 9.6 } }
+            ]
+          }
+        }
+        """);
+
+        var divingFish = DivingFishChartStatsCatalog.FromJson("""
+        {
+          "charts": {
+            "11888": [
+              null,
+              null,
+              { "fit_diff": 10.42, "cnt": 1200, "avg": 99.12 },
+              { "fit_diff": 13.94, "cnt": 3456, "avg": 98.45 }
+            ]
+          }
+        }
+        """);
+
+        var dans = new List<MaiMaiDanCourseEntry>
+        {
+            new("1.55", 2, "真皆伝", 22, 100, 10, [0, 1, 2, 5],
+                [new(11590, "宙天", 3, "14+", 14.9, "Luxizhel", "t+pazolite vs かめりあ", 125, true)]),
+            new("1.60", 2, "真皆伝", 22, 100, 10, [0, 1, 2, 5],
+                [new(11590, "宙天", 3, "14+", 14.9, "Luxizhel", "t+pazolite vs かめりあ", 125, true)])
+        };
+
+        var tools = new MaiMaiChatTools(
+            songDb,
+            staticDiff,
+            () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(),
+            () => dans,
+            () => [],
+            catalog,
+            divingFishStatsCatalog: divingFish);
+
+        static void AssertNoFourMetricLeak(JObject detailJson)
+        {
+            var raw = detailJson.ToString(Formatting.None);
+            Assert.Multiple(() =>
+            {
+                Assert.That(raw, Does.Not.Contain("\"fitting\""));
+                Assert.That(raw, Does.Not.Contain("\"fittedDs\""));
+                Assert.That(raw, Does.Not.Contain("\"deltaDs\""));
+                Assert.That(raw, Does.Not.Contain("\"scoreRankInDs\""));
+                Assert.That(raw, Does.Not.Contain("\"ssspToApRatePct\""));
+                Assert.That(raw, Does.Not.Contain("\"apDifficultyRankInDs\""));
+                Assert.That(raw, Does.Not.Contain("\"trueBreak\""));
+                Assert.That(raw, Does.Not.Contain("\"exBreak\""));
+                Assert.That(raw, Does.Not.Contain("\"breakSlide\""));
+                Assert.That(raw, Does.Not.Contain("\"trueBreakRatioPct\""));
+                Assert.That(raw, Does.Not.Contain("\"trueBreakDetail\""));
+                Assert.That(raw, Does.Not.Contain("\"breakRatioPct\""));
+            });
+        }
+
+        // 1. Default 宙天: zero 4-metric boilerplate, has ma2 chartProfile + 1.55/1.60 真皆伝 danCourses
+        var chutenDefault = tools.GetSongDetail(new JObject { ["query"] = "宙天" });
+        AssertNoFourMetricLeak(chutenDefault);
+        Assert.That(chutenDefault["danCourses"]?.Select(x => x.Value<string>()),
+            Is.EquivalentTo(new[] { "1.55 真皆伝 (Master(紫))", "1.60 真皆伝 (Master(紫))" }));
+        var chutenMas = chutenDefault["charts"]?[3]!;
+        Assert.That(chutenMas["danCourses"]?.Select(x => x.Value<string>()),
+            Is.EquivalentTo(new[] { "1.55 真皆伝", "1.60 真皆伝" }));
+        Assert.That(chutenMas["chartProfile"]?["source"]?.Value<string>(), Is.EqualTo("ma2"));
+        Assert.That(chutenMas["chartProfile"]?["tempo"]?.Value<string>(), Does.Contain("125 BPM"));
+        Assert.That(chutenMas["chartProfile"]?["danCourses"]?.Select(x => x.Value<string>()),
+            Is.EquivalentTo(new[] { "1.55 真皆伝", "1.60 真皆伝" }));
+
+        // 2. Default スナネコのうた: zero 4-metric boilerplate, graceful note_composition profile (92 BPM + Touch) + empty danCourses
+        var sunanekoDefault = tools.GetSongDetail(new JObject { ["query"] = "スナネコのうた" });
+        AssertNoFourMetricLeak(sunanekoDefault);
+        Assert.That(((JArray)sunanekoDefault["danCourses"]!).Count, Is.EqualTo(0));
+        var sunanekoMas = sunanekoDefault["charts"]?[3]!;
+        Assert.That(sunanekoMas["chartProfile"]?["source"]?.Value<string>(), Is.EqualTo("note_composition"));
+        Assert.That(sunanekoMas["chartProfile"]?["tempo"]?.Value<string>(), Does.Contain("低速").And.Contain("92 BPM"));
+        var traitsText = string.Join(" ", sunanekoMas["chartProfile"]?["prominentTraits"]?.Select(x => x.Value<string>()) ?? []);
+        Assert.That(traitsText, Does.Contain("Touch"));
+
+        // 3. Opt-in include_stats=true for 宙天 (static difficulty_curves) and スナネコのうた (DivingFish fallback!)
+        var chutenStats = tools.GetSongDetail(new JObject { ["query"] = "宙天", ["include_stats"] = true });
+        var chutenFit = chutenStats["charts"]?[3]?["fitting"]!;
+        Assert.That(chutenFit["source"]?.Value<string>(), Is.EqualTo(DivingFishChartStatsCatalog.StaticDifficultySource));
+        Assert.That(chutenFit["fittedDs"]?.Value<double>(), Is.EqualTo(15.445).Within(0.001));
+        Assert.That(chutenFit["scoreRankInDs"]?.Value<string>(), Is.EqualTo("1/10"));
+        Assert.That(chutenFit["ssspToApRatePct"]?.Value<double>(), Is.EqualTo(9.6).Within(0.05));
+
+        var sunanekoStats = tools.GetSongDetail(new JObject { ["query"] = "スナネコのうた", ["include_stats"] = true });
+        var sunanekoFit = sunanekoStats["charts"]?[3]?["fitting"]!;
+        Assert.That(sunanekoFit["source"]?.Value<string>(), Is.EqualTo(DivingFishChartStatsCatalog.DivingFishSource));
+        Assert.That(sunanekoFit["fittedDs"]?.Value<double>(), Is.EqualTo(13.94).Within(0.001));
+        Assert.That(sunanekoFit["deltaDs"]?.Value<double>(), Is.EqualTo(0.24).Within(0.001));
+        Assert.That(sunanekoFit["avg"]?.Value<double>(), Is.EqualTo(98.45).Within(0.01));
+        Assert.That(sunanekoFit["sampleCount"]?.Value<int>(), Is.EqualTo(3456));
+
+        // 4. Opt-in include_break_detail=true returns .ma2 break breakdown while keeping fitting omitted
+        var chutenBreaks = tools.GetSongDetail(new JObject { ["query"] = "宙天", ["include_break_detail"] = true });
+        var chutenBreakNotes = chutenBreaks["charts"]?[3]?["notes"]!;
+        Assert.That(chutenBreaks["charts"]?[3]?["fitting"], Is.Null);
+        Assert.That(chutenBreakNotes["breakRatioPct"], Is.Not.Null);
+        Assert.That(chutenBreakNotes["trueBreak"]?.Value<int>(), Is.GreaterThan(0));
+        Assert.That(chutenBreakNotes["exBreak"]?.Value<int>(), Is.EqualTo(1));
+        Assert.That(chutenBreakNotes["breakSlide"]?.Value<int>(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void QueryDifficultyRank_Should_Use_FittedDs_For_13Plus_Boundary_And_Fallback_To_DivingFish()
+    {
+        var aliasPath = Path.Combine(_tempDir, "rank136_aliases.tsv");
+        File.WriteAllText(aliasPath, "");
+        var songDb = new SongDb<MaiMaiSong>(aliasPath, Path.Combine(_tempDir, "rank136_tmp.tsv"), () =>
+        [
+            MakeSong(2001, "StaticSoft136", "DX", "A", "舞萌", 160, "maimai でらっくす BUDDiES", false,
+                ["5", "8", "11", "13+"], [5.0, 8.0, 11.0, 13.6],
+                ["-", "-", "C", "C"],
+                [[80, 5, 5, 5, 2], [150, 10, 10, 10, 4], [300, 20, 30, 20, 8], [600, 40, 80, 40, 20]]),
+            MakeSong(2002, "StaticHard136", "DX", "B", "舞萌", 185, "maimai でらっくす BUDDiES", false,
+                ["5", "8", "11", "13+"], [5.0, 8.0, 11.0, 13.6],
+                ["-", "-", "C", "C"],
+                [[80, 5, 5, 5, 2], [150, 10, 10, 10, 4], [300, 20, 30, 20, 8], [650, 40, 80, 40, 20]]),
+            MakeSong(2003, "NewPrismUnderrated137", "DX", "C", "舞萌", 175, "maimai でらっくす PRiSM PLUS", true,
+                ["5", "8", "11", "13+"], [5.0, 8.0, 11.0, 13.7],
+                ["-", "-", "C", "C"],
+                [[80, 5, 5, 5, 2], [150, 10, 10, 10, 4], [300, 20, 30, 20, 8], [680, 45, 90, 40, 22]]),
+            MakeSong(2004, "LowerBand133", "DX", "D", "舞萌", 150, "maimai でらっくす BUDDiES", false,
+                ["5", "8", "11", "13"], [5.0, 8.0, 11.0, 13.3],
+                ["-", "-", "C", "C"],
+                [[80, 5, 5, 5, 2], [150, 10, 10, 10, 4], [300, 20, 30, 20, 8], [520, 30, 60, 30, 15]])
+        ]);
+
+        var staticDiff = RecommendationDifficultyCatalog.FromJson("""
+        {
+          "2001": { "charts": [{ "li": 3, "ds": 13.6, "kind": "fitted_ds", "pooled": -0.250, "band_pct": 12.0, "n": 12000 }] },
+          "2002": { "charts": [{ "li": 3, "ds": 13.6, "kind": "fitted_ds", "pooled": 0.180, "band_pct": 85.0, "n": 11000 }] },
+          "2004": { "charts": [{ "li": 3, "ds": 13.3, "kind": "band_pct", "pooled": null, "band_pct": 19.5, "n": 9000 }] }
+        }
+        """);
+
+        var divingFish = DivingFishChartStatsCatalog.FromJson("""
+        {
+          "charts": {
+            "2001": [null, null, null, { "fit_diff": 14.50, "cnt": 999, "avg": 97.0 }],
+            "2003": [null, null, null, { "fit_diff": 14.05, "cnt": 4100, "avg": 98.12 }]
+          }
+        }
+        """);
+
+        var tools = new MaiMaiChatTools(
+            songDb,
+            staticDiff,
+            () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(),
+            () => [],
+            () => [],
+            divingFishStatsCatalog: divingFish);
+
+        // 13+ (13.6..13.9) MUST use fitted_ds / deltaDs (fixing the old >= 13.7 bug!)
+        var underrated13Plus = tools.QueryDifficultyRank(new JObject { ["min_ds"] = 13.6, ["max_ds"] = 13.9, ["mode"] = "underrated" });
+        Assert.That(underrated13Plus["metric"]?.Value<string>(), Does.Contain("deltaDs"));
+        var uItems = (JArray)underrated13Plus["items"]!;
+        Assert.That(uItems.Select(x => x["songId"]!.Value<long>()).ToArray(),
+            Is.EqualTo(new[] { 2003L, 2002L, 2001L }));
+        // 2003 came from DivingFish fallback (+0.35), while 2001 kept static (-0.25) instead of being overwritten by DivingFish!
+        Assert.That(uItems[0]!["source"]?.Value<string>(), Is.EqualTo(DivingFishChartStatsCatalog.DivingFishSource));
+        Assert.That(uItems[0]!["fittedDs"]?.Value<double>(), Is.EqualTo(14.05).Within(0.001));
+        Assert.That(uItems[0]!["deltaDs"]?.Value<double>(), Is.EqualTo(0.35).Within(0.001));
+        Assert.That(uItems[2]!["source"]?.Value<string>(), Is.EqualTo(DivingFishChartStatsCatalog.StaticDifficultySource));
+        Assert.That(uItems[2]!["deltaDs"]?.Value<double>(), Is.EqualTo(-0.25).Within(0.001));
+
+        var easiest13Plus = tools.QueryDifficultyRank(new JObject { ["min_ds"] = 13.6, ["max_ds"] = 13.9, ["mode"] = "easiest" });
+        Assert.That(easiest13Plus["metric"]?.Value<string>(), Does.Contain("fittedDs"));
+        Assert.That(easiest13Plus["items"]?[0]?["songId"]?.Value<long>(), Is.EqualTo(2001L));
+
+        // 13.0..13.5 still uses bandPct
+        var lowBand = tools.QueryDifficultyRank(new JObject { ["min_ds"] = 13.0, ["max_ds"] = 13.5, ["mode"] = "easiest" });
+        Assert.That(lowBand["metric"]?.Value<string>(), Does.Contain("bandPct"));
+        Assert.That(lowBand["items"]?[0]?["songId"]?.Value<long>(), Is.EqualTo(2004L));
     }
 
     [Test]
@@ -455,6 +714,10 @@ public class MaiMaiChatToolsTest
         Assert.That(plate["totalSongs"]?.Value<int>(), Is.EqualTo(2)); // 11820 + 11234 (853 前前前世 excluded!)
         Assert.That(plate["excludedRevivalSongs"]?.Select(x => x.Value<string>()), Does.Contain("前前前世 (ID:853)"));
         Assert.That(plate["topCharts"]?[0]?["songId"]?.Value<long>(), Is.EqualTo(11820));
+        Assert.That(plate["topCharts"]?[0]?["fittedDs"], Is.Null, "默认牌子查询不应默认附带 fittedDs");
+
+        var plateWithStats = tools.QueryPlate(new JObject { ["plate_name"] = "彩将", ["include_stats"] = true });
+        Assert.That(plateWithStats["topCharts"]?[0]?["fittedDs"]?.Value<double>(), Is.EqualTo(15.11).Within(0.001));
     }
 
     [Test]
@@ -476,6 +739,35 @@ public class MaiMaiChatToolsTest
     {
         var provider = new ServiceCollection().BuildServiceProvider();
         Assert.That(MarisaChat.ResolveChatTools(provider), Is.Null);
+    }
+
+    [Test]
+    public void MarisaChat_BuildReplyTools_Should_AutoRegister_CompareMaiMaiPlayers_And_DetoxedSongTools()
+    {
+        var songDb = CreateFixtureSongDb();
+        var provider = new ServiceCollection().AddSingleton(songDb).BuildServiceProvider();
+        var emptyCatalog = new Ma2ChartCatalog(Path.Combine(_tempDir, "nonexistent-ma2"));
+
+        var tools = MarisaChat.BuildReplyTools(
+            provider,
+            userId: 12345,
+            explicitImages: [],
+            recentImages: [],
+            drawCapture: new MarisaDrawToolCapture(),
+            guideCapture: new MaiMaiChartGuideCapture(),
+            endpointOverride: "https://api.openai.com/v1",
+            chartCatalogProvider: () => emptyCatalog);
+
+        var names = tools.Select(t => t.Name).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(names, Does.Contain("search_maimai_songs"));
+            Assert.That(names, Does.Contain("get_maimai_song_detail"));
+            Assert.That(names, Does.Contain("query_maimai_difficulty_rank"));
+            Assert.That(names, Does.Contain("get_player_maimai_b50"));
+            Assert.That(names, Does.Contain("query_player_maimai_scores"));
+            Assert.That(names, Does.Contain("compare_maimai_players"));
+        });
     }
 
     private static string BuildSyntheticBreakMa2(
@@ -605,8 +897,17 @@ public class MaiMaiChatToolsTest
             () => [],
             catalog);
 
-        // 1. GetSongDetail: .ma2 backed chart includes breakdown + trueBreakDetail
-        var detailXaleid = tools.GetSongDetail(new JObject { ["song_id"] = 11820 });
+        // 1. GetSongDetail: default omits break breakdown, opt-in include_break_detail=true exposes .ma2 breakdown + trueBreakDetail
+        var detailXaleidDefault = tools.GetSongDetail(new JObject { ["song_id"] = 11820 });
+        var xNotesDefault = detailXaleidDefault["charts"]?[3]?["notes"]!;
+        Assert.That(xNotesDefault["break"]?.Value<long>(), Is.EqualTo(25));
+        Assert.That(xNotesDefault["trueBreak"], Is.Null);
+        Assert.That(xNotesDefault["exBreak"], Is.Null);
+        Assert.That(xNotesDefault["breakSlide"], Is.Null);
+        Assert.That(xNotesDefault["trueBreakRatioPct"], Is.Null);
+        Assert.That(xNotesDefault["breakRatioPct"], Is.Null);
+
+        var detailXaleid = tools.GetSongDetail(new JObject { ["song_id"] = 11820, ["include_break_detail"] = true });
         var xNotes = detailXaleid["charts"]?[3]?["notes"]!;
         Assert.That(xNotes["trueBreak"]?.Value<int>(), Is.EqualTo(18));
         Assert.That(xNotes["exBreak"]?.Value<int>(), Is.EqualTo(5));
@@ -616,8 +917,8 @@ public class MaiMaiChatToolsTest
         Assert.That(xNotes["trueBreakDetail"]?["star"]?.Value<int>(), Is.EqualTo(4));
         Assert.That(xNotes["trueBreakDetail"]?["hold"]?.Value<int>(), Is.EqualTo(4));
 
-        // 2. GetSongDetail: pre-FESTiVAL fallback vs post-FESTiVAL non-guess
-        var detailPreFest = tools.GetSongDetail(new JObject { ["song_id"] = 9001 });
+        // 2. GetSongDetail(include_break_detail=true): pre-FESTiVAL fallback vs post-FESTiVAL non-guess
+        var detailPreFest = tools.GetSongDetail(new JObject { ["song_id"] = 9001, ["include_break_detail"] = true });
         var pfNotes = detailPreFest["charts"]?[3]?["notes"]!;
         Assert.That(pfNotes["trueBreak"]?.Value<int>(), Is.EqualTo(42));
         Assert.That(pfNotes["exBreak"]?.Value<int>(), Is.EqualTo(0));
@@ -625,12 +926,24 @@ public class MaiMaiChatToolsTest
         Assert.That(pfNotes["trueBreakRatioPct"]?.Value<double>(), Is.EqualTo(100.0));
         Assert.That(pfNotes["trueBreakDetail"], Is.Null);
 
-        var detailFestMissing = tools.GetSongDetail(new JObject { ["song_id"] = 11901 });
+        var detailFestMissing = tools.GetSongDetail(new JObject { ["song_id"] = 11901, ["include_break_detail"] = true });
         var fmNotes = detailFestMissing["charts"]?[3]?["notes"]!;
         Assert.That(fmNotes["break"]?.Value<long>(), Is.EqualTo(50));
         Assert.That(fmNotes["trueBreak"], Is.Null);
 
-        // 3. GetChartSimai: featureSummary includes all 6 new break fields + pattern locating
+        // 3. GetChartSimai: non-break query trims 7 break fields from featureSummary; break pattern includes them
+        var simaiNonBreak = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["pattern"] = "peak" });
+        var fsNonBreak = simaiNonBreak["featureSummary"]!;
+        Assert.That(fsNonBreak["mainBpm"], Is.Not.Null);
+        Assert.That(fsNonBreak["peakDensityNps"], Is.Not.Null);
+        Assert.That(fsNonBreak["totalBreakCount"], Is.Null);
+        Assert.That(fsNonBreak["trueBreakCount"], Is.Null);
+        Assert.That(fsNonBreak["plainBreakTapCount"], Is.Null);
+        Assert.That(fsNonBreak["plainBreakStarCount"], Is.Null);
+        Assert.That(fsNonBreak["plainBreakHoldCount"], Is.Null);
+        Assert.That(fsNonBreak["exBreakCount"], Is.Null);
+        Assert.That(fsNonBreak["breakSlideCount"], Is.Null);
+
         var simai = tools.GetChartSimai(new JObject { ["song_id"] = 11820, ["level_index"] = 3, ["pattern"] = "ex_break" });
         var fs = simai["featureSummary"]!;
         Assert.That(fs["totalBreakCount"]?.Value<int>(), Is.EqualTo(25));
@@ -699,18 +1012,31 @@ public class MaiMaiChatToolsTest
         Assert.That(patBreakSlide["items"]?[0]?["trueBreakCount"]?.Value<int>(), Is.EqualTo(2));
         Assert.That(patBreakSlide["items"]?[0]?["trueBreakRatioPct"]?.Value<double>(), Is.EqualTo(6.7).Within(0.05));
 
-        // 6. Tool descriptions & SystemPrompt check
+        // 6. Detoxed tool schemas & SystemPrompt check
         var builtTools = tools.BuildTools().ToDictionary(t => t.Name);
-        Assert.That(builtTools["search_maimai_songs"].Description, Does.Contain("trueBreak").And.Contain("无保护绝赞"));
-        Assert.That(builtTools["get_maimai_song_detail"].Description, Does.Contain("trueBreak").And.Contain("无保护绝赞"));
-        Assert.That(builtTools["query_maimai_chart_patterns"].Description, Does.Contain("true_break").And.Contain("无保护绝赞"));
+        Assert.That(builtTools["search_maimai_songs"].Description, Does.Not.Contain("无保护绝赞").And.Not.Contain("trueBreak"));
+        Assert.That(builtTools["get_maimai_song_detail"].Description, Does.Contain("chartProfile").And.Contain("danCourses").And.Not.Contain("无保护绝赞").And.Not.Contain("trueBreak"));
+        Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_stats"]?["type"]?.Value<string>(), Is.EqualTo("BOOLEAN"));
+        Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_stats"]?["description"]?.Value<string>(), Does.Contain("仅当用户明确追问"));
+        Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_break_detail"]?["type"]?.Value<string>(), Is.EqualTo("BOOLEAN"));
+        Assert.That(builtTools["get_maimai_song_detail"].ParametersSchema["properties"]?["include_break_detail"]?["description"]?.Value<string>(), Does.Contain("仅当用户明确追问"));
+
+        var patternToolDesc = builtTools["query_maimai_chart_patterns"].Description;
+        var patternParamDesc = builtTools["query_maimai_chart_patterns"].ParametersSchema["properties"]?["pattern"]?["description"]?.Value<string>() ?? "";
+        Assert.That(patternToolDesc, Does.Not.Contain("无保护绝赞"));
+        Assert.That(patternToolDesc.IndexOf("accel_spin", StringComparison.Ordinal), Is.LessThan(patternToolDesc.IndexOf("true_break", StringComparison.Ordinal)));
+        Assert.That(patternParamDesc.IndexOf("accel_spin", StringComparison.Ordinal), Is.LessThan(patternParamDesc.IndexOf("true_break", StringComparison.Ordinal)));
+        Assert.That(patternParamDesc.IndexOf("peak_density", StringComparison.Ordinal), Is.LessThan(patternParamDesc.IndexOf("true_break", StringComparison.Ordinal)));
+
         Assert.That(builtTools["get_maimai_chart_simai"].ParametersSchema["properties"]?["pattern"]?["description"]?.Value<string>(),
-            Does.Contain("true_break").And.Contain("ex_break"));
+            Does.Contain("true_break").And.Contain("ex_break").And.Not.Contain("无保护绝赞"));
         Assert.That(builtTools["get_maimai_chart_simai"].ParametersSchema["properties"]?["passage"]?["type"]?.Value<string>(),
             Is.EqualTo("STRING"));
         Assert.That(builtTools["get_maimai_chart_simai"].ParametersSchema["properties"]?["include_hand_order"]?["type"]?.Value<string>(),
             Is.EqualTo("BOOLEAN"));
-        Assert.That(MarisaChat.SystemPrompt, Does.Contain("trueBreak").And.Contain("exBreak").And.Contain("breakSlide"));
+
+        Assert.That(MarisaChat.SystemPrompt, Does.Contain("戒掉四件套复读").And.Contain("严禁串台").And.Contain("chartProfile").And.Contain("google_search"));
+        Assert.That(MarisaChat.SystemPrompt, Does.Not.Contain("trueBreak").And.Not.Contain("exBreak").And.Not.Contain("breakSlide").And.Not.Contain("无保护绝赞"));
 
         // 7. Synchronous GetChartSimai wrapper also attaches 240Hz handOrderAnalysis for pattern/passage queries
         var syncAnalysis = simai["handOrderAnalysis"] as JObject;

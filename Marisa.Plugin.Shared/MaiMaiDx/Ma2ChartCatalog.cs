@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using MaiPlay.Core;
 using Marisa.Configuration;
 using Marisa.Plugin.Shared.Interface;
 using Newtonsoft.Json;
@@ -95,6 +96,49 @@ public sealed class Ma2Chart
         => durationTicks <= 0 ? 0 : Math.Max(0, TickToMs(startTick + durationTicks) - TickToMs(startTick));
 }
 
+public sealed record Ma2ChartPatternShares(
+    double StreamPct = 0,
+    double TrillPct = 0,
+    double ChordStreamPct = 0,
+    double EachPct = 0,
+    double StairPct = 0,
+    double RotationPct = 0,
+    double JackPct = 0,
+    double AnchorPct = 0,
+    double HoldLockPct = 0,
+    double SweepRelayPct = 0,
+    double SweepPct = 0,
+    double TouchPct = 0,
+    double ButtonTouchInterleavePct = 0,
+    double MultiSlidePct = 0,
+    int MaxConcurrentSlides = 0,
+    int SweepRelayCount = 0,
+    int HoldLockHitCount = 0);
+
+public sealed class Ma2ConciseChartProfile
+{
+    [JsonProperty("source")]
+    public string Source { get; init; } = "note_composition";
+
+    [JsonProperty("tempo")]
+    public string Tempo { get; init; } = "";
+
+    [JsonProperty("pace", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Pace { get; init; }
+
+    [JsonProperty("densityShape", NullValueHandling = NullValueHandling.Ignore)]
+    public string? DensityShape { get; init; }
+
+    [JsonProperty("prominentTraits", NullValueHandling = NullValueHandling.Ignore)]
+    public IReadOnlyList<string>? ProminentTraits { get; init; }
+
+    [JsonProperty("keyHighlights", NullValueHandling = NullValueHandling.Ignore)]
+    public IReadOnlyList<string>? KeyHighlights { get; init; }
+
+    [JsonProperty("danCourses", NullValueHandling = NullValueHandling.Ignore)]
+    public IReadOnlyList<string>? DanCourses { get; init; }
+}
+
 public sealed record Ma2ChartFeatureSummary(
     long SongId,
     int DiffIdx,
@@ -165,7 +209,13 @@ public sealed record Ma2ChartFeatureSummary(
     double? BestAccelSpinTimeSec = null,
     double? LongestFastTrillTimeSec = null,
     double? LongestJackTimeSec = null,
-    Dictionary<string, double>? SampleTimeSec = null)
+    Dictionary<string, double>? SampleTimeSec = null,
+    double MeanNps = 0,
+    double[]? SectionNps = null,
+    double PeakToMeanRatio = 0,
+    double EndingToMeanRatio = 0,
+    double EndingBreakSharePct = 0,
+    Ma2ChartPatternShares? PatternShares = null)
 {
     public double? GetSampleTimeSec(string pattern)
     {
@@ -641,6 +691,80 @@ public static class Ma2ChartParser
         var trueBreakCount = plainBreakTapCount + plainBreakStarCount + plainBreakHoldCount;
         var totalBreakCount = trueBreakCount + exBreakCount + breakSlides;
 
+        // 5-section density profile (opening / early / mid / late / ending) + ending break share
+        var sectionNps = new double[5];
+        var meanNps = 0.0;
+        var peakToMeanRatio = 0.0;
+        var endingToMeanRatio = 0.0;
+        var endingBreakSharePct = 0.0;
+
+        if (hitTimesMs.Length >= 2)
+        {
+            var firstMs = hitTimesMs[0];
+            var lastMs = hitTimesMs[^1];
+            var spanMs = lastMs - firstMs;
+            if (spanMs >= 100.0)
+            {
+                var activeSpanSec = spanMs / 1000.0;
+                var sliceMs = spanMs / 5.0;
+                var sliceSec = activeSpanSec / 5.0;
+                var bucketCounts = new int[5];
+                foreach (var tMs in hitTimesMs)
+                {
+                    var bIdx = Math.Clamp((int)Math.Floor((tMs - firstMs) / sliceMs), 0, 4);
+                    bucketCounts[bIdx]++;
+                }
+
+                for (var sIdx = 0; sIdx < 5; sIdx++)
+                {
+                    sectionNps[sIdx] = Math.Round(bucketCounts[sIdx] / sliceSec, 1);
+                }
+
+                var rawMean = hitTimesMs.Length / activeSpanSec;
+                var rawEnding = bucketCounts[4] / sliceSec;
+                meanNps = Math.Round(rawMean, 2);
+                peakToMeanRatio = rawMean > 0 ? Math.Round(peakNps / rawMean, 2) : 0;
+                endingToMeanRatio = rawMean > 0 ? Math.Round(rawEnding / rawMean, 2) : 0;
+
+                if (totalBreakCount > 0)
+                {
+                    var endingStartMs = firstMs + 0.8 * spanMs - 1e-6;
+                    var endingBreaks = 0;
+                    foreach (var n in chart.Taps)
+                    {
+                        if (n.IsBreak && chart.TickToMs(n.AbsTick) >= endingStartMs) endingBreaks++;
+                    }
+                    foreach (var n in chart.Stars)
+                    {
+                        if (n.IsBreak && chart.TickToMs(n.AbsTick) >= endingStartMs) endingBreaks++;
+                    }
+                    foreach (var n in chart.Holds)
+                    {
+                        if (n.IsBreak && chart.TickToMs(n.AbsTick) >= endingStartMs) endingBreaks++;
+                    }
+                    foreach (var s in chart.Slides)
+                    {
+                        if (s.IsBreak && chart.TickToMs(s.AbsTick) >= endingStartMs) endingBreaks++;
+                    }
+                    endingBreakSharePct = Math.Round(100.0 * endingBreaks / totalBreakCount, 1);
+                }
+            }
+            else
+            {
+                var fallbackSpanSec = Math.Max(chart.DurationSec, 1.0);
+                meanNps = Math.Round(hitTimesMs.Length / fallbackSpanSec, 2);
+                sectionNps[0] = Math.Round(hitTimesMs.Length / (fallbackSpanSec / 5.0), 1);
+                peakToMeanRatio = meanNps > 0 ? Math.Round(peakNps / meanNps, 2) : 0;
+            }
+        }
+        else if (hitTimesMs.Length == 1)
+        {
+            var fallbackSpanSec = Math.Max(chart.DurationSec, 1.0);
+            meanNps = Math.Round(1.0 / fallbackSpanSec, 2);
+            sectionNps[0] = Math.Round(1.0 / (fallbackSpanSec / 5.0), 1);
+        }
+
+        var patternShares = ExtractPatternShares(chart);
         var geom = AnalyzeGeometricPatterns(chart);
 
         double? ToSampleTimeSec(long absTick) => absTick >= 0 ? Math.Round(chart.TickToMs(absTick) / 1000.0, 1) : null;
@@ -740,33 +864,31 @@ public static class Ma2ChartParser
             bestAccelSpinTimeSec,
             longestFastTrillTimeSec,
             longestJackTimeSec,
-            sampleTimeMap);
+            sampleTimeMap,
+            meanNps,
+            sectionNps,
+            peakToMeanRatio,
+            endingToMeanRatio,
+            endingBreakSharePct,
+            patternShares);
     }
 
-    /// <summary>
-    ///     Render a measure range [startBar..endBar] into authentic, human- &amp; LLM-readable simai lines
-    ///     annotated with measure numbers, live BPM, and exact slide timing notes.
-    /// </summary>
-    public static (List<string> Lines, List<string> SlideAnnotations) RenderSimaiRange(
-        Ma2Chart chart,
-        int startBar,
-        int endBar,
-        int maxAnnotations = 20)
+    private static List<(Ma2SlideBody Head, List<Ma2SlideBody> Tail)> BuildSlideChains(Ma2Chart chart)
     {
-        var res = chart.Resolution;
-        startBar = Math.Max(0, startBar);
-        endBar = Math.Min(Math.Max(0, chart.TotalBars - 1), endBar);
-
-        // Group slides by (AbsTick, StartButton) and attach CN* chains onto their parent slides
-        var nonChainSlides = chart.Slides.Where(s => !s.IsChain).ToList();
-        var chainSlides = chart.Slides.Where(s => s.IsChain).ToList();
-
+        var nonChainSlides = new List<Ma2SlideBody>(chart.Slides.Count);
         var chainLookup = new Dictionary<(long Tick, int Btn), Queue<Ma2SlideBody>>();
-        foreach (var cs in chainSlides)
+        foreach (var s in chart.Slides)
         {
-            var key = (cs.AbsTick, cs.StartButton);
-            if (!chainLookup.TryGetValue(key, out var q)) chainLookup[key] = q = new Queue<Ma2SlideBody>();
-            q.Enqueue(cs);
+            if (s.IsChain)
+            {
+                var key = (s.AbsTick, s.StartButton);
+                if (!chainLookup.TryGetValue(key, out var q)) chainLookup[key] = q = new Queue<Ma2SlideBody>();
+                q.Enqueue(s);
+            }
+            else
+            {
+                nonChainSlides.Add(s);
+            }
         }
 
         var slideChains = new List<(Ma2SlideBody Head, List<Ma2SlideBody> Tail)>(nonChainSlides.Count);
@@ -784,6 +906,320 @@ public static class Ma2ChartParser
             }
             slideChains.Add((head, tail));
         }
+
+        return slideChains;
+    }
+
+    private static Ma2ChartPatternShares ExtractPatternShares(Ma2Chart chart)
+    {
+        // 1. Button-channel geometric pattern segmentation via MaiPlay.Core.PatternAnalyzer (pure O(N log N), no 240Hz solver)
+        var dedupButtons = new Dictionary<(long AbsTick, int Button), (bool IsHold, int DurationTicks)>();
+        void AddButton(long absTick, int button, bool isHold, int durationTicks)
+        {
+            if (button is < 1 or > 8) return;
+            var key = (absTick, button);
+            if (!dedupButtons.TryGetValue(key, out var cur) || (isHold && !cur.IsHold))
+            {
+                dedupButtons[key] = (isHold, durationTicks);
+            }
+        }
+
+        foreach (var t in chart.Taps) AddButton(t.AbsTick, t.Button, isHold: false, durationTicks: 0);
+        foreach (var st in chart.Stars) AddButton(st.AbsTick, st.Button, isHold: false, durationTicks: 0);
+        foreach (var h in chart.Holds) AddButton(h.AbsTick, h.Button, isHold: true, durationTicks: h.DurationTicks);
+
+        var buttonDemands = new List<GameplayDemand>(dedupButtons.Count);
+        var demandId = 0;
+        foreach (var kv in dedupButtons.OrderBy(k => k.Key.AbsTick).ThenBy(k => k.Key.Button))
+        {
+            var (absTick, btn) = kv.Key;
+            var (isHold, durTicks) = kv.Value;
+            var startSec = chart.TickToMs(absTick) / 1000.0;
+            var durSec = isHold && durTicks > 0 ? chart.SpanMs(absTick, durTicks) / 1000.0 : 0.0;
+            var kind = isHold ? NoteKind.Hold : NoteKind.Tap;
+            var note = new ChartNote
+            {
+                Id = demandId,
+                Kind = kind,
+                Time = startSec,
+                Duration = durSec,
+                StartPosition = btn,
+                EndPosition = btn
+            };
+            buttonDemands.Add(new GameplayDemand(
+                demandId,
+                note,
+                InputChannel.Button,
+                startSec,
+                startSec + durSec,
+                btn.ToString(CultureInfo.InvariantCulture)));
+            demandId++;
+        }
+
+        int streamNotes = 0, trillNotes = 0, chordStreamNotes = 0, stairNotes = 0;
+        int rotationNotes = 0, jackNotes = 0, anchorNotes = 0, sweepRelayNotes = 0, sweepNotes = 0;
+        int sweepRelayCount = 0;
+
+        if (buttonDemands.Count > 0)
+        {
+            var segments = PatternAnalyzer.Analyze(buttonDemands);
+            foreach (var seg in segments)
+            {
+                var count = seg.Demands.Count;
+                var avgStepSec = count > 1
+                    ? (seg.Demands[^1].Start - seg.Demands[0].Start) / (count - 1)
+                    : double.PositiveInfinity;
+
+                switch (seg.Kind)
+                {
+                    case PatternKind.Stream:
+                        streamNotes += count;
+                        break;
+                    case PatternKind.Trill:
+                        if (avgStepSec <= 0.18) trillNotes += count;
+                        break;
+                    case PatternKind.ChordStream:
+                        chordStreamNotes += count;
+                        break;
+                    case PatternKind.Stair:
+                        stairNotes += count;
+                        break;
+                    case PatternKind.Rotation:
+                        rotationNotes += count;
+                        break;
+                    case PatternKind.Jack:
+                        if (avgStepSec <= 0.20) jackNotes += count;
+                        break;
+                    case PatternKind.Anchor:
+                        if (avgStepSec <= 0.20) anchorNotes += count;
+                        break;
+                    case PatternKind.SweepRelay:
+                        sweepRelayNotes += count;
+                        sweepRelayCount++;
+                        break;
+                    case PatternKind.HoldSweep:
+                    case PatternKind.ChordSweep:
+                        sweepNotes += count;
+                        break;
+                }
+            }
+        }
+
+        // 2. EachRatio (multi-note hits) & Button+Touch Interleaving (内外交互)
+        var tickSummary = new SortedDictionary<long, (int Count, bool HasButton, bool HasTouch)>();
+        void RecordTickHit(long absTick, bool isTouch)
+        {
+            if (tickSummary.TryGetValue(absTick, out var cur))
+            {
+                tickSummary[absTick] = (cur.Count + 1, cur.HasButton || !isTouch, cur.HasTouch || isTouch);
+            }
+            else
+            {
+                tickSummary[absTick] = (1, !isTouch, isTouch);
+            }
+        }
+
+        foreach (var t in chart.Taps) RecordTickHit(t.AbsTick, isTouch: false);
+        foreach (var st in chart.Stars) RecordTickHit(st.AbsTick, isTouch: false);
+        foreach (var h in chart.Holds) RecordTickHit(h.AbsTick, isTouch: false);
+        foreach (var tt in chart.Touches) RecordTickHit(tt.AbsTick, isTouch: true);
+
+        var totalHitNotes = chart.Taps.Count + chart.Stars.Count + chart.Holds.Count + chart.Touches.Count;
+        var eachHitNotes = 0;
+        var interleavedTicks = 0;
+        var prevHadButton = false;
+        var prevHadTouch = false;
+        var prevTimeMs = double.NegativeInfinity;
+        var hasPrev = false;
+
+        foreach (var (absTick, info) in tickSummary)
+        {
+            if (info.Count >= 2) eachHitNotes += info.Count;
+
+            var tMs = chart.TickToMs(absTick);
+            if (info.HasButton && info.HasTouch)
+            {
+                interleavedTicks++;
+            }
+            else if (hasPrev && (tMs - prevTimeMs) <= 240.0)
+            {
+                var prevButtonOnly = prevHadButton && !prevHadTouch;
+                var prevTouchOnly = prevHadTouch && !prevHadButton;
+                var curButtonOnly = info.HasButton && !info.HasTouch;
+                var curTouchOnly = info.HasTouch && !info.HasButton;
+                if ((prevButtonOnly && curTouchOnly) || (prevTouchOnly && curButtonOnly))
+                {
+                    interleavedTicks++;
+                }
+            }
+
+            prevHadButton = info.HasButton;
+            prevHadTouch = info.HasTouch;
+            prevTimeMs = tMs;
+            hasPrev = true;
+        }
+
+        // 3. True HoldLock (拘束): hits occurring strictly inside another sustained hold's active duration
+        var holdSpans = new List<(double StartMs, double EndMs)>(chart.Holds.Count);
+        foreach (var h in chart.Holds)
+        {
+            var durMs = chart.SpanMs(h.AbsTick, h.DurationTicks);
+            if (durMs < 150.0) continue;
+            var sMs = chart.TickToMs(h.AbsTick);
+            holdSpans.Add((sMs + 35.0, sMs + durMs - 35.0));
+        }
+        foreach (var tt in chart.Touches)
+        {
+            if (tt.DurationTicks <= 0) continue;
+            var durMs = chart.SpanMs(tt.AbsTick, tt.DurationTicks);
+            if (durMs < 150.0) continue;
+            var sMs = chart.TickToMs(tt.AbsTick);
+            holdSpans.Add((sMs + 35.0, sMs + durMs - 35.0));
+        }
+
+        var holdLockHitCount = 0;
+        if (holdSpans.Count > 0 && totalHitNotes > 0)
+        {
+            holdSpans.Sort((a, b) => a.StartMs.CompareTo(b.StartMs));
+            var allHitMs = new List<double>(totalHitNotes);
+            foreach (var t in chart.Taps) allHitMs.Add(chart.TickToMs(t.AbsTick));
+            foreach (var st in chart.Stars) allHitMs.Add(chart.TickToMs(st.AbsTick));
+            foreach (var h in chart.Holds) allHitMs.Add(chart.TickToMs(h.AbsTick));
+            foreach (var tt in chart.Touches) allHitMs.Add(chart.TickToMs(tt.AbsTick));
+            allHitMs.Sort();
+
+            var activeEndMs = new List<double>(8);
+            var hCursor = 0;
+            foreach (var tMs in allHitMs)
+            {
+                while (hCursor < holdSpans.Count && holdSpans[hCursor].StartMs <= tMs)
+                {
+                    if (holdSpans[hCursor].EndMs >= tMs)
+                    {
+                        activeEndMs.Add(holdSpans[hCursor].EndMs);
+                    }
+                    hCursor++;
+                }
+
+                for (var idx = activeEndMs.Count - 1; idx >= 0; idx--)
+                {
+                    if (activeEndMs[idx] < tMs)
+                    {
+                        activeEndMs.RemoveAt(idx);
+                    }
+                }
+
+                if (activeEndMs.Count > 0)
+                {
+                    holdLockHitCount++;
+                }
+            }
+        }
+
+        // 4. Concurrent overlapping slides (多星/星海) over merged logical slide spans
+        var slideChains = BuildSlideChains(chart);
+        var logicalSlides = new List<(double LaunchMs, double EndMs)>(slideChains.Count);
+        foreach (var (head, tail) in slideChains)
+        {
+            var launchMs = chart.TickToMs(head.AbsTick + head.WaitTicks);
+            var lastSeg = tail.Count > 0 ? tail[^1] : head;
+            var endMs = chart.TickToMs(lastSeg.AbsTick + lastSeg.WaitTicks + lastSeg.ShootTicks);
+            if (endMs < launchMs + 1.0) endMs = launchMs + 1.0;
+            logicalSlides.Add((launchMs, endMs));
+        }
+
+        var maxConcurrentSlides = 0;
+        var overlappingSlideCount = 0;
+        if (logicalSlides.Count > 0)
+        {
+            logicalSlides.Sort((a, b) => a.LaunchMs != b.LaunchMs
+                ? a.LaunchMs.CompareTo(b.LaunchMs)
+                : a.EndMs.CompareTo(b.EndMs));
+
+            const double OverlapGraceMs = 15.0;
+            var overlapped = new bool[logicalSlides.Count];
+            var maxEndSoFar = double.NegativeInfinity;
+            var maxEndIdx = -1;
+            for (var i = 0; i < logicalSlides.Count; i++)
+            {
+                var (sMs, eMs) = logicalSlides[i];
+                if (maxEndIdx >= 0 && maxEndSoFar > sMs + OverlapGraceMs)
+                {
+                    overlapped[i] = true;
+                    overlapped[maxEndIdx] = true;
+                }
+
+                if (eMs > maxEndSoFar)
+                {
+                    maxEndSoFar = eMs;
+                    maxEndIdx = i;
+                }
+            }
+            for (var i = 0; i < overlapped.Length; i++)
+            {
+                if (overlapped[i]) overlappingSlideCount++;
+            }
+
+            var events = new List<(double TimeMs, int Delta)>(logicalSlides.Count * 2);
+            foreach (var (sMs, eMs) in logicalSlides)
+            {
+                var effectiveEnd = Math.Max(sMs + 0.5, eMs - OverlapGraceMs);
+                events.Add((sMs, 1));
+                events.Add((effectiveEnd, -1));
+            }
+            events.Sort((a, b) => a.TimeMs != b.TimeMs
+                ? a.TimeMs.CompareTo(b.TimeMs)
+                : a.Delta.CompareTo(b.Delta)); // process -1 before +1 at exact boundary
+
+            var active = 0;
+            foreach (var (_, delta) in events)
+            {
+                active += delta;
+                if (active > maxConcurrentSlides) maxConcurrentSlides = active;
+            }
+        }
+
+        static double Pct(int count, int denom) => denom > 0 ? Math.Round(100.0 * count / denom, 1) : 0;
+
+        var btnDenom = buttonDemands.Count;
+        var totalObjects = totalHitNotes + logicalSlides.Count;
+
+        return new Ma2ChartPatternShares(
+            StreamPct: Pct(streamNotes, btnDenom),
+            TrillPct: Pct(trillNotes, btnDenom),
+            ChordStreamPct: Pct(chordStreamNotes, btnDenom),
+            EachPct: Pct(eachHitNotes, totalHitNotes),
+            StairPct: Pct(stairNotes, btnDenom),
+            RotationPct: Pct(rotationNotes, btnDenom),
+            JackPct: Pct(jackNotes, btnDenom),
+            AnchorPct: Pct(anchorNotes, btnDenom),
+            HoldLockPct: Pct(holdLockHitCount, totalHitNotes),
+            SweepRelayPct: Pct(sweepRelayNotes, btnDenom),
+            SweepPct: Pct(sweepNotes, btnDenom),
+            TouchPct: Pct(chart.Touches.Count, totalObjects),
+            ButtonTouchInterleavePct: Pct(interleavedTicks, tickSummary.Count),
+            MultiSlidePct: Pct(overlappingSlideCount, logicalSlides.Count),
+            MaxConcurrentSlides: maxConcurrentSlides,
+            SweepRelayCount: sweepRelayCount,
+            HoldLockHitCount: holdLockHitCount);
+    }
+
+    /// <summary>
+    ///     Render a measure range [startBar..endBar] into authentic, human- &amp; LLM-readable simai lines
+    ///     annotated with measure numbers, live BPM, and exact slide timing notes.
+    /// </summary>
+    public static (List<string> Lines, List<string> SlideAnnotations) RenderSimaiRange(
+        Ma2Chart chart,
+        int startBar,
+        int endBar,
+        int maxAnnotations = 20)
+    {
+        var res = chart.Resolution;
+        startBar = Math.Max(0, startBar);
+        endBar = Math.Min(Math.Max(0, chart.TotalBars - 1), endBar);
+
+        // Group slides by (AbsTick, StartButton) and attach CN* chains onto their parent slides
+        var slideChains = BuildSlideChains(chart);
 
         // Index events by bar -> relTick -> list of simai tokens
         var barEvents = new Dictionary<int, SortedDictionary<int, List<string>>>();
@@ -1929,11 +2365,11 @@ public static class Ma2ChartParser
 
 /// <summary>
 ///     Manages the local maimai .ma2 chart directory (configured via config.yaml maimai.beatMapPath).
-///     Lazily builds and disk-caches chart_features_v6.json for millisecond pattern-ranking queries across all 7,445 charts.
+///     Lazily builds and disk-caches chart_features_v7.json for millisecond pattern-ranking queries across all 7,445 charts.
 /// </summary>
 public sealed class Ma2ChartCatalog : ICanReset
 {
-    public const int CacheSchemaVersion = 6;
+    public const int CacheSchemaVersion = 7;
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
     private sealed class FeatureCacheFile
@@ -2158,4 +2594,374 @@ public sealed class Ma2ChartCatalog : ICanReset
             _featuresByKey.TryAdd((f.SongId, f.DiffIdx), f);
         }
     }
+
+    /// <summary>
+    ///     Builds a concise, prominent-trait-only, player-readable chart profile suitable for direct JSON serialization to LLMs.
+    ///     Surfaces only genuinely prominent tempo, density-shape, configuration, and dan-course signals; omits zero-value spam
+    ///     and never leaks statistical boilerplate (fittedDs, deltaDs, scoreRankInDs, apRate, or trueBreak/exBreak/breakSlide).
+    /// </summary>
+    public static Ma2ConciseChartProfile BuildConciseChartProfile(
+        Ma2ChartFeatureSummary? ma2,
+        int tap,
+        int hold,
+        int slide,
+        int touch,
+        int brk,
+        double bpm,
+        double ds,
+        IReadOnlyList<string>? danCourses = null)
+        => BuildConciseChartProfile(ma2, (long)tap, (long)hold, (long)slide, (long)touch, (long)brk, bpm, ds, danCourses);
+
+    /// <inheritdoc cref="BuildConciseChartProfile(Ma2ChartFeatureSummary?, int, int, int, int, int, double, double, IReadOnlyList{string}?)" />
+    public static Ma2ConciseChartProfile BuildConciseChartProfile(
+        Ma2ChartFeatureSummary? ma2,
+        long tap,
+        long hold,
+        long slide,
+        long touch,
+        long brk,
+        double bpm,
+        double ds,
+        IReadOnlyList<string>? danCourses = null)
+    {
+        var totalNotes = Math.Max(0L, tap) + Math.Max(0L, hold) + Math.Max(0L, slide) + Math.Max(0L, touch) + Math.Max(0L, brk);
+        var p = ma2?.PatternShares;
+
+        var touchPct = totalNotes > 0
+            ? Math.Round(100.0 * Math.Max(0L, touch) / totalNotes, 1)
+            : (p?.TouchPct ?? 0);
+        var slidePct = totalNotes > 0
+            ? Math.Round(100.0 * Math.Max(0L, slide) / totalNotes, 1)
+            : 0;
+        var holdPct = totalNotes > 0
+            ? Math.Round(100.0 * Math.Max(0L, hold) / totalNotes, 1)
+            : 0;
+
+        // 1. Tempo
+        var effBpm = ma2 is { MainBpm: > 0 } ? ma2.MainBpm : bpm;
+        var hasSignificantBpmChange = ma2 is { BpmChangeCount: > 0 } && (ma2.MaxBpm - ma2.MinBpm) >= 5.0;
+        var tempo = BuildTempoLabel(effBpm, ma2, hasSignificantBpmChange);
+
+        // 2. Pace & Density Shape
+        var pace = BuildPaceLabel(ma2, totalNotes, ds, touchPct, slidePct, holdPct);
+        var densityShape = BuildDensityShape(ma2);
+
+        // 3. Prominent traits (salience-ranked, capped at 8, zero-value suppressed)
+        var traits = new List<(double Score, string Label)>();
+        void AddTrait(double score, string label)
+        {
+            if (traits.Any(t => string.Equals(t.Label, label, StringComparison.Ordinal))) return;
+            traits.Add((score, label));
+        }
+
+        // Composition traits (available both with & without .ma2)
+        if (touchPct >= 18.0)
+            AddTrait(88 + touchPct, $"高密度Touch({touchPct:0.0}%)");
+        else if (touchPct >= 12.0)
+            AddTrait(65 + touchPct, $"Touch偏多({touchPct:0.0}%)");
+
+        var hasMa2SlideDetail = false;
+        if (ma2 is not null)
+        {
+            if (ma2.BpmChangeCount >= 2 && (ma2.MaxBpm - ma2.MinBpm) >= 10.0)
+                AddTrait(90, $"频繁变速({ma2.BpmChangeCount}次)");
+            else if (ma2.BpmChangeCount >= 1 && (ma2.MaxBpm - ma2.MinBpm) >= 15.0)
+                AddTrait(76, $"含变速({FormatBpm(ma2.MinBpm)}~{FormatBpm(ma2.MaxBpm)} BPM)");
+
+            if (ma2.HasStrictOffbeatAccelSpin)
+                AddTrait(98, "反拍/非整圈加速转圈");
+            else if (ma2.AccelSpinCount > 0)
+                AddTrait(89, "加速转圈");
+            else if (ma2.LongestSpinLength >= 10 || (p is { RotationPct: >= 6.0 }))
+                AddTrait(78, p is { RotationPct: >= 8.0 } ? $"大转圈({p.RotationPct:0.0}%)" : $"长转圈({ma2.LongestSpinLength}键)");
+
+            if (p is { SweepRelayCount: > 0 })
+                AddTrait(94, "如龙扫/接力扫键");
+
+            if (ma2.LongestFastTrillLength >= 10 && ma2.LongestFastTrillMs is > 0 and <= 85.0)
+                AddTrait(87, $"高速长交互({ma2.LongestFastTrillLength}键)");
+            else if (p is { TrillPct: >= 8.0 })
+                AddTrait(72 + p.TrillPct, $"双键交互偏多({p.TrillPct:0.0}%)");
+
+            if (ma2.LongestJackLength >= 5 && ma2.LongestJackMs is > 0 and <= 145.0)
+                AddTrait(86, $"高速纵连({ma2.LongestJackLength}连)");
+            else if (p is { JackPct: >= 5.0 })
+                AddTrait(70 + p.JackPct, $"纵连偏多({p.JackPct:0.0}%)");
+
+            if (p is { ChordStreamPct: >= 6.0 })
+                AddTrait(82 + p.ChordStreamPct, $"连续双押流({p.ChordStreamPct:0.0}%)");
+
+            if (p is { EachPct: >= 32.0 })
+                AddTrait(68 + p.EachPct * 0.5, $"高双押/多押占比({p.EachPct:0.0}%)");
+
+            if (p is { StreamPct: >= 18.0 })
+                AddTrait(74 + p.StreamPct * 0.5, $"大段散打/键位流({p.StreamPct:0.0}%)");
+
+            if (p is { StairPct: >= 10.0 })
+                AddTrait(73 + p.StairPct * 0.5, $"阶梯扫键密集({p.StairPct:0.0}%)");
+            else if (p is { SweepPct: >= 6.0 })
+                AddTrait(69 + p.SweepPct, $"连扫/扫键配置({p.SweepPct:0.0}%)");
+
+            if (p is { AnchorPct: >= 5.0 })
+                AddTrait(71 + p.AnchorPct, $"单键锚点({p.AnchorPct:0.0}%)");
+
+            if (p is { HoldLockPct: >= 8.0 } || p is { HoldLockHitCount: >= 25, HoldLockPct: >= 5.0 })
+                AddTrait(80 + p.HoldLockPct * 0.5, $"拘束/长按压手({p.HoldLockPct:0.0}%)");
+
+            if (p is { ButtonTouchInterleavePct: >= 12.0 })
+                AddTrait(81 + p.ButtonTouchInterleavePct * 0.5, $"内外交互({p.ButtonTouchInterleavePct:0.0}%)");
+
+            if (p is { MaxConcurrentSlides: >= 3, MultiSlidePct: >= 25.0 } && ma2.SlideCount >= 20)
+            {
+                AddTrait(85, $"多星/星海(最多{p.MaxConcurrentSlides}星并发)");
+                hasMa2SlideDetail = true;
+            }
+            else if (p is { MultiSlidePct: >= 35.0 } && ma2.SlideCount >= 20)
+            {
+                AddTrait(75, $"大量重叠双星({p.MultiSlidePct:0.0}%)");
+                hasMa2SlideDetail = true;
+            }
+
+            if (ma2.FastSlideUnder100msCount >= 3)
+            {
+                AddTrait(88, $"极速短滑星星(<=100ms共{ma2.FastSlideUnder100msCount}条)");
+                hasMa2SlideDetail = true;
+            }
+            else if (ma2.Slide16_1Count >= 4)
+            {
+                AddTrait(80, $"16:1短滑星星({ma2.Slide16_1Count}条)");
+                hasMa2SlideDetail = true;
+            }
+
+            if (ma2.AntiRubSlideCount >= 5)
+            {
+                AddTrait(83, $"防蹭滑条({ma2.AntiRubSlideCount}条)");
+                hasMa2SlideDetail = true;
+            }
+
+            if (ma2.ChainSlideCount >= 10)
+            {
+                AddTrait(77, $"一笔画长链滑条({ma2.ChainSlideCount}段)");
+                hasMa2SlideDetail = true;
+            }
+
+            if (ma2.CustomWaitSlideCount >= 8)
+            {
+                AddTrait(79, $"延迟星/非1拍起滑({ma2.CustomWaitSlideCount}条)");
+                hasMa2SlideDetail = true;
+            }
+
+            if (ma2.WifiSlideCount >= 4)
+            {
+                AddTrait(70, $"WiFi滑条({ma2.WifiSlideCount}条)");
+                hasMa2SlideDetail = true;
+            }
+
+            if (ma2.ThunderSlideCount >= 6)
+            {
+                AddTrait(72, $"闪电滑条({ma2.ThunderSlideCount}条)");
+                hasMa2SlideDetail = true;
+            }
+
+            if (ma2.LoopSlideCount >= 12)
+            {
+                AddTrait(67, $"大圆/绕圈滑条({ma2.LoopSlideCount}条)");
+                hasMa2SlideDetail = true;
+            }
+
+            if (ma2.HighDiv24PlusBars >= 4)
+                AddTrait(78, "24分及以上高细分段");
+        }
+
+        if (!hasMa2SlideDetail)
+        {
+            if (slidePct >= 15.0)
+                AddTrait(74 + slidePct, $"星星滑条密集({slidePct:0.0}%)");
+            else if (slidePct >= 10.0)
+                AddTrait(60 + slidePct, $"星星滑条占比偏高({slidePct:0.0}%)");
+        }
+
+        if ((p is null || p.HoldLockPct < 5.0) && holdPct >= 14.0)
+        {
+            AddTrait(64 + holdPct, $"长条占比高({holdPct:0.0}%)");
+        }
+
+        var topTraits = traits
+            .OrderByDescending(t => t.Score)
+            .Take(8)
+            .Select(t => t.Label)
+            .ToList();
+
+        // 4. Key concrete timestamped highlights (no internal bar numbers, no break counts)
+        var highlights = new List<string>(3);
+        if (ma2 is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(ma2.BestAccelSpinDesc))
+                highlights.Add($"加速转圈: {ma2.BestAccelSpinDesc}");
+            if (ma2.LongestFastTrillLength >= 10 && ma2.LongestFastTrillMs is > 0 and <= 95.0 &&
+                !string.IsNullOrWhiteSpace(ma2.LongestFastTrillDesc))
+                highlights.Add($"高速交互: {ma2.LongestFastTrillDesc}");
+            if (ma2.LongestJackLength >= 5 && ma2.LongestJackMs is > 0 and <= 155.0 &&
+                !string.IsNullOrWhiteSpace(ma2.LongestJackDesc))
+                highlights.Add($"纵连: {ma2.LongestJackDesc}");
+        }
+
+        // 5. Dan courses (non-empty only)
+        var cleanedDans = danCourses?
+            .Where(d => !string.IsNullOrWhiteSpace(d))
+            .Select(d => d.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        return new Ma2ConciseChartProfile
+        {
+            Source = ma2 is not null ? "ma2" : "note_composition",
+            Tempo = tempo,
+            Pace = pace,
+            DensityShape = densityShape,
+            ProminentTraits = topTraits.Count > 0 ? topTraits : null,
+            KeyHighlights = highlights.Count > 0 ? highlights : null,
+            DanCourses = cleanedDans is { Count: > 0 } ? cleanedDans : null
+        };
+    }
+
+    private static string BuildTempoLabel(double effBpm, Ma2ChartFeatureSummary? ma2, bool hasSignificantBpmChange)
+    {
+        if (effBpm <= 0) return "未知BPM";
+
+        var band = effBpm switch
+        {
+            < 110 => "低速",
+            < 140 => "中低速",
+            < 175 => "中速",
+            < 200 => "偏高速",
+            < 225 => "高速",
+            _     => "超高速"
+        };
+
+        if (hasSignificantBpmChange && ma2 is not null)
+        {
+            return $"变速({ma2.BpmChangeCount}次) / 主{FormatBpm(ma2.MainBpm)} BPM ({FormatBpm(ma2.MinBpm)}~{FormatBpm(ma2.MaxBpm)})";
+        }
+
+        return $"{band} / {FormatBpm(effBpm)} BPM";
+    }
+
+    private static string? BuildPaceLabel(
+        Ma2ChartFeatureSummary? ma2,
+        long totalNotes,
+        double ds,
+        double touchPct,
+        double slidePct,
+        double holdPct)
+    {
+        var compModifiers = new List<string>(2);
+        if (touchPct >= 14.0) compModifiers.Add($"Touch占比高({touchPct:0.0}%)");
+        if (slidePct >= 15.0) compModifiers.Add($"滑条占比高({slidePct:0.0}%)");
+        else if (holdPct >= 14.0) compModifiers.Add($"长条偏多({holdPct:0.0}%)");
+
+        if (ma2 is { MeanNps: > 0 })
+        {
+            var mean = ma2.MeanNps;
+            var peak = ma2.PeakDensityNps;
+            var ratio = ma2.PeakToMeanRatio;
+
+            var core = mean switch
+            {
+                >= 9.0 when ratio >= 1.75 => $"高密度高爆发(均{mean:0.0}/峰{peak:0.0} NPS)",
+                >= 9.0                    => $"持续高密度输出(均{mean:0.0}/峰{peak:0.0} NPS)",
+                >= 7.0 when ratio >= 1.75 => $"中高密度强爆发(均{mean:0.0}/峰{peak:0.0} NPS)",
+                >= 7.0                    => $"中高密度(均{mean:0.0}/峰{peak:0.0} NPS)",
+                >= 5.0 when ratio >= 1.85 => $"中密度局部高爆发(均{mean:0.0}/峰{peak:0.0} NPS)",
+                >= 5.0                    => $"中等密度(均{mean:0.0} NPS)",
+                _ when ratio >= 2.0 && peak >= 9.0 => $"整体偏疏但含局部爆发(均{mean:0.0}/峰{peak:0.0} NPS)",
+                _                         => $"整体偏疏/低密度(均{mean:0.0} NPS)"
+            };
+
+            return compModifiers.Count > 0 ? $"{core}，{string.Join("、", compModifiers)}" : core;
+        }
+
+        if (totalNotes <= 0) return null;
+
+        string volumeCore;
+        if (ds >= 12.5)
+        {
+            volumeCore = totalNotes switch
+            {
+                >= 1050 => "超高物量",
+                >= 850  => "高物量",
+                < 650   => "物量偏少",
+                _       => "中等物量"
+            };
+        }
+        else
+        {
+            volumeCore = totalNotes switch
+            {
+                >= 650 => "同定数物量偏多",
+                <= 300 => "物量较少",
+                _      => "中等物量"
+            };
+        }
+
+        if (compModifiers.Count == 0) return volumeCore;
+        var connector = volumeCore is "物量偏少" or "物量较少" ? "但" : "，";
+        return $"{volumeCore}{connector}{string.Join("、", compModifiers)}";
+    }
+
+    private static string? BuildDensityShape(Ma2ChartFeatureSummary? ma2)
+    {
+        if (ma2 is null || ma2.MeanNps <= 0) return null;
+
+        var parts = new List<string>(2);
+        var secs = ma2.SectionNps;
+        var isEndingKill = false;
+
+        if (secs is { Length: 5 })
+        {
+            var maxIdx = 0;
+            for (var i = 1; i < 5; i++)
+            {
+                if (secs[i] > secs[maxIdx]) maxIdx = i;
+            }
+
+            var maxSecNps = secs[maxIdx];
+            var endingNps = secs[4];
+
+            if ((ma2.EndingToMeanRatio >= 1.25 && endingNps >= 6.0 && (maxIdx == 4 || endingNps >= maxSecNps * 0.88)) ||
+                (ma2.EndingToMeanRatio >= 1.15 && ma2.EndingBreakSharePct >= 35.0 && ma2.TotalBreakCount >= 10 && endingNps >= 5.5))
+            {
+                isEndingKill = true;
+                parts.Add($"尾杀突出(尾段{endingNps:0.0} NPS，达均值{ma2.EndingToMeanRatio:0.00}倍)");
+            }
+            else if (maxIdx is 0 or 1 && maxSecNps >= ma2.MeanNps * 1.25 && maxSecNps >= endingNps * 1.20 && maxSecNps >= 6.0)
+            {
+                parts.Add($"前难型({(maxIdx == 0 ? "开头" : "前段")}最密{maxSecNps:0.0} NPS)");
+            }
+            else if (maxIdx == 2 && maxSecNps >= ma2.MeanNps * 1.25 && maxSecNps >= endingNps * 1.15 && maxSecNps >= 6.0)
+            {
+                parts.Add($"中段发力(中段最密{maxSecNps:0.0} NPS)");
+            }
+        }
+
+        if ((ma2.PeakToMeanRatio >= 1.75 && ma2.PeakDensityNps >= 10.0) ||
+            (ma2.PeakToMeanRatio >= 2.0 && ma2.PeakDensityNps >= 8.0))
+        {
+            var loc = ma2.PeakSampleTimeSec.HasValue
+                ? $"约{Ma2ChartParser.FormatTimestamp(ma2.PeakSampleTimeSec.Value)}处"
+                : "";
+            parts.Add($"高爆发段({loc}峰值{ma2.PeakDensityNps:0.0} NPS)");
+        }
+        else if (!isEndingKill && ma2.MeanNps >= 8.2 && ma2.PeakToMeanRatio <= 1.65)
+        {
+            parts.Add($"持续耐力/物量型(均{ma2.MeanNps:0.0} NPS，全程强度平稳)");
+        }
+
+        return parts.Count > 0 ? string.Join("；", parts) : null;
+    }
+
+    private static string FormatBpm(double bpm)
+        => Math.Abs(bpm - Math.Round(bpm)) < 0.05
+            ? Math.Round(bpm).ToString("0", CultureInfo.InvariantCulture)
+            : bpm.ToString("0.#", CultureInfo.InvariantCulture);
 }

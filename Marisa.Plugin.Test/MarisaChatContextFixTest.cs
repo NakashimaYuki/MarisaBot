@@ -454,4 +454,42 @@ public class MarisaChatContextFixTest
             Assert.That(ancientPrompt, Does.Not.Contain("二十分钟后在聊午饭吃什么"));
         });
     }
+
+    // ─── Bug 5: SystemPrompt detox — anti-4-metric boilerplate, anti-bleed, player-voice + search ───
+
+    [Test]
+    public void MarisaChat_SystemPrompt_Should_Enforce_AntiBoilerplate_AntiBleed_And_PlayerVoice_Without_TrueBreak_Hype()
+    {
+        var prompt = MarisaChat.SystemPrompt;
+        Assert.Multiple(() =>
+        {
+            // Detoxed: no global trueBreak/exBreak/breakSlide indoctrination or forced 真绝赞50 mention
+            Assert.That(prompt, Does.Not.Contain("trueBreak"));
+            Assert.That(prompt, Does.Not.Contain("exBreak"));
+            Assert.That(prompt, Does.Not.Contain("breakSlide"));
+            Assert.That(prompt, Does.Not.Contain("无保护绝赞"));
+            Assert.That(prompt, Does.Not.Contain("真绝赞50"));
+
+            // Anti-boilerplate & explicit opt-in stats rule
+            Assert.That(prompt, Does.Contain("戒掉四件套复读"));
+            Assert.That(prompt, Does.Contain("不要主动报拟合定数"));
+            Assert.That(prompt, Does.Contain("include_stats=true"));
+            Assert.That(prompt, Does.Contain("include_break_detail=true"));
+
+            // Casual chat / banter anti-bleed guardrail
+            Assert.That(prompt, Does.Contain("严禁串台"));
+            Assert.That(prompt, Does.Contain("不要把上一轮查过的谱面数据"));
+
+            // Player-voice chart commentary + chartProfile/danCourses + google_search + anti-template fluff
+            Assert.That(prompt, Does.Contain("chartProfile"));
+            Assert.That(prompt, Does.Contain("danCourses"));
+            Assert.That(prompt, Does.Contain("google_search"));
+            Assert.That(prompt, Does.Contain("配置不难但吃准度"));
+
+            // Player band comparison principles
+            Assert.That(prompt, Does.Contain("compare_maimai_players"));
+            Assert.That(prompt, Does.Contain("红/紫/白谱深度"));
+            Assert.That(prompt, Does.Contain("不拿单个高定数水曲复读"));
+        });
+    }
 }

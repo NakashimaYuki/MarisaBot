@@ -59,6 +59,7 @@ public sealed class MaiMaiChatTools
     private readonly Func<IReadOnlyList<CircleCatalogSong>> _circleSongsProvider;
     private readonly Func<Ma2ChartCatalog> _chartCatalogProvider;
     private readonly Ma2SolveOptions _solveOptions;
+    private readonly DivingFishChartStatsProvider _divingFishStatsProvider;
 
     public MaiMaiChatTools(
         SongDb<MaiMaiSong> songDb,
@@ -67,7 +68,9 @@ public sealed class MaiMaiChatTools
         Func<IReadOnlyList<MaiMaiDanCourseEntry>>? danCoursesProvider = null,
         Func<IReadOnlyList<CircleCatalogSong>>? circleSongsProvider = null,
         Ma2ChartCatalog? chartCatalog = null,
-        Ma2SolveOptions? solveOptions = null)
+        Ma2SolveOptions? solveOptions = null,
+        DivingFishChartStatsProvider? divingFishStatsProvider = null,
+        DivingFishChartStatsCatalog? divingFishStatsCatalog = null)
     {
         _songDb = songDb;
         _difficultyCatalogProvider = difficultyCatalog is not null
@@ -83,6 +86,12 @@ public sealed class MaiMaiChatTools
         {
             Timeout = TimeSpan.FromSeconds(2.5)
         };
+        _divingFishStatsProvider = divingFishStatsCatalog is not null
+            ? DivingFishChartStatsProvider.FromCatalog(divingFishStatsCatalog)
+            : divingFishStatsProvider
+              ?? (difficultyCatalog is not null
+                  ? DivingFishChartStatsProvider.FromCatalog(DivingFishChartStatsCatalog.Empty)
+                  : DivingFishChartStatsProvider.Default);
     }
 
     public IReadOnlyList<GeminiFunctionTool> BuildTools()
@@ -91,7 +100,7 @@ public sealed class MaiMaiChatTools
         {
         new GeminiFunctionTool(
             "search_maimai_songs",
-            "按曲名、社区别名、曲目ID、版本/牌子代字、定数区间、谱师（含谱师别名归并）、流派或是否当前版本新曲查询舞萌DX国服曲库；支持按定数、BPM、总绝赞(Break)/真绝赞(trueBreak=无保护绝赞，即普通Tap/星头/无EX Hold，不含EX保护套和绝赞Slide)/EX保护套绝赞(exBreak)/假绝赞占比/总物量/Tap/Hold/Slide/Touch数量对全曲库做最多/最少排行（可选包含宴谱），并可额外检索日服CiRCLE目录。",
+            "按曲名、社区别名、曲目ID、版本/牌子代字、定数区间、谱师（含谱师别名归并）、流派或是否当前版本新曲查询舞萌DX国服曲库；支持按定数、BPM、物量或各音符类型数量做全库排行（可选包含宴谱），并可额外检索日服CiRCLE目录。",
             JObject.Parse("""
             {
               "type": "OBJECT",
@@ -106,7 +115,7 @@ public sealed class MaiMaiChatTools
                 "is_new": { "type": "BOOLEAN", "description": "是否仅筛选当前国服版本新曲（b15池）" },
                 "include_utage": { "type": "BOOLEAN", "description": "是否包含宴谱（默认false，仅排常规谱面；问及宴谱时设true）" },
                 "include_circle": { "type": "BOOLEAN", "description": "是否额外搜索日服CiRCLE目录（含国服未实装新曲）" },
-                "sort_by": { "type": "STRING", "description": "排序方式：relevance、ds_desc、ds_asc、bpm_desc、bpm_asc、break_desc(总绝赞最多)、break_asc(总绝赞最少)、true_break_desc(真绝赞/无保护绝赞最多，不含EX保护套和绝赞Slide)、true_break_asc(真绝赞最少)、ex_break_desc(EX保护套绝赞最多)、fake_break_ratio_desc(假绝赞占比(exBreak+breakSlide)/totalBreak最高，默认过滤总绝赞>=20)、total_notes_desc(总物量/DX满分最多)、total_notes_asc(总物量最少)、tap_desc、hold_desc、slide_desc、touch_desc、break_ratio_desc(绝赞占比最高)" },
+                "sort_by": { "type": "STRING", "description": "排序方式：relevance、ds_desc、ds_asc、bpm_desc、bpm_asc、total_notes_desc(总物量最多)、total_notes_asc(总物量最少)、tap_desc、hold_desc、slide_desc、touch_desc；仅当用户明确追问绝赞排行时使用：break_desc、break_asc、break_ratio_desc、true_break_desc、true_break_asc、ex_break_desc、fake_break_ratio_desc" },
                 "limit": { "type": "INTEGER", "description": "返回条数上限，默认10，最大20" }
               }
             }
@@ -115,21 +124,23 @@ public sealed class MaiMaiChatTools
 
         new GeminiFunctionTool(
             "get_maimai_song_detail",
-            "获取单首舞萌DX曲目的完整权威数据：全难度定数、谱师、Tap/Hold/Slide/Touch/Break物量与DX满分、绝赞拆解（trueBreak=无保护绝赞，即普通Tap/星头/无EX Hold，不含exBreak保护套绝赞和breakSlide绝赞Slide）、拟合定数与水/诈称及AP转换率、社区别名、关联称号和所属版本牌子。",
+            "获取单首舞萌DX曲目的权威信息：全难度定数、谱师、基础物量、谱面配置画像(chartProfile)、段位归属(danCourses)、社区别名、关联称号与所属版本牌子。默认不返回后台统计指标与绝赞拆解；仅当用户明确追问拟合定数/水不水/AP转化率或真假绝赞时，才开启对应可选开关。",
             JObject.Parse("""
             {
               "type": "OBJECT",
               "properties": {
                 "song_id": { "type": "INTEGER", "description": "曲目数字ID（优先使用，如 834、11820）" },
-                "query": { "type": "STRING", "description": "当未知ID时可传曲名或社区别名，如 白潘、Xaleid" }
+                "query": { "type": "STRING", "description": "当未知ID时可传曲名或社区别名，如 白潘、Xaleid" },
+                "include_stats": { "type": "BOOLEAN", "description": "可选，默认false。仅当用户明确追问拟合定数、水/诈称、同定数排名或AP转化率时才设为true" },
+                "include_break_detail": { "type": "BOOLEAN", "description": "可选，默认false。仅当用户明确追问真假绝赞、保护套绝赞、绝赞拆解或绝赞容错时才设为true" }
               }
             }
             """),
-            (args, _) => Task.FromResult(GetSongDetail(args))),
+            (args, ct) => GetSongDetailAsync(args, ct)),
 
         new GeminiFunctionTool(
             "query_maimai_difficulty_rank",
-            "按真实玩家拟合定数与SSS+→AP转换率（7390万条实测双轴模型）查询指定定数区间内最水、最诈称、最简单、最难或最难/最易AP的舞萌DX谱面排行。",
+            "仅当用户明确询问某定数区间内最水、最诈称、最难/最易AP或统计难度排行时调用：按拟合难度与AP转换率查询指定定数区间内的舞萌DX谱面排行。",
             JObject.Parse("""
             {
               "type": "OBJECT",
@@ -145,7 +156,7 @@ public sealed class MaiMaiChatTools
               "required": ["min_ds", "max_ds", "mode"]
             }
             """),
-            (args, _) => Task.FromResult(QueryDifficultyRank(args))),
+            (args, ct) => QueryDifficultyRankAsync(args, ct)),
 
         new GeminiFunctionTool(
             "query_maimai_plate",
@@ -193,7 +204,7 @@ public sealed class MaiMaiChatTools
                     "level_index": { "type": "INTEGER", "description": "难度索引：0=Basic, 1=Advanced, 2=Expert(红), 3=Master(紫，默认), 4=Re:Master(白)" },
                     "passage": { "type": "STRING", "description": "可选：段落位置，支持时间点/区间（如 1:18、1:18-1:26）、小节（如 m40-m48）或特征词（尾杀、高潮、转圈、星星、防蹭、绝赞、交互、纵连）；传此项会自动对齐 simai 小节切片并默认启用 240Hz 手序求解" },
                     "include_hand_order": { "type": "BOOLEAN", "description": "可选：是否对该段落运行 240Hz 物理求解器输出真实 L/R 手序分析（handOrderAnalysis）；传了 passage、pattern 或 <=12 小节范围时默认 true，设 false 可跳过求解" },
-                    "pattern": { "type": "STRING", "description": "可选：按特征或键序自动定位小节切片：16:1、fast_slide(<=100ms短滑)、thunder(闪电)、wifi、true_break(真绝赞/无保护绝赞)、ex_break(EX保护套绝赞)、break_slide(绝赞星)、chain_slide(一笔画)、anti_rub(防蹭)、bpm_change(变速)、custom_wait(非1拍延迟星)、high_div(24分/32分高细分加速段)、accel_spin(加速圈)、offbeat_accel_spin(非正拍/非整圈加速圈)、spin(长转圈)、trill(高速长交互)、jack(高速纵连)、peak(最密的前3处难点段)、ending(尾杀后20%)，或直接传按键序列如 7878、21876543、23453456（自动忽略拍号逗号且支持跨小节匹配）" },
+                    "pattern": { "type": "STRING", "description": "可选：按特征或键序自动定位小节切片：peak(最密难点段)、ending(尾杀后20%)、spin(长转圈)、accel_spin(加速圈)、offbeat_accel_spin(非正拍加速圈)、trill(高速长交互)、jack(高速纵连)、16:1、fast_slide(<=100ms短滑)、thunder(闪电)、wifi、chain_slide(一笔画)、anti_rub(防蹭)、bpm_change(变速)、custom_wait(延迟星)、high_div(24/32分高细分)；查绝赞段落时可用 break_slide、true_break、ex_break；或直接传按键序列如 7878、21876543（自动忽略拍号逗号且支持跨小节匹配）" },
                     "measure_start": { "type": "INTEGER", "description": "可选：起始小节号（0起）" },
                     "measure_end": { "type": "INTEGER", "description": "可选：结束小节号（含）" },
                     "max_bars": { "type": "INTEGER", "description": "最多返回小节数，默认24，最大60" }
@@ -204,12 +215,12 @@ public sealed class MaiMaiChatTools
 
             tools.Add(new GeminiFunctionTool(
                 "query_maimai_chart_patterns",
-                "按官方全量谱面特征索引（覆盖至MAGiCAL共7400+张谱面）做全库结构化排行：查询真绝赞(true_break=无保护绝赞，即普通Tap/星头/无EX Hold，不含EX保护套和绝赞Slide)、EX保护套绝赞(ex_break)、假绝赞占比(fake_break_ratio)、加速圈(accel_spin)、非正拍/非整圈加速圈(offbeat_accel_spin)、最长转圈(long_spin)、高速长交互(fast_trill)、高速纵连(jack)、16:1短滑、<=100ms极速短滑、闪电、WiFi、绝赞星、一笔画、防蹭星、变速次数、非1拍延迟星、24分/32分高细分或峰值密度最多的谱面，可按版本/牌子代字、BPM、定数与国服过滤。问“还有哪些谱面有某类配置/真绝赞/保护套绝赞/加速圈/转圈/交互/纵连”时务必先调此工具全库检索。",
+                "按官方全量谱面特征索引做全库配置排行：查询加速圈(accel_spin)、非正拍加速圈(offbeat_accel_spin)、最长转圈(long_spin)、高速长交互(fast_trill)、高速纵连(jack)、16:1短滑、<=100ms极速短滑、闪电、WiFi、一笔画、防蹭星、变速次数、非1拍延迟星、24/32分高细分或峰值密度最多的谱面（仅当用户明确追问绝赞分类时支持 break_slide/true_break/ex_break/fake_break_ratio），可按版本/牌子代字、BPM、定数与国服过滤。",
                 JObject.Parse("""
                 {
                   "type": "OBJECT",
                   "properties": {
-                    "pattern": { "type": "STRING", "description": "特征指标：true_break(真绝赞/无保护绝赞数，即普通Tap/星头/无EX Hold，不含EX保护套和绝赞Slide)、ex_break(EX保护套绝赞数)、fake_break_ratio(假绝赞占比(exBreak+breakSlide)/totalBreak，要求总绝赞>=20)、accel_spin(全库加速圈排行，附带具体结构与ms)、offbeat_accel_spin(非正拍起手/非正拍加速点/非整圈加速圈排行，如初音消失/FUJIN Rumble/Xaleid等)、long_spin(最长连续同向转圈键数)、fast_trill(最长高速双键交互键数)、jack(最长高速单键纵连数)、slide_16_1(16:1短滑数)、fast_slide(<=100ms极速短滑数)、fast_slide_120ms(<=120ms短滑数)、min_slide_ms(最快单条星星毫秒数)、thunder(闪电数)、wifi(WiFi数)、break_slide(绝赞星数)、chain_slide(一笔画拼接段数)、anti_rub(防蹭星数)、bpm_change(变速次数)、custom_wait(非1拍延迟星数)、high_div(24分及以上细分小节数)、peak_density(峰值密度NPS)" },
+                    "pattern": { "type": "STRING", "description": "特征指标：accel_spin(加速圈)、offbeat_accel_spin(非正拍/非整圈加速圈)、long_spin(最长连续同向转圈键数)、fast_trill(最长高速双键交互)、jack(最长高速单键纵连)、slide_16_1(16:1短滑数)、fast_slide(<=100ms极速短滑数)、fast_slide_120ms(<=120ms短滑数)、min_slide_ms(最快单条星星毫秒数)、thunder(闪电数)、wifi(WiFi数)、chain_slide(一笔画拼接段数)、anti_rub(防蹭星数)、bpm_change(变速次数)、custom_wait(非1拍延迟星数)、high_div(24分及以上细分小节数)、peak_density(峰值密度NPS)；仅当用户明确追问绝赞分类时使用：break_slide(绝赞星)、true_break(无EX保护套绝赞)、ex_break(保护套绝赞)、fake_break_ratio(假绝赞占比，需总绝赞>=20)" },
                     "version": { "type": "STRING", "description": "可选版本名或牌子代字，如 桃、樱、白、辉、彩、镜、FiNALE、MAGiCAL" },
                     "min_bpm": { "type": "NUMBER", "description": "可选最低主BPM，如 140（用于排除低BPM歌曲）" },
                     "max_bpm": { "type": "NUMBER", "description": "可选最高主BPM" },
@@ -591,7 +602,7 @@ public sealed class MaiMaiChatTools
                         TryResolveBreakBreakdown(chartCatalog, song, i, noteStats, out var resolvedBreakdown)
                         ? resolvedBreakdown
                         : null;
-                    chartJson["notes"] = ToNotesJson(noteStats, includeBreakRatio: true, breakBreakdown: breakdown);
+                    chartJson["notes"] = ToNotesJson(noteStats, includeBreakRatio: isBreakSort, breakBreakdown: breakdown);
                 }
                 chartsArray.Add(chartJson);
             }
@@ -642,10 +653,105 @@ public sealed class MaiMaiChatTools
         return result;
     }
 
+    private Task<DivingFishChartStatsCatalog> ResolveDivingFishStatsAsync(CancellationToken ct)
+    {
+        if (_divingFishStatsProvider.CachedCatalog is { } cached)
+        {
+            return Task.FromResult(cached);
+        }
+
+        return _divingFishStatsProvider.GetAsync(ct);
+    }
+
+    private static IReadOnlyList<string> LookupChartDanCourses(
+        IReadOnlyList<MaiMaiDanCourseEntry> courses,
+        long songId,
+        int levelIdx)
+    {
+        if (courses.Count == 0) return [];
+
+        var labels = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var course in courses)
+        {
+            if (course.Songs.Any(s => s.Id == songId && s.DiffIdx == levelIdx))
+            {
+                var label = $"{course.Version} {course.Dani}";
+                if (seen.Add(label))
+                {
+                    labels.Add(label);
+                }
+            }
+        }
+
+        return labels;
+    }
+
+    private static JObject? BuildChartFittingJson(
+        long songId,
+        int levelIdx,
+        double officialDs,
+        RecommendationDifficultyCatalog? diffCatalog,
+        DivingFishChartStatsCatalog? divingFishCatalog)
+    {
+        if (diffCatalog is not null && diffCatalog.TryGetSummary(songId, levelIdx, out var summary))
+        {
+            var fitObj = new JObject
+            {
+                ["source"] = DivingFishChartStatsCatalog.StaticDifficultySource,
+                ["kind"] = summary.Kind
+            };
+            if (summary.FittedDifficulty.HasValue)
+            {
+                fitObj["fittedDs"] = summary.FittedDifficulty.Value;
+                if (summary.PooledDelta.HasValue) fitObj["deltaDs"] = Math.Round(summary.PooledDelta.Value, 3);
+            }
+            else if (DivingFishChartStatsCatalog.TryResolveEffectiveFittedDs(songId, levelIdx, officialDs, diffCatalog, divingFishCatalog, out var dfSupplement) &&
+                     dfSupplement.IsFromDivingFish)
+            {
+                fitObj["fittedDs"] = dfSupplement.FittedDifficulty;
+                if (dfSupplement.DeltaDs.HasValue) fitObj["deltaDs"] = dfSupplement.DeltaDs.Value;
+                fitObj["fittedDsSource"] = DivingFishChartStatsCatalog.DivingFishSource;
+                if (dfSupplement.AverageAchievement.HasValue) fitObj["avg"] = Math.Round(dfSupplement.AverageAchievement.Value, 4);
+            }
+
+            if (summary.BandPercentile.HasValue) fitObj["bandPct"] = Math.Round(summary.BandPercentile.Value, 1);
+            if (summary.ScoreRank.HasValue && summary.ScoreRankOf.HasValue)
+                fitObj["scoreRankInDs"] = $"{summary.ScoreRank}/{summary.ScoreRankOf}";
+            if (summary.ApRatePct.HasValue) fitObj["ssspToApRatePct"] = Math.Round(summary.ApRatePct.Value, 1);
+            if (summary.ApRank.HasValue && summary.ApRankOf.HasValue)
+                fitObj["apDifficultyRankInDs"] = $"{summary.ApRank}/{summary.ApRankOf}";
+            if (summary.SampleCount.HasValue) fitObj["sampleCount"] = summary.SampleCount.Value;
+            return fitObj;
+        }
+
+        if (DivingFishChartStatsCatalog.TryResolveEffectiveFittedDs(songId, levelIdx, officialDs, diffCatalog, divingFishCatalog, out var effective) &&
+            effective.IsFromDivingFish)
+        {
+            var fitObj = new JObject
+            {
+                ["source"] = DivingFishChartStatsCatalog.DivingFishSource,
+                ["kind"] = "fitted_ds",
+                ["fittedDs"] = effective.FittedDifficulty
+            };
+            if (effective.DeltaDs.HasValue) fitObj["deltaDs"] = effective.DeltaDs.Value;
+            if (effective.AverageAchievement.HasValue) fitObj["avg"] = Math.Round(effective.AverageAchievement.Value, 4);
+            if (effective.SampleCount.HasValue) fitObj["sampleCount"] = effective.SampleCount.Value;
+            return fitObj;
+        }
+
+        return null;
+    }
+
     public JObject GetSongDetail(JObject args)
+        => GetSongDetailAsync(args, CancellationToken.None).GetAwaiter().GetResult();
+
+    public async Task<JObject> GetSongDetailAsync(JObject args, CancellationToken ct = default)
     {
         var songId = args["song_id"]?.Value<long?>();
         var query = args["query"]?.Value<string>()?.Trim();
+        var includeStats = args["include_stats"]?.Value<bool?>() ?? false;
+        var includeBreakDetail = args["include_break_detail"]?.Value<bool?>() ?? false;
 
         MaiMaiSong? song = null;
         int? inferredDiff = null;
@@ -679,48 +785,100 @@ public sealed class MaiMaiChatTools
             return notFound;
         }
 
-        var diffCatalog = _difficultyCatalogProvider();
+        var diffCatalog = includeStats ? _difficultyCatalogProvider() : null;
+        DivingFishChartStatsCatalog? divingFishCatalog = null;
+        if (includeStats)
+        {
+            var needsDivingFishFallback = false;
+            for (var i = 0; i < song.Constants.Count; i++)
+            {
+                if (diffCatalog is null || !diffCatalog.TryGetSummary(song.Id, i, out var s) || !s.FittedDifficulty.HasValue)
+                {
+                    needsDivingFishFallback = true;
+                    break;
+                }
+            }
+
+            if (needsDivingFishFallback)
+            {
+                divingFishCatalog = await ResolveDivingFishStatsAsync(ct).ConfigureAwait(false);
+            }
+        }
+
         var chartCatalog = _chartCatalogProvider();
+        var danCourses = _danCoursesProvider();
+        var songDanEntries = new List<string>();
+        var songDanSeen = new HashSet<string>(StringComparer.Ordinal);
+
         var chartsArray = new JArray();
         for (var i = 0; i < song.Constants.Count; i++)
         {
+            var ds = song.Constants[i];
             var chartObj = new JObject
             {
                 ["levelIndex"] = i,
                 ["diff"] = DiffLabel(i),
                 ["level"] = i < song.Levels.Count ? song.Levels[i] : "",
-                ["ds"] = song.Constants[i],
+                ["ds"] = ds,
                 ["charter"] = i < song.Charters.Count ? song.Charters[i] : "N/A"
             };
 
-            if (TryExtractChartNotes(song, i, out var noteStats))
+            var chartDanLabels = LookupChartDanCourses(danCourses, song.Id, i);
+            if (chartDanLabels.Count > 0)
             {
-                BreakBreakdown? breakdown = TryResolveBreakBreakdown(chartCatalog, song, i, noteStats, out var resolvedBreakdown)
+                chartObj["danCourses"] = new JArray(chartDanLabels);
+                foreach (var label in chartDanLabels)
+                {
+                    var songLevelLabel = $"{label} ({DiffLabel(i)})";
+                    if (songDanSeen.Add(songLevelLabel))
+                    {
+                        songDanEntries.Add(songLevelLabel);
+                    }
+                }
+            }
+
+            var hasNotes = TryExtractChartNotes(song, i, out var noteStats);
+            if (hasNotes)
+            {
+                BreakBreakdown? breakdown = includeBreakDetail &&
+                    TryResolveBreakBreakdown(chartCatalog, song, i, noteStats, out var resolvedBreakdown)
                     ? resolvedBreakdown
                     : null;
                 chartObj["notes"] = ToNotesJson(
                     noteStats,
-                    includeBreakRatio: true,
+                    includeBreakRatio: includeBreakDetail,
                     breakBreakdown: breakdown,
-                    includeTrueBreakDetail: true);
+                    includeTrueBreakDetail: includeBreakDetail);
             }
 
-            if (diffCatalog.TryGetSummary(song.Id, i, out var summary))
+            Ma2ChartFeatureSummary? ma2Feature = null;
+            if (chartCatalog is { IsAvailable: true } && chartCatalog.TryGetFeature(song.Id, i, out var feature))
             {
-                var fitObj = new JObject
+                ma2Feature = feature;
+            }
+
+            if (hasNotes || ma2Feature is not null)
+            {
+                var profile = Ma2ChartCatalog.BuildConciseChartProfile(
+                    ma2Feature,
+                    hasNotes ? noteStats.Tap : 0,
+                    hasNotes ? noteStats.Hold : 0,
+                    hasNotes ? noteStats.Slide : 0,
+                    hasNotes ? noteStats.Touch : 0,
+                    hasNotes ? noteStats.Break : 0,
+                    song.Bpm,
+                    ds,
+                    chartDanLabels.Count > 0 ? chartDanLabels : null);
+                chartObj["chartProfile"] = JObject.FromObject(profile);
+            }
+
+            if (includeStats)
+            {
+                var fitObj = BuildChartFittingJson(song.Id, i, ds, diffCatalog, divingFishCatalog);
+                if (fitObj is not null)
                 {
-                    ["kind"] = summary.Kind
-                };
-                if (summary.FittedDifficulty.HasValue) fitObj["fittedDs"] = summary.FittedDifficulty.Value;
-                if (summary.PooledDelta.HasValue) fitObj["deltaDs"] = Math.Round(summary.PooledDelta.Value, 3);
-                if (summary.BandPercentile.HasValue) fitObj["bandPct"] = Math.Round(summary.BandPercentile.Value, 1);
-                if (summary.ScoreRank.HasValue && summary.ScoreRankOf.HasValue)
-                    fitObj["scoreRankInDs"] = $"{summary.ScoreRank}/{summary.ScoreRankOf}";
-                if (summary.ApRatePct.HasValue) fitObj["ssspToApRatePct"] = Math.Round(summary.ApRatePct.Value, 1);
-                if (summary.ApRank.HasValue && summary.ApRankOf.HasValue)
-                    fitObj["apDifficultyRankInDs"] = $"{summary.ApRank}/{summary.ApRankOf}";
-                if (summary.SampleCount.HasValue) fitObj["sampleCount"] = summary.SampleCount.Value;
-                chartObj["fitting"] = fitObj;
+                    chartObj["fitting"] = fitObj;
+                }
             }
 
             chartsArray.Add(chartObj);
@@ -767,6 +925,7 @@ public sealed class MaiMaiChatTools
             ["isNew"] = song.Info.IsNew,
             ["isRevivalSong"] = PlateData.IsRevivalSong(song.Id),
             ["versionPlates"] = new JArray(plates),
+            ["danCourses"] = new JArray(songDanEntries),
             ["aliases"] = new JArray(aliases),
             ["charts"] = chartsArray,
             ["unlockableTitlesCount"] = _songTitlesProvider().TryGetValue(song.Id, out var allTitles) ? allTitles.Count : 0,
@@ -782,6 +941,9 @@ public sealed class MaiMaiChatTools
     }
 
     public JObject QueryDifficultyRank(JObject args)
+        => QueryDifficultyRankAsync(args, CancellationToken.None).GetAwaiter().GetResult();
+
+    public async Task<JObject> QueryDifficultyRankAsync(JObject args, CancellationToken ct = default)
     {
         var minDs = args["min_ds"]?.Value<double?>() ?? 14.0;
         var maxDs = args["max_ds"]?.Value<double?>() ?? minDs;
@@ -793,8 +955,11 @@ public sealed class MaiMaiChatTools
         var isNew = args["is_new"]?.Value<bool?>();
         var limit = Math.Clamp(args["limit"]?.Value<int?>() ?? 10, 1, 20);
 
+        var useFittedDs = minDs >= 13.6 - 0.001;
         var diffCatalog = _difficultyCatalogProvider();
-        var candidates = new List<(ChartDifficultySummary Summary, MaiMaiSong Song)>();
+        var candidates = new List<(ChartDifficultySummary Summary, MaiMaiSong Song, string Source, double? Avg)>();
+        var coveredWithFitted = new HashSet<(long SongId, int LevelIndex)>();
+        var seenAnyStatic = new HashSet<(long SongId, int LevelIndex)>();
 
         foreach (var summary in diffCatalog.GetAllSummaries())
         {
@@ -806,12 +971,66 @@ public sealed class MaiMaiChatTools
             if (!MatchesVersionFilter(song.Version, version)) continue;
             if (isNew.HasValue && song.Info.IsNew != isNew.Value) continue;
 
-            candidates.Add((summary, song));
+            candidates.Add((summary, song, DivingFishChartStatsCatalog.StaticDifficultySource, null));
+            seenAnyStatic.Add((summary.SongId, summary.LevelIndex));
+            if (summary.FittedDifficulty.HasValue)
+            {
+                coveredWithFitted.Add((summary.SongId, summary.LevelIndex));
+            }
         }
 
-        var useFittedDs = minDs >= 13.7 - 0.001;
+        if (useFittedDs && mode is not ("ap_hardest" or "ap_easiest"))
+        {
+            var divingFishCatalog = await ResolveDivingFishStatsAsync(ct).ConfigureAwait(false);
+            if (divingFishCatalog.Count > 0)
+            {
+                foreach (var song in _songDb.SongList)
+                {
+                    if (song.Id > 100000) continue;
+                    if (!MatchesVersionFilter(song.Version, version)) continue;
+                    if (isNew.HasValue && song.Info.IsNew != isNew.Value) continue;
+
+                    for (var i = 0; i < song.Constants.Count; i++)
+                    {
+                        if (levelIndex.HasValue && i != levelIndex.Value) continue;
+                        var ds = song.Constants[i];
+                        if (ds < minDs - 0.001 || ds > maxDs + 0.001) continue;
+                        if (coveredWithFitted.Contains((song.Id, i))) continue;
+
+                        if (!divingFishCatalog.TryGetChartStat(song.Id, i, out var dfStat)) continue;
+
+                        var fittedRounded = Math.Round(dfStat.FittedDifficulty, 3);
+                        var deltaRounded = Math.Round(dfStat.FittedDifficulty - ds, 3);
+                        var fallbackSummary = new ChartDifficultySummary(
+                            song.Id,
+                            i,
+                            ds,
+                            "fitted_ds",
+                            deltaRounded,
+                            fittedRounded,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            dfStat.SampleCount);
+
+                        if (seenAnyStatic.Contains((song.Id, i)))
+                        {
+                            // Static had band_pct-only entry without fittedDs; replace for fittedDs ranking
+                            candidates.RemoveAll(c => c.Summary.SongId == song.Id && c.Summary.LevelIndex == i);
+                        }
+
+                        candidates.Add((fallbackSummary, song, DivingFishChartStatsCatalog.DivingFishSource, dfStat.AverageAchievement));
+                        coveredWithFitted.Add((song.Id, i));
+                    }
+                }
+            }
+        }
+
         string metricUsed;
-        IEnumerable<(ChartDifficultySummary Summary, MaiMaiSong Song)> ordered;
+        IEnumerable<(ChartDifficultySummary Summary, MaiMaiSong Song, string Source, double? Avg)> ordered;
 
         switch (mode)
         {
@@ -904,7 +1123,7 @@ public sealed class MaiMaiChatTools
         var items = new JArray();
         for (var idx = 0; idx < top.Count; idx++)
         {
-            var (s, song) = top[idx];
+            var (s, song, source, avg) = top[idx];
             var item = new JObject
             {
                 ["rank"] = idx + 1,
@@ -914,12 +1133,14 @@ public sealed class MaiMaiChatTools
                 ["diff"] = DiffLabel(s.LevelIndex),
                 ["ds"] = s.Constant,
                 ["version"] = song.Version,
-                ["isNew"] = song.Info.IsNew
+                ["isNew"] = song.Info.IsNew,
+                ["source"] = source
             };
             if (s.FittedDifficulty.HasValue) item["fittedDs"] = s.FittedDifficulty.Value;
             if (s.PooledDelta.HasValue) item["deltaDs"] = Math.Round(s.PooledDelta.Value, 3);
             if (s.BandPercentile.HasValue) item["bandPct"] = Math.Round(s.BandPercentile.Value, 1);
             if (s.ApRatePct.HasValue) item["ssspToApRatePct"] = Math.Round(s.ApRatePct.Value, 1);
+            if (avg.HasValue) item["avg"] = Math.Round(avg.Value, 4);
             items.Add(item);
         }
 
@@ -990,7 +1211,8 @@ public sealed class MaiMaiChatTools
             .ThenBy(c => c.LevelIdx)
             .ToList();
 
-        var diffCatalog = _difficultyCatalogProvider();
+        var includeStats = args["include_stats"]?.Value<bool?>() ?? false;
+        var diffCatalog = includeStats ? _difficultyCatalogProvider() : null;
         var chartsArray = new JArray();
         foreach (var (constant, levelIdx, song) in filteredCharts.Take(limit))
         {
@@ -1003,7 +1225,7 @@ public sealed class MaiMaiChatTools
                 ["level"] = levelIdx < song.Levels.Count ? song.Levels[levelIdx] : "",
                 ["ds"] = constant
             };
-            if (diffCatalog.TryGetSummary(song.Id, levelIdx, out var sum) && sum.FittedDifficulty.HasValue)
+            if (diffCatalog is not null && diffCatalog.TryGetSummary(song.Id, levelIdx, out var sum) && sum.FittedDifficulty.HasValue)
             {
                 item["fittedDs"] = sum.FittedDifficulty.Value;
             }
@@ -1367,6 +1589,48 @@ public sealed class MaiMaiChatTools
             }
         }
 
+        var includeBreakSummary = IsBreakQuery(pattern) || IsBreakQuery(passage);
+        var featureSummary = new JObject
+        {
+            ["mainBpm"] = summary.MainBpm,
+            ["minBpm"] = summary.MinBpm,
+            ["maxBpm"] = summary.MaxBpm,
+            ["bpmChangeCount"] = summary.BpmChangeCount,
+            ["slideCount"] = summary.SlideCount,
+            ["slide16_1Count"] = summary.Slide16_1Count,
+            ["slide8_1Count"] = summary.Slide8_1Count,
+            ["fastSlideUnder100msCount"] = summary.FastSlideUnder100msCount,
+            ["minSlideMs"] = summary.MinSlideMs,
+            ["chainSlideCount"] = summary.ChainSlideCount,
+            ["thunderSlideCount"] = summary.ThunderSlideCount,
+            ["wifiSlideCount"] = summary.WifiSlideCount,
+            ["antiRubSlideCount"] = summary.AntiRubSlideCount,
+            ["customWaitSlideCount"] = summary.CustomWaitSlideCount,
+            ["highDiv24PlusBars"] = summary.HighDiv24PlusBars,
+            ["highDivBarNumbers"] = new JArray(highDivBars.Take(20)),
+            ["topDenseBarNumbers"] = new JArray(topDenseBars),
+            ["peakDensityNps"] = summary.PeakDensityNps,
+            ["peakBar"] = summary.PeakBar,
+            ["longestSpinLength"] = summary.LongestSpinLength,
+            ["longestSpinBar"] = summary.LongestSpinBar,
+            ["accelSpinCount"] = summary.AccelSpinCount,
+            ["offbeatAccelSpinCount"] = summary.OffbeatAccelSpinCount,
+            ["bestAccelSpin"] = summary.BestAccelSpinDesc,
+            ["longestFastTrill"] = summary.LongestFastTrillDesc,
+            ["longestJack"] = summary.LongestJackDesc
+        };
+
+        if (includeBreakSummary)
+        {
+            featureSummary["totalBreakCount"] = summary.TotalBreakCount;
+            featureSummary["trueBreakCount"] = summary.TrueBreakCount;
+            featureSummary["plainBreakTapCount"] = summary.PlainBreakTapCount;
+            featureSummary["plainBreakStarCount"] = summary.PlainBreakStarCount;
+            featureSummary["plainBreakHoldCount"] = summary.PlainBreakHoldCount;
+            featureSummary["exBreakCount"] = summary.ExBreakCount;
+            featureSummary["breakSlideCount"] = summary.BreakSlideCount;
+        }
+
         var res = new JObject
         {
             ["found"] = true,
@@ -1392,42 +1656,7 @@ public sealed class MaiMaiChatTools
             },
             ["handOrderHint"] = "优先严格依据 handOrderAnalysis 中 240Hz 物理求解的真实 L/R 手序、滑条 waitMs/shootMs 与验证状态作答，严禁凭空编造或擅自改动已验证手序；若验证状态为「局部留白」或「无损真谱时间轴」，必须如实说明冲突/留白处。舞萌真机手法铁律：连续扫键或半圈由同一只手连扫再双手交替接力（严禁把扫键/转圈写成逐键 R-L-R-L），双键交互或跨区折返时才逐键双手交替。",
             ["displayRule"] = "向玩家回复时请用歌曲时间点（mm:ss，如约1:03处、1:18附近，每行[]与步骤@后均已给出精确时间）和段落位置（前段/中段/后半段/尾杀）描述位置，切勿直接输出M63/M104等内部小节号（除非玩家主动询问小节号）；小节号仅用于内部调用measure_start/measure_end翻页。",
-            ["featureSummary"] = new JObject
-            {
-                ["mainBpm"] = summary.MainBpm,
-                ["minBpm"] = summary.MinBpm,
-                ["maxBpm"] = summary.MaxBpm,
-                ["bpmChangeCount"] = summary.BpmChangeCount,
-                ["slideCount"] = summary.SlideCount,
-                ["slide16_1Count"] = summary.Slide16_1Count,
-                ["slide8_1Count"] = summary.Slide8_1Count,
-                ["fastSlideUnder100msCount"] = summary.FastSlideUnder100msCount,
-                ["minSlideMs"] = summary.MinSlideMs,
-                ["totalBreakCount"] = summary.TotalBreakCount,
-                ["trueBreakCount"] = summary.TrueBreakCount,
-                ["plainBreakTapCount"] = summary.PlainBreakTapCount,
-                ["plainBreakStarCount"] = summary.PlainBreakStarCount,
-                ["plainBreakHoldCount"] = summary.PlainBreakHoldCount,
-                ["exBreakCount"] = summary.ExBreakCount,
-                ["breakSlideCount"] = summary.BreakSlideCount,
-                ["chainSlideCount"] = summary.ChainSlideCount,
-                ["thunderSlideCount"] = summary.ThunderSlideCount,
-                ["wifiSlideCount"] = summary.WifiSlideCount,
-                ["antiRubSlideCount"] = summary.AntiRubSlideCount,
-                ["customWaitSlideCount"] = summary.CustomWaitSlideCount,
-                ["highDiv24PlusBars"] = summary.HighDiv24PlusBars,
-                ["highDivBarNumbers"] = new JArray(highDivBars.Take(20)),
-                ["topDenseBarNumbers"] = new JArray(topDenseBars),
-                ["peakDensityNps"] = summary.PeakDensityNps,
-                ["peakBar"] = summary.PeakBar,
-                ["longestSpinLength"] = summary.LongestSpinLength,
-                ["longestSpinBar"] = summary.LongestSpinBar,
-                ["accelSpinCount"] = summary.AccelSpinCount,
-                ["offbeatAccelSpinCount"] = summary.OffbeatAccelSpinCount,
-                ["bestAccelSpin"] = summary.BestAccelSpinDesc,
-                ["longestFastTrill"] = summary.LongestFastTrillDesc,
-                ["longestJack"] = summary.LongestJackDesc
-            },
+            ["featureSummary"] = featureSummary,
             ["sliceInfo"] = sliceInfo,
             ["simai"] = new JArray(simaiLines),
             ["slideTimingAnnotations"] = new JArray(annotations)
@@ -1444,6 +1673,15 @@ public sealed class MaiMaiChatTools
         }
 
         return res;
+    }
+
+    private static bool IsBreakQuery(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var t = text.Trim();
+        return t.Contains("break", StringComparison.OrdinalIgnoreCase)
+               || t.Contains("绝赞", StringComparison.Ordinal)
+               || t.Contains("保护套", StringComparison.Ordinal);
     }
 
     private static string? ResolvePatternToPassageSelector(

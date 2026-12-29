@@ -420,6 +420,563 @@ public class Ma2ChartCatalogTest
     }
 
     [Test]
+    public void ExtractFeatures_Should_Compute_FiveSectionDensity_EndingKill_FrontHeavy_And_Endurance()
+    {
+        // A. Ending-kill (尾杀) + burst chart: bars 0..15 sparse quarter notes (~3 NPS), bars 16..19 dense 16ths (~12 NPS) + 10/12 breaks
+        var sbEnding = new StringBuilder("""
+        VERSION	0.00.00	1.04.00
+        BPM_DEF	180.000	180.000	180.000	180.000
+        RESOLUTION	384
+        BPM	0	0	180.000
+        """);
+        sbEnding.AppendLine();
+        for (var bar = 0; bar < 16; bar++)
+        {
+            for (var beat = 0; beat < 4; beat++)
+            {
+                var op = (bar == 2 && beat == 0) || (bar == 8 && beat == 0) ? "BRTAP" : "NMTAP";
+                sbEnding.AppendLine($"{op}\t{bar}\t{beat * 96}\t{(bar + beat) % 8}");
+            }
+        }
+        var endingBreaks = 0;
+        for (var bar = 16; bar < 20; bar++)
+        {
+            for (var step = 0; step < 16; step++)
+            {
+                var op = endingBreaks < 10 && step % 6 == 0 ? "BRTAP" : "NMTAP";
+                if (op == "BRTAP") endingBreaks++;
+                sbEnding.AppendLine($"{op}\t{bar}\t{step * 24}\t{(step % 8)}");
+            }
+        }
+
+        var endingChart = Ma2ChartParser.Parse(sbEnding.ToString());
+        var endingFeat = Ma2ChartParser.ExtractFeatures(20001, 3, "ending.ma2", false, endingChart);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(endingFeat.SectionNps, Is.Not.Null.And.Length.EqualTo(5));
+            Assert.That(endingFeat.MeanNps, Is.GreaterThan(4.0));
+            Assert.That(endingFeat.SectionNps![4], Is.GreaterThan(endingFeat.SectionNps[0] * 2.5));
+            Assert.That(endingFeat.EndingToMeanRatio, Is.GreaterThanOrEqualTo(1.5));
+            Assert.That(endingFeat.PeakToMeanRatio, Is.GreaterThanOrEqualTo(1.75));
+            Assert.That(endingFeat.EndingBreakSharePct, Is.GreaterThanOrEqualTo(75.0));
+        });
+
+        var endingProfile = Ma2ChartCatalog.BuildConciseChartProfile(endingFeat, 116, 0, 0, 0, 12, 180, 14.3);
+        Assert.That(endingProfile.DensityShape, Does.Contain("尾杀").And.Contain("高爆发段"));
+
+        // B. Front-heavy (前难) chart: bars 0..3 dense 16ths, bars 4..19 sparse quarter notes
+        var sbFront = new StringBuilder("""
+        VERSION	0.00.00	1.04.00
+        BPM_DEF	180.000	180.000	180.000	180.000
+        RESOLUTION	384
+        BPM	0	0	180.000
+        """);
+        sbFront.AppendLine();
+        for (var bar = 0; bar < 4; bar++)
+        {
+            for (var step = 0; step < 16; step++)
+            {
+                sbFront.AppendLine($"NMTAP\t{bar}\t{step * 24}\t{step % 8}");
+            }
+        }
+        for (var bar = 4; bar < 20; bar++)
+        {
+            for (var beat = 0; beat < 4; beat++)
+            {
+                sbFront.AppendLine($"NMTAP\t{bar}\t{beat * 96}\t{beat % 8}");
+            }
+        }
+
+        var frontFeat = Ma2ChartParser.ExtractFeatures(20002, 3, "front.ma2", false, Ma2ChartParser.Parse(sbFront.ToString()));
+        var frontProfile = Ma2ChartCatalog.BuildConciseChartProfile(frontFeat, 128, 0, 0, 0, 0, 180, 13.8);
+        Assert.That(frontFeat.SectionNps![0], Is.GreaterThan(frontFeat.SectionNps[4] * 2.5));
+        Assert.That(frontProfile.DensityShape, Does.Contain("前难型"));
+
+        // C. Steady endurance (持续耐力/物量) chart: uniform ~12 NPS across all 20 bars
+        var sbSteady = new StringBuilder("""
+        VERSION	0.00.00	1.04.00
+        BPM_DEF	180.000	180.000	180.000	180.000
+        RESOLUTION	384
+        BPM	0	0	180.000
+        """);
+        sbSteady.AppendLine();
+        for (var bar = 0; bar < 20; bar++)
+        {
+            for (var step = 0; step < 16; step++)
+            {
+                sbSteady.AppendLine($"NMTAP\t{bar}\t{step * 24}\t{(bar + step) % 8}");
+            }
+        }
+        var steadyFeat = Ma2ChartParser.ExtractFeatures(20003, 3, "steady.ma2", false, Ma2ChartParser.Parse(sbSteady.ToString()));
+        var steadyProfile = Ma2ChartCatalog.BuildConciseChartProfile(steadyFeat, 320, 0, 0, 0, 0, 180, 14.5);
+        Assert.Multiple(() =>
+        {
+            Assert.That(steadyFeat.MeanNps, Is.GreaterThan(10.0));
+            Assert.That(steadyFeat.PeakToMeanRatio, Is.LessThanOrEqualTo(1.3));
+            Assert.That(steadyProfile.DensityShape, Does.Contain("持续耐力"));
+        });
+    }
+
+    [Test]
+    public void ExtractFeatures_Should_Classify_GeometricPatterns_HoldLock_TouchInterleave_And_ConcurrentSlides()
+    {
+        // Chart 1: Rotation + Trill + Jack + Stair + ChordStream + Anchor + Stream + SweepRelay (all fast 16ths @ 180 BPM = 83.3ms/step)
+        var ma2Patterns = """
+        VERSION	0.00.00	1.04.00
+        BPM_DEF	180.000	180.000	180.000	180.000
+        RESOLUTION	384
+        BPM	0	0	180.000
+        NMTAP	1	0	0
+        NMTAP	1	24	1
+        NMTAP	1	48	2
+        NMTAP	1	72	3
+        NMTAP	1	96	4
+        NMTAP	1	120	5
+        NMTAP	1	144	6
+        NMTAP	1	168	7
+        NMTAP	1	192	0
+        NMTAP	1	216	1
+        NMTAP	2	0	0
+        NMTAP	2	24	1
+        NMTAP	2	48	0
+        NMTAP	2	72	1
+        NMTAP	2	96	0
+        NMTAP	2	120	1
+        NMTAP	3	0	4
+        NMTAP	3	24	4
+        NMTAP	3	48	4
+        NMTAP	3	72	4
+        NMTAP	4	0	0
+        NMTAP	4	24	1
+        NMTAP	4	48	2
+        NMTAP	4	72	3
+        NMTAP	5	0	0
+        NMTAP	5	0	4
+        NMTAP	5	24	1
+        NMTAP	5	24	5
+        NMTAP	5	48	2
+        NMTAP	5	48	6
+        NMTAP	5	72	3
+        NMTAP	5	72	7
+        NMTAP	6	0	0
+        NMTAP	6	24	3
+        NMTAP	6	48	0
+        NMTAP	6	72	5
+        NMTAP	6	96	0
+        NMTAP	6	120	6
+        NMTAP	7	0	0
+        NMTAP	7	24	4
+        NMTAP	7	48	1
+        NMTAP	7	72	6
+        NMTAP	7	96	2
+        NMTAP	7	120	7
+        NMTAP	8	0	0
+        NMTAP	8	0	5
+        NMTAP	8	24	1
+        NMTAP	8	48	2
+        NMTAP	8	72	3
+        NMTAP	8	72	1
+        NMTAP	8	96	2
+        NMTAP	8	120	3
+        NMTAP	8	144	4
+        NMTAP	8	144	2
+        """;
+
+        var fPatterns = Ma2ChartParser.ExtractFeatures(20010, 3, "patterns.ma2", false, Ma2ChartParser.Parse(ma2Patterns));
+        Assert.That(fPatterns.PatternShares, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(fPatterns.PatternShares!.RotationPct, Is.GreaterThan(0), "Rotation");
+            Assert.That(fPatterns.PatternShares.TrillPct, Is.GreaterThan(0), "Trill");
+            Assert.That(fPatterns.PatternShares.JackPct, Is.GreaterThan(0), "Jack");
+            Assert.That(fPatterns.PatternShares.StairPct, Is.GreaterThan(0), "Stair");
+            Assert.That(fPatterns.PatternShares.ChordStreamPct, Is.GreaterThan(0), "ChordStream");
+            Assert.That(fPatterns.PatternShares.EachPct, Is.GreaterThan(0), "EachRatio");
+            Assert.That(fPatterns.PatternShares.AnchorPct, Is.GreaterThan(0), "Anchor");
+            Assert.That(fPatterns.PatternShares.StreamPct, Is.GreaterThan(0), "Stream");
+            Assert.That(fPatterns.PatternShares.SweepRelayCount, Is.GreaterThanOrEqualTo(1), "SweepRelay");
+            Assert.That(fPatterns.PatternShares.SweepRelayPct, Is.GreaterThan(0), "SweepRelayPct");
+        });
+
+        // Slow quarter-note same-button taps (120 BPM = 500ms) MUST NOT falsely count as Jack
+        var slowMa2 = """
+        VERSION	0.00.00	1.04.00
+        BPM_DEF	120.000	120.000	120.000	120.000
+        RESOLUTION	384
+        BPM	0	0	120.000
+        NMTAP	1	0	0
+        NMTAP	1	96	0
+        NMTAP	1	192	0
+        NMTAP	1	288	0
+        NMHLD	3	0	1	192
+        NMHLD	5	0	2	192
+        """;
+        var fSlow = Ma2ChartParser.ExtractFeatures(20011, 3, "slow.ma2", false, Ma2ChartParser.Parse(slowMa2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(fSlow.PatternShares!.JackPct, Is.EqualTo(0), "Slow 4th notes must not trigger Jack");
+            Assert.That(fSlow.PatternShares.HoldLockHitCount, Is.EqualTo(0), "Standalone holds must not trigger HoldLock");
+            Assert.That(fSlow.PatternShares.HoldLockPct, Is.EqualTo(0));
+        });
+
+        // Chart 2: True HoldLock + Button/Touch Interleaving + 3 Concurrent Slides + 1 Chain Slide (counts as 1 logical slide)
+        var ma2Complex = """
+        VERSION	0.00.00	1.04.00
+        BPM_DEF	150.000	150.000	150.000	150.000
+        RESOLUTION	384
+        BPM	0	0	150.000
+        NMHLD	1	0	0	288
+        NMTAP	1	48	4
+        NMTAP	1	96	5
+        NMTAP	1	144	6
+        NMTAP	1	192	7
+        NMTAP	3	0	0
+        NMTTP	3	48	1	B	0	M1
+        NMTAP	3	96	2
+        NMTTP	3	144	3	B	0	M1
+        NMTAP	3	192	4
+        NMTTP	3	192	0	C	0	M1
+        NMSTR	5	0	0
+        NMSI_	5	0	0	96	192	4
+        NMSTR	5	0	2
+        NMSI_	5	0	2	96	192	6
+        NMSTR	5	48	1
+        NMSI_	5	48	1	96	192	5
+        NMSTR	8	0	0
+        NMSI_	8	0	0	96	48	3
+        CNSI_	8	144	3	0	48	6
+        """;
+
+        var fComplex = Ma2ChartParser.ExtractFeatures(20012, 3, "complex.ma2", false, Ma2ChartParser.Parse(ma2Complex));
+        Assert.Multiple(() =>
+        {
+            Assert.That(fComplex.PatternShares!.HoldLockHitCount, Is.EqualTo(4));
+            Assert.That(fComplex.PatternShares.HoldLockPct, Is.GreaterThan(20.0));
+            Assert.That(fComplex.PatternShares.TouchPct, Is.GreaterThan(10.0));
+            Assert.That(fComplex.PatternShares.ButtonTouchInterleavePct, Is.GreaterThan(30.0));
+            Assert.That(fComplex.PatternShares.MaxConcurrentSlides, Is.EqualTo(3));
+            // 3 overlapping slides out of 4 logical slides (the 4th is a 2-segment chain slide with no overlap) = 75.0%
+            Assert.That(fComplex.PatternShares.MultiSlidePct, Is.EqualTo(75.0));
+        });
+    }
+
+    [Test]
+    public void BuildConciseChartProfile_Should_Emit_ProminentOnly_Traits_FallbackGracefully_And_NeverLeakFourMetrics()
+    {
+        var forbiddenKeys = new[]
+        {
+            "fittedDs", "deltaDs", "bandPct", "scoreRankInDs", "ssspToApRatePct",
+            "apDifficultyRankInDs", "apRate", "trueBreak", "exBreak", "breakSlide",
+            "trueBreakRatioPct", "breakRatioPct", "trueBreakDetail"
+        };
+
+        // 1. Slow touch-heavy chart WITHOUT .ma2 (e.g. スナネコのうた: 92 BPM, 566 notes, 20.8% Touch, 10.2% Slide)
+        var sunanekoProfile = Ma2ChartCatalog.BuildConciseChartProfile(
+            ma2: null,
+            tap: 360,
+            hold: 24,
+            slide: 58,
+            touch: 118,
+            brk: 6,
+            bpm: 92,
+            ds: 13.5);
+        var sunanekoJson = JObject.FromObject(sunanekoProfile);
+        var sunanekoText = JsonConvert.SerializeObject(sunanekoProfile);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sunanekoProfile.Source, Is.EqualTo("note_composition"));
+            Assert.That(sunanekoProfile.Tempo, Does.Contain("低速").And.Contain("92 BPM"));
+            Assert.That(sunanekoProfile.Pace, Does.Contain("物量偏少").And.Contain("Touch占比高"));
+            Assert.That(sunanekoProfile.ProminentTraits, Is.Not.Null);
+            Assert.That(sunanekoProfile.ProminentTraits!.Any(t => t.Contains("高密度Touch")), Is.True);
+            Assert.That(sunanekoProfile.ProminentTraits!.Any(t => t.Contains("滑条")), Is.True);
+            // Null / irrelevant properties MUST be omitted completely (no zero spam)
+            Assert.That(sunanekoJson.ContainsKey("densityShape"), Is.False);
+            Assert.That(sunanekoJson.ContainsKey("keyHighlights"), Is.False);
+            Assert.That(sunanekoJson.ContainsKey("danCourses"), Is.False);
+            foreach (var bad in forbiddenKeys)
+            {
+                Assert.That(sunanekoText, Does.Not.Contain(bad), $"Forbidden boilerplate key leaked: {bad}");
+            }
+        });
+
+        // 2. High-level technical chart WITH .ma2 + danCourses (e.g. 宙天: 125 BPM, 1058 notes, 14.9, 1.55/1.60 真皆伝)
+        var chutenMa2 = new Ma2ChartFeatureSummary(
+            SongId: 11799,
+            DiffIdx: 3,
+            File: "charts/11799/11799_03.ma2",
+            IsUtage: false,
+            MinBpm: 125,
+            MaxBpm: 125,
+            MainBpm: 125,
+            BpmChangeCount: 0,
+            TotalBars: 70,
+            DurationSec: 120.0,
+            SlideCount: 95,
+            BreakSlideCount: 12,
+            ChainSlideCount: 16,
+            Slide16_1Count: 2,
+            Slide8_1Count: 10,
+            SlideUltraShortCount: 2,
+            FastSlideUnder100msCount: 0,
+            FastSlideUnder120msCount: 2,
+            MinSlideMs: 110.0,
+            CustomWaitSlideCount: 11,
+            ThunderSlideCount: 1,
+            WifiSlideCount: 0,
+            LoopSlideCount: 2,
+            AntiRubSlideCount: 14,
+            HighDiv24PlusBars: 8,
+            PeakDensityNps: 17.5,
+            PeakBar: 58,
+            FirstSlide16_1Bar: 20,
+            FirstFastSlideBar: -1,
+            FirstThunderBar: 15,
+            FirstWifiBar: -1,
+            FirstBreakSlideBar: 10,
+            FirstAntiRubBar: 12,
+            TotalBreakCount: 80,
+            TrueBreakCount: 55,
+            ExBreakCount: 13,
+            PeakSampleTimeSec: 98.0,
+            MeanNps: 9.2,
+            SectionNps: [7.1, 8.3, 8.9, 9.4, 12.4],
+            PeakToMeanRatio: 1.90,
+            EndingToMeanRatio: 1.35,
+            EndingBreakSharePct: 38.0,
+            PatternShares: new Ma2ChartPatternShares(
+                StreamPct: 24.5,
+                TrillPct: 3.0,
+                ChordStreamPct: 8.5,
+                EachPct: 36.2,
+                StairPct: 12.0,
+                RotationPct: 2.0,
+                JackPct: 1.0,
+                AnchorPct: 0,
+                HoldLockPct: 14.8,
+                SweepRelayPct: 0,
+                SweepPct: 3.0,
+                TouchPct: 5.5,
+                ButtonTouchInterleavePct: 4.0,
+                MultiSlidePct: 20.0,
+                MaxConcurrentSlides: 2,
+                SweepRelayCount: 0,
+                HoldLockHitCount: 110));
+
+        var chutenProfile = Ma2ChartCatalog.BuildConciseChartProfile(
+            chutenMa2,
+            tap: 750,
+            hold: 70,
+            slide: 95,
+            touch: 63,
+            brk: 80,
+            bpm: 125,
+            ds: 14.9,
+            danCourses: ["1.55 真皆伝", "1.60 真皆伝", "1.55 真皆伝"]);
+        var chutenText = JsonConvert.SerializeObject(chutenProfile);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(chutenProfile.Source, Is.EqualTo("ma2"));
+            Assert.That(chutenProfile.Tempo, Does.Contain("中低速").And.Contain("125 BPM"));
+            Assert.That(chutenProfile.DensityShape, Does.Contain("尾杀").And.Contain("高爆发段"));
+            Assert.That(chutenProfile.DanCourses, Is.EqualTo(new[] { "1.55 真皆伝", "1.60 真皆伝" }));
+            Assert.That(chutenProfile.ProminentTraits, Is.Not.Null);
+            Assert.That(chutenProfile.ProminentTraits!.Count, Is.LessThanOrEqualTo(8));
+            Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("防蹭滑条")), Is.True);
+            Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("拘束")), Is.True);
+            // Zero/below-threshold traits MUST NOT appear
+            Assert.That(chutenProfile.ProminentTraits.Any(t => t.Contains("WiFi") || t.Contains("闪电") || t.Contains("如龙扫") || t.Contains("纵连")), Is.False);
+            foreach (var bad in forbiddenKeys)
+            {
+                Assert.That(chutenText, Does.Not.Contain(bad), $"Forbidden boilerplate key leaked: {bad}");
+            }
+        });
+
+        // 3. Plain low-level chart with no standout traits -> prominentTraits omitted cleanly
+        var plainProfile = Ma2ChartCatalog.BuildConciseChartProfile(
+            ma2: null, tap: 180, hold: 10, slide: 10, touch: 5, brk: 5, bpm: 150, ds: 8.0);
+        var plainJson = JObject.FromObject(plainProfile);
+        Assert.Multiple(() =>
+        {
+            Assert.That(plainProfile.ProminentTraits, Is.Null);
+            Assert.That(plainJson.ContainsKey("prominentTraits"), Is.False);
+            Assert.That(plainJson.ContainsKey("danCourses"), Is.False);
+        });
+    }
+
+    [Test]
+    public void Ma2ChartCatalog_CacheV7_Should_Persist_And_Reload_SectionDensity_And_PatternShares()
+    {
+        var chartsDir = Path.Combine(_tempDir, "charts", "30001");
+        Directory.CreateDirectory(chartsDir);
+        File.WriteAllText(Path.Combine(chartsDir, "30001_03.ma2"), """
+        VERSION	0.00.00	1.04.00
+        BPM_DEF	180.000	180.000	180.000	180.000
+        RESOLUTION	384
+        BPM	0	0	180.000
+        NMHLD	1	0	0	288
+        NMTAP	1	48	4
+        NMTAP	1	96	5
+        NMTAP	1	144	6
+        NMTAP	1	192	7
+        NMTAP	2	0	0
+        NMTAP	2	24	1
+        NMTAP	2	48	0
+        NMTAP	2	72	1
+        NMTAP	2	96	0
+        NMTAP	2	120	1
+        """);
+        File.WriteAllText(Path.Combine(_tempDir, "manifest.json"), """
+        [
+          {
+            "id": 30001, "title": "CacheV7Song", "artist": "Tester", "bpm": 180, "addVersion": "PRiSMPLUS", "isUtage": false,
+            "charts": [{ "diffIdx": 3, "file": "charts/30001/30001_03.ma2", "format": "ma2", "level": 14, "levelDecimal": 0, "notesDesigner": "A", "isEnable": true }]
+          }
+        ]
+        """);
+
+        Assert.That(Ma2ChartCatalog.CacheSchemaVersion, Is.GreaterThanOrEqualTo(7));
+        var first = new Ma2ChartCatalog(_tempDir);
+        Assert.That(first.TryGetFeature(30001, 3, out var feat1), Is.True);
+        Assert.That(File.Exists(Path.Combine(_tempDir, $"chart_features_v{Ma2ChartCatalog.CacheSchemaVersion}.json")), Is.True);
+
+        var reloaded = new Ma2ChartCatalog(_tempDir);
+        Assert.That(reloaded.TryGetFeature(30001, 3, out var feat2), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(feat2.MeanNps, Is.EqualTo(feat1.MeanNps));
+            Assert.That(feat2.SectionNps, Is.EqualTo(feat1.SectionNps));
+            Assert.That(feat2.PatternShares, Is.EqualTo(feat1.PatternShares));
+            Assert.That(feat2.PatternShares!.HoldLockHitCount, Is.EqualTo(4));
+            Assert.That(feat2.PatternShares.TrillPct, Is.GreaterThan(0));
+        });
+    }
+
+    [Test]
+    public async Task DivingFishChartStatsCatalog_Should_Parse_FullStats_And_Resolve_StaticFirst_Fallback()
+    {
+        // Supports both integer and float cnt (DivingFish returns float cnt in some endpoints), plus avg
+        var dfCatalog = DivingFishChartStatsCatalog.FromJson("""
+        {
+          "charts": {
+            "11820": [
+              {},
+              {},
+              {},
+              { "cnt": 24500, "fit_diff": 15.08, "avg": 98.42 }
+            ],
+            "11950": [
+              {},
+              {},
+              {},
+              { "cnt": 842.0, "fit_diff": 13.78, "avg": 99.153 }
+            ],
+            "11234": [
+              {},
+              {},
+              { "cnt": 5120, "fit_diff": 13.05, "avg": 99.61 }
+            ],
+            "99999": [
+              { "cnt": 10, "fit_diff": 0, "avg": 95.0 },
+              { "cnt": 10, "fit_diff": 25.0, "avg": 95.0 }
+            ]
+          }
+        }
+        """);
+
+        var staticCatalog = RecommendationDifficultyCatalog.FromJson("""
+        {
+          "11820": {
+            "charts": [
+              { "li": 3, "ds": 14.9, "kind": "fitted_ds", "pooled": 0.210, "band_pct": 95.0, "n": 25000,
+                "score_rank": { "rank": 1, "of": 10 }, "badge": { "rank": 1, "of": 10, "ap_rate_pct": 8.4 } }
+            ]
+          },
+          "11234": {
+            "charts": [
+              { "li": 2, "ds": 13.2, "kind": "band_pct", "pooled": null, "band_pct": 22.5, "n": 18000 }
+            ]
+          }
+        }
+        """);
+
+        // 1. Parsing + backward-compatible TryGet & new TryGetChartStat (int + long)
+        Assert.Multiple(() =>
+        {
+            Assert.That(dfCatalog.Count, Is.EqualTo(3)); // invalid fit_diff=0 and 25.0 ignored
+            Assert.That(dfCatalog.TryGet(11950, 3, out var oldFit), Is.True);
+            Assert.That(oldFit, Is.EqualTo(13.78).Within(0.0001));
+
+            Assert.That(dfCatalog.TryGetChartStat(11950, 3, out var statInt), Is.True);
+            Assert.That(statInt.SongId, Is.EqualTo(11950));
+            Assert.That(statInt.LevelIndex, Is.EqualTo(3));
+            Assert.That(statInt.FittedDifficulty, Is.EqualTo(13.78).Within(0.0001));
+            Assert.That(statInt.SampleCount, Is.EqualTo(842));
+            Assert.That(statInt.AverageAchievement, Is.EqualTo(99.153).Within(0.0001));
+
+            Assert.That(dfCatalog.TryGetChartStat(11820L, 3, out var statLong), Is.True);
+            Assert.That(statLong.SampleCount, Is.EqualTo(24500));
+            Assert.That(dfCatalog.GetAllStats().Count(), Is.EqualTo(3));
+        });
+
+        // 2. Static-first precedence: 11820 exists in difficulty_curves.json -> uses static fitted_ds (15.11), NOT DivingFish (15.08)
+        Assert.That(dfCatalog.TryGetEffectiveFittedDs(11820, 3, 14.9, staticCatalog, out var staticHit), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(staticHit.Source, Is.EqualTo(DivingFishChartStatsCatalog.StaticDifficultySource));
+            Assert.That(staticHit.IsFromStaticCatalog, Is.True);
+            Assert.That(staticHit.IsFromDivingFish, Is.False);
+            Assert.That(staticHit.FittedDifficulty, Is.EqualTo(15.11).Within(0.001));
+            Assert.That(staticHit.DeltaDs, Is.EqualTo(0.21).Within(0.001));
+            Assert.That(staticHit.SampleCount, Is.EqualTo(25000));
+            Assert.That(staticHit.StaticSummary, Is.Not.Null);
+        });
+
+        // 3. Fallback for newer chart missing from difficulty_curves.json (e.g. スナネコのうた): resolves from DivingFish
+        Assert.That(dfCatalog.TryGetEffectiveFittedDs(11950, 3, 13.5, staticCatalog, out var dfFallback), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(dfFallback.Source, Is.EqualTo(DivingFishChartStatsCatalog.DivingFishSource));
+            Assert.That(dfFallback.IsFromDivingFish, Is.True);
+            Assert.That(dfFallback.IsFromStaticCatalog, Is.False);
+            Assert.That(dfFallback.FittedDifficulty, Is.EqualTo(13.78).Within(0.001));
+            Assert.That(dfFallback.DeltaDs, Is.EqualTo(0.28).Within(0.001));
+            Assert.That(dfFallback.SampleCount, Is.EqualTo(842));
+            Assert.That(dfFallback.AverageAchievement, Is.EqualTo(99.153).Within(0.001));
+            Assert.That(dfFallback.StaticSummary, Is.Null);
+        });
+
+        // 4. Fallback for band_pct-only static chart (11234 EXP): keeps StaticSummary while filling FittedDifficulty from DivingFish
+        Assert.That(
+            DivingFishChartStatsCatalog.TryResolveEffectiveFittedDs(11234, 2, 13.2, staticCatalog, dfCatalog, out var bandFallback),
+            Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(bandFallback.Source, Is.EqualTo(DivingFishChartStatsCatalog.DivingFishSource));
+            Assert.That(bandFallback.FittedDifficulty, Is.EqualTo(13.05).Within(0.001));
+            Assert.That(bandFallback.DeltaDs, Is.EqualTo(-0.15).Within(0.001));
+            Assert.That(bandFallback.StaticSummary, Is.Not.Null);
+            Assert.That(bandFallback.StaticSummary!.BandPercentile, Is.EqualTo(22.5));
+        });
+
+        // 5. Missing from both catalogs returns false
+        Assert.That(dfCatalog.TryGetEffectiveFittedDs(77777, 3, 14.0, staticCatalog, out _), Is.False);
+
+        // 6. Offline deterministic provider never hangs on network
+        var offlineProvider = DivingFishChartStatsProvider.FromCatalog(dfCatalog);
+        Assert.Multiple(() =>
+        {
+            Assert.That(offlineProvider.CachedCatalog, Is.SameAs(dfCatalog));
+            Assert.That(offlineProvider.GetCachedOrEmpty(), Is.SameAs(dfCatalog));
+        });
+        var fetched = await offlineProvider.GetAsync();
+        Assert.That(fetched, Is.SameAs(dfCatalog));
+    }
+
+    [Test]
     public void RealCorpus_SpotCheck_TrueBreak_Counts_When_LocalChartsPresent()
     {
         var chartsRoot = Environment.GetEnvironmentVariable("MARISA_TEST_CHARTS_ROOT");
