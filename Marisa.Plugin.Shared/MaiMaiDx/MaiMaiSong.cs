@@ -138,7 +138,7 @@ public class MaiMaiSong : Song
         {
             var label = Encoding.UTF8.GetBytes(
                 $"{prestige.AreaName}|{prestige.GateKey}|{prestige.FrameId}|{prestige.IconId}");
-            suffix = $"prestige-v2.{prestige.Tier}.{Convert.ToHexString(SHA256.HashData(label))[..16]}";
+            suffix = $"prestige-v3.{prestige.Tier}.{Convert.ToHexString(SHA256.HashData(label))[..16]}";
         }
         var path = Path.Join(ResourceManager.TempPath, $"Detail.{Id}.{Hash()}.{suffix}.b64");
         return new CacheableText(path, () =>

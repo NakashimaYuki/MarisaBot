@@ -101,7 +101,7 @@ public class ChihoAreaTest
     [Test]
     public void PrestigePngsExactlyMatchCatalogAndChallengeArtwork()
     {
-        var chiho = Catalog.Value.Chiho;
+        var (chiho, songs, _, _) = Catalog.Value;
         var expected = new HashSet<string>(StringComparer.Ordinal);
         foreach (var id in chiho.Areas.Single(a => a.Id == "special:kaleidxscope").SongIds)
         {
@@ -110,11 +110,23 @@ public class ChihoAreaTest
             expected.Add($"UI_Icon_{prestige.IconId}.png");
         }
 
+        // 10 个奖励框共用 9 枚徽章（11820、11821 都使用 559505）。
+        Assert.That(expected, Has.Count.EqualTo(19));
+        var pandora = songs.Where(s => chiho.GetSongPrestige(s.Id)?.Tier == "pandora_boxxx").ToArray();
+        Assert.That(pandora.Select(s => s.Id), Is.EquivalentTo(new long[] { 799, 803, 812, 820, 825, 833, 834 }));
+        foreach (var song in pandora)
+            expected.Add($"UI_Frame_{chiho.GetSongPrestige(song.Id)!.FrameId}.png");
+
+        var fixedArtwork = new[]
+        {
+            "UI_CHS_Icon_PerfectChallenge.png", "UI_KLD_ChangeScreen_pandora_icon.png", "UI_Frame_11663_pv.png"
+        };
         var component = File.ReadAllText(Path.Join(Frontend, "src", "components", "maimai", "MaiSong.vue"));
-        var challenge = Regex.Matches(component, @"/assets/maimai/prestige/(UI_\w+\.png)")
-            .Select(match => match.Groups[1].Value).ToArray();
-        Assert.That(challenge, Does.Contain("UI_CHS_Icon_PerfectChallenge.png"));
-        expected.UnionWith(challenge);
+        var referenced = Regex.Matches(component, @"/assets/maimai/prestige/(UI_\w+\.png)")
+            .Select(match => match.Groups[1].Value).Distinct(StringComparer.Ordinal);
+        Assert.That(referenced, Is.EquivalentTo(fixedArtwork).Using<string>(StringComparer.Ordinal.Equals));
+        expected.UnionWith(fixedArtwork);
+        Assert.That(expected, Has.Count.EqualTo(29));
 
         // Windows 的 File.Exists 不区分大小写，按实际目录项逐字比较，并拒绝子目录中的孤立素材。
         var dir = Path.Join(AssetsDir, "prestige");
@@ -147,7 +159,8 @@ public class ChihoAreaTest
             Assert.That(chiho.GetSongPrestige(11311)?.AreaName, Is.EqualTo("7sRef区域"));
             Assert.That(chiho.GetSongPrestige(11302)?.AreaName, Is.EqualTo("天界区域4"));
             Assert.That(chiho.GetSongPrestige(11102), Is.Null);
-            Assert.That(chiho.GetSongPrestige(834), Is.Null);
+            Assert.That(chiho.GetSongPrestige(834)?.Tier, Is.EqualTo("pandora_boxxx"));
+            Assert.That(chiho.GetSongPrestige(8), Is.Null);
         });
     }
 
@@ -156,10 +169,10 @@ public class ChihoAreaTest
     {
         var chiho = ChihoData.FromJson("""
             {"areas":[
-              {"id":"chiho:z","kind":"chiho","cnName":"后区域","challengeSongIds":[41,42,11740]},
+              {"id":"chiho:z","kind":"chiho","cnName":"后区域","challengeSongIds":[41,42,11740,799,834,11663,100018]},
               {"id":"chiho:a","kind":"chiho","cnName":"先区域","songIds":[43],"challengeSongIds":[41,42]},
               {"id":"series:x","kind":"series","challengeSongIds":[43]},
-              {"id":"special:kaleidxscope","kind":"special","songIds":[41]}
+              {"id":"special:kaleidxscope","kind":"special","songIds":[41,799]}
             ]}
             """);
 
@@ -172,14 +185,28 @@ public class ChihoAreaTest
                 Is.EqualTo(new ChihoData.SongPrestigeInfo("kaleidxscope", "KALEIDXSCOPE", "prism", 550305, 559505)));
             Assert.That(chiho.GetSongPrestige(42), Is.EqualTo(new ChihoData.SongPrestigeInfo("perfect_challenge", "先区域")));
             Assert.That(chiho.GetSongPrestige(11740), Is.EqualTo(new ChihoData.SongPrestigeInfo("perfect_challenge", "后区域")));
+            // 固定曲目优先于挑战曲，万花筒区域成员优先于固定曲目。宴谱始终排除。
+            Assert.That(chiho.GetSongPrestige(799)?.Tier, Is.EqualTo("kaleidxscope"));
+            Assert.That(chiho.GetSongPrestige(834)?.Tier, Is.EqualTo("pandora_boxxx"));
+            Assert.That(chiho.GetSongPrestige(11663)?.Tier, Is.EqualTo("tsunagite"));
+            Assert.That(chiho.GetSongPrestige(100018), Is.Null);
             Assert.That(chiho.GetSongPrestige(43), Is.Null);
             Assert.That(ChihoData.Empty.GetSongPrestige(11740), Is.Null);
         });
     }
 
     [TestCase(11740L, "kaleidxscope", "KALEIDXSCOPE", "blue", 500102, 509502)]
+    [TestCase(799L, "pandora_boxxx", "PANDORA BOXXX", "pandora_green", 250709, null)]
+    [TestCase(803L, "pandora_boxxx", "PANDORA BOXXX", "pandora_blue", 250711, null)]
+    [TestCase(812L, "pandora_boxxx", "PANDORA BOXXX", "pandora_pink", 250712, null)]
+    [TestCase(820L, "pandora_boxxx", "PANDORA BOXXX", "pandora_murasaki", 250713, null)]
+    [TestCase(825L, "pandora_boxxx", "PANDORA BOXXX", "pandora_milk", 250714, null)]
+    [TestCase(833L, "pandora_boxxx", "PANDORA BOXXX", "pandora_orange", 250715, null)]
+    [TestCase(834L, "pandora_boxxx", "PANDORA BOXXX", "pandora_last", 250717, null)]
+    [TestCase(11663L, "tsunagite", "KING OF PERFORMAI", "kop5", 11663, null)]
     [TestCase(11311L, "perfect_challenge", "7sRef区域", null, null, null)]
     [TestCase(11102L, null, null, null, null, null)]
+    [TestCase(100018L, null, null, null, null, null)]
     public void MaiMaiSongPayloadSerializesPrestige(long id, string? tier, string? areaName, string? gateKey,
         int? frameId, int? iconId)
     {
@@ -192,6 +219,8 @@ public class ChihoAreaTest
 
         Assert.Multiple(() =>
         {
+            var prestige = tier is null ? null : new ChihoData.SongPrestigeInfo(tier, areaName, gateKey, frameId, iconId);
+            Assert.That(chiho.GetSongPrestige(id), Is.EqualTo(prestige));
             Assert.That(JToken.DeepEquals(payload["Prestige"], expected), Is.True, $"Song {id}: {payload["Prestige"]}");
             Assert.That(payload["Charts"]!.Count(), Is.EqualTo(song.Levels.Count));
             Assert.That(payload["Charts"]![0]!["MaxDx"]!.Value<long>(), Is.EqualTo(song.Charts[0].Notes.Sum() * 3));

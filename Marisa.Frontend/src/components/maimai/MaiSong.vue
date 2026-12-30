@@ -5,12 +5,9 @@
         <div class="absolute inset-0 pointer-events-none stripe-layer"></div>
         <div class="absolute inset-0 pointer-events-none" :style="glowStyle"></div>
         <!-- 光束和切面共用左侧的局部坐标。下方留出双 DX SCORE 曲卡的延伸空间。 -->
-        <svg v-if="gateKey" class="crystal-light" :data-frame="frameId" aria-hidden="true"
+        <svg v-if="prestigeTier === 'kaleidxscope'" class="crystal-light" :data-frame="frameId" aria-hidden="true"
              viewBox="0 0 144 820" preserveAspectRatio="xMinYMin slice" fill="none">
             <defs>
-                <filter id="mai-soft" x="-40%" y="-40%" width="180%" height="180%">
-                    <feGaussianBlur stdDeviation="5"/>
-                </filter>
                 <filter id="mai-focus" x="-30%" y="-30%" width="160%" height="160%">
                     <feGaussianBlur stdDeviation="1.3"/>
                 </filter>
@@ -107,10 +104,58 @@
             </g>
         </svg>
         <div v-if="gateKey" class="reward-hero" :data-frame="frameId" aria-hidden="true">
-            <img :src="`/assets/maimai/prestige/UI_Frame_${frameId}.png`" width="1080" height="452" alt="">
+            <svg v-if="frameId === 550302" class="blackbox-glass" viewBox="0 0 1080 452">
+                <defs>
+                    <!-- 原画的灰墙有颗粒。仅将暗部转为不透明度，再从同一轮廓提取两级内反光。 -->
+                    <filter id="mai-invert" color-interpolation-filters="sRGB">
+                        <feColorMatrix values="0 0 0 0 1
+                                               0 0 0 0 1
+                                               0 0 0 0 1
+                                               -.6 -2 -.2 0 1.2"/>
+                    </filter>
+                    <mask id="mai-figure" mask-type="alpha">
+                        <image :href="heroSrc" width="1080" height="452" filter="url(#mai-invert)"/>
+                    </mask>
+                    <filter id="mai-polish">
+                        <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="fine"/>
+                        <feComposite in="SourceAlpha" in2="fine" operator="arithmetic" k2="3" k3="-3" result="rim"/>
+                        <feGaussianBlur in="SourceAlpha" stdDeviation="10" result="soft"/>
+                        <feComposite in="SourceAlpha" in2="soft" operator="arithmetic" k2=".76" k3="-.76"/>
+                        <feComposite in2="rim" operator="over"/>
+                    </filter>
+                    <mask id="mai-refraction" mask-type="alpha">
+                        <g filter="url(#mai-polish)">
+                            <rect width="1080" height="452" mask="url(#mai-figure)"/>
+                        </g>
+                    </mask>
+                    <linearGradient id="mai-platinum" x1="0" y1="0" x2="1" y2=".64">
+                        <stop offset=".46" stop-color="#101126"/>
+                        <stop offset=".55" stop-color="#4b5e83"/>
+                        <stop offset=".605" stop-color="#202344"/>
+                        <stop offset=".68" stop-color="#111229"/>
+                        <stop offset=".76" stop-color="#42406a"/>
+                        <stop offset=".78" stop-color="#687498"/>
+                        <stop offset=".81" stop-color="#303955"/>
+                        <stop offset=".9" stop-color="#12152b"/>
+                        <stop offset="1" stop-color="#546388"/>
+                    </linearGradient>
+                    <linearGradient id="mai-opal" gradientUnits="userSpaceOnUse" x1="698" y1="35" x2="1040" y2="186">
+                        <stop stop-color="#80eaff"/>
+                        <stop offset=".23" stop-color="#f7faff"/>
+                        <stop offset=".39" stop-color="#a392ff"/>
+                        <stop offset=".57" stop-color="#eedaff"/>
+                        <stop offset=".74" stop-color="#77e8ff"/>
+                        <stop offset=".9" stop-color="#fffaff"/>
+                        <stop offset="1" stop-color="#a699ff"/>
+                    </linearGradient>
+                </defs>
+                <rect width="1080" height="452" fill="url(#mai-platinum)" mask="url(#mai-figure)"/>
+                <rect width="1080" height="452" fill="url(#mai-opal)" mask="url(#mai-refraction)"/>
+            </svg>
+            <img v-else :src="heroSrc" width="1080" height="452" alt="">
         </div>
 
-        <div class="relative px-12 pt-10 pb-8">
+        <div class="relative overflow-clip px-12 pt-10 pb-8">
             <!-- ── 顶栏：版本 logo → 类型章 → NEW → BPM → genre → ID ── -->
             <header ref="headerEl" class="flex items-center gap-3 mr-[44px]">
                 <img :src="versionLogo" :alt="song.From" :style="logoStyle"
@@ -136,13 +181,43 @@
 
             <div v-if="prestigeTier" class="prestige-bar ml-[44px] mr-[44px]">
                 <span class="prestige-emblem">
-                    <img class="prestige-crest" alt="" :src="gateKey
+                    <template v-if="prestigeTier === 'pandora_boxxx'">
+                        <!-- 徽章的中灰底为不透明像素，按亮度分离杯、月桂和浮雕高光。 -->
+                        <svg width="0" height="0" class="absolute" aria-hidden="true">
+                            <filter id="mai-gilt" color-interpolation-filters="sRGB">
+                                <feColorMatrix values="2.2 0 0 0 -.45
+                                                       1.9 0 0 0 -.4
+                                                       1.9 0 0 0 -.64
+                                                       5 0 0 0 -2.4"/>
+                            </filter>
+                        </svg>
+                        <img class="prestige-crest" src="/assets/maimai/prestige/UI_KLD_ChangeScreen_pandora_icon.png" alt="">
+                    </template>
+                    <svg v-else-if="prestigeTier === 'tsunagite'" class="prestige-crest" viewBox="0 0 44 44"
+                         fill="none" stroke-linejoin="round" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="mai-crown" x2="1" y2=".32">
+                                <stop stop-color="#55eaff"/>
+                                <stop offset=".45" stop-color="#f4ffff"/>
+                                <stop offset=".72" stop-color="#c4c3ff"/>
+                                <stop offset="1" stop-color="#ff85dc"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M5 12 15 19 22 6 29 19 39 12 34 29 22 36 10 29Z"
+                              stroke="url(#mai-crown)" stroke-width="2"/>
+                        <path d="M5 12 22 26 39 12 34 24 22 31 10 24Z" fill="url(#mai-crown)"/>
+                        <path d="M22 6 26 18 22 23 18 18Z" fill="#edffff"/>
+                        <path d="M22 6V23L26 18Z" fill="#8ea0ff"/>
+                        <path d="M9 32 22 39 35 32" stroke="url(#mai-crown)" stroke-width="1.5"/>
+                    </svg>
+                    <img v-else class="prestige-crest" alt="" :src="gateKey
                         ? `/assets/maimai/prestige/UI_Icon_${iconId}.png`
                         : '/assets/maimai/prestige/UI_CHS_Icon_PerfectChallenge.png'">
                     {{ prestigeLabel }}
                 </span>
-                <span v-if="gateKey" class="gate-tag">{{ gateKey === 'prism' ? 'FINALE PRISM' : gateKey.toUpperCase() + ' GATE' }}</span>
+                <span v-if="gateKey" class="gate-tag">{{ gateLabel }}</span>
                 <span v-else-if="song.Prestige?.AreaName" class="area-tag">{{ song.Prestige.AreaName }}</span>
+                <span v-if="dedication" class="dedication">{{ dedication }}</span>
                 <span class="prestige-rule" aria-hidden="true"></span>
             </div>
 
@@ -160,36 +235,48 @@
                         <!-- 光心贴住半径 28px 的抛光圆弧，两道主反射各自沿切线延伸。 -->
                         <svg v-if="gateKey" class="bezel-light" viewBox="0 0 452 452" aria-hidden="true">
                             <defs>
+                                <filter id="mai-soft" x="-40%" y="-40%" width="180%" height="180%">
+                                    <feGaussianBlur stdDeviation="5"/>
+                                </filter>
                                 <linearGradient id="mai-flare">
-                                    <stop stop-color="#8a6cff" stop-opacity="0"/>
-                                    <stop offset=".27" stop-color="#4bf6ff" stop-opacity=".75"/>
+                                    <stop stop-color="var(--glint-left, #8a6cff)" stop-opacity="0"/>
+                                    <stop offset=".27" stop-color="var(--glint-left, #4bf6ff)" stop-opacity=".75"/>
                                     <stop offset=".47" stop-color="white"/>
                                     <stop offset=".55" stop-color="white"/>
-                                    <stop offset=".77" stop-color="#acf9ff" stop-opacity=".6"/>
-                                    <stop offset="1" stop-color="#8a6cff" stop-opacity="0"/>
+                                    <stop offset=".77" stop-color="var(--glint-pearl, #acf9ff)" stop-opacity=".6"/>
+                                    <stop offset="1" stop-color="var(--glint-left, #8a6cff)" stop-opacity="0"/>
+                                </linearGradient>
+                                <linearGradient id="mai-return">
+                                    <stop stop-color="var(--glint-right)" stop-opacity="0"/>
+                                    <stop offset=".28" stop-color="var(--glint-right)"/>
+                                    <stop offset=".5" stop-color="#fff9eb"/>
+                                    <stop offset=".68" stop-color="var(--glint-right)"/>
+                                    <stop offset=".84" stop-color="var(--glint-end)" stop-opacity=".68"/>
+                                    <stop offset="1" stop-color="var(--glint-end)" stop-opacity="0"/>
                                 </linearGradient>
                                 <radialGradient id="mai-pin">
                                     <stop stop-color="white"/>
                                     <stop offset=".06" stop-color="white"/>
-                                    <stop offset=".13" stop-color="#f3ffff" stop-opacity=".78"/>
-                                    <stop offset=".35" stop-color="#dcfdff" stop-opacity=".21"/>
-                                    <stop offset=".65" stop-color="#def2ff" stop-opacity=".055"/>
+                                    <stop offset=".13" stop-color="var(--glint-pearl, #f3ffff)" stop-opacity=".78"/>
+                                    <stop offset=".35" stop-color="var(--glint-pearl, #dcfdff)" stop-opacity=".21"/>
+                                    <stop offset=".65" stop-color="var(--glint-pearl, #def2ff)" stop-opacity=".055"/>
                                     <stop offset="1" stop-color="white" stop-opacity="0"/>
                                 </radialGradient>
                                 <g id="mai-reflection">
                                     <circle r="25" fill="url(#mai-pin)"/>
                                     <ellipse rx="57" ry="3.5" fill="url(#mai-pin)" opacity=".75"/>
-                                    <path d="M-80 0 -6 -.55H7L80 0 7 .55H-6Z" fill="url(#mai-flare)"/>
+                                    <path d="M-80 0 -6 -.55H7L80 0 7 .55H-6Z"/>
                                     <path d="M0 -16 .4 0 0 16 -.4 0Z" fill="white" opacity=".58"/>
                                 </g>
                             </defs>
                             <g transform="translate(21 3.5) rotate(-18)">
-                                <circle r="13" fill="#4bf6ff" opacity=".26" filter="url(#mai-soft)"/>
-                                <use href="#mai-reflection"/>
+                                <circle r="13" fill="var(--glint-left, #4bf6ff)" opacity=".26" filter="url(#mai-soft)"/>
+                                <use href="#mai-reflection" fill="url(#mai-flare)"/>
                             </g>
                             <g transform="translate(437 446) rotate(-32)">
-                                <circle r="10" fill="#ffb460" opacity=".26" filter="url(#mai-soft)"/>
-                                <use href="#mai-reflection" transform="scale(.58 .84)" opacity=".93"/>
+                                <circle r="10" fill="var(--glint-right, #ffb460)" opacity=".26" filter="url(#mai-soft)"/>
+                                <use href="#mai-reflection" transform="scale(.58 .84)" opacity=".93"
+                                     :fill="prestigeTier === 'kaleidxscope' ? 'url(#mai-flare)' : 'url(#mai-return)'"/>
                             </g>
                         </svg>
                     </div>
@@ -319,10 +406,28 @@ const demoRewards = [
     {gate: 'prism',  frame: 550303, icon: 559504},
     {gate: 'prism',  frame: 550307, icon: 559505},
 ] as const
-type GateKey = typeof demoRewards[number]['gate']
+const pandoraGateLabels = {
+    pandora_green:    'GreeN',
+    pandora_blue:     'Blue',
+    pandora_pink:     'PiNK',
+    pandora_murasaki: 'MURASAKi',
+    pandora_milk:     'MiLK',
+    pandora_orange:   'ORANGE',
+    pandora_last:     'FiNALE',
+} as const
+type PandoraGate = keyof typeof pandoraGateLabels
+type KaleidxscopeGate = typeof demoRewards[number]['gate']
+type GateKey = KaleidxscopeGate | PandoraGate | 'pandora' | 'kop5'
+
+const prestigeLabels = {
+    perfect_challenge: 'PERFECT CHALLENGE',
+    kaleidxscope: 'KALEIDXSCOPE',
+    pandora_boxxx: 'PANDORA BOXXX',
+    tsunagite: 'KING OF PERFORMAI',
+} as const
 
 interface SongPrestige {
-    Tier: 'perfect_challenge' | 'kaleidxscope'
+    Tier: keyof typeof prestigeLabels
     AreaName: string | null
     GateKey: GateKey | null
     FrameId: number | null
@@ -349,13 +454,13 @@ const DIFF = DIFF_NAMES.map((name, i) => ({name, main: DIFF_COLORS[i], deep: DIF
 const route = useRoute()
 const song  = ref<Song | null>(null)
 
-// 三首预览沿用本地 SongInfo.json 的谱面，避免载入完整曲库。
+// 预览沿用本地 SongInfo.json 的谱面，避免载入完整曲库。
 function demoChart(Level: string, Constant: number, Notes: number[], Charter = 'N/A'): Chart {
     return {Level, Constant, Notes, Charter, MaxDx: Notes.reduce((a, b) => a + b, 0) * 3}
 }
 
 // 预览只接受已收录的素材编号。单独指定奖励框时，自动带出配套课程徽章。
-function demoPrestige(defaultGate: GateKey): SongPrestige {
+function demoPrestige(defaultGate: KaleidxscopeGate): SongPrestige {
     const {gate, frame, icon} = route.query
     const selected = demoRewards.find(r => r.gate === gate) ?? demoRewards.find(r => r.gate === defaultGate)!
     const reward = demoRewards.find(r => String(r.frame) === frame) ?? selected
@@ -365,7 +470,104 @@ function demoPrestige(defaultGate: GateKey): SongPrestige {
     }
 }
 
+function demoPandora(): Song {
+    const frames: Array<Omit<Song, 'Type' | 'Genre' | 'From' | 'IsNew' | 'Prestige'> & {FrameId: number; GateKey: PandoraGate}> = [
+        {
+            FrameId: 250717, GateKey: 'pandora_last', Id: 834, Title: 'PANDORA PARADOXXX', Artist: '削除', Bpm: 150,
+            Charts: [
+                demoChart('7+', 7.7, [257, 29, 15, 6]),
+                demoChart('11', 11.5, [482, 63, 10, 13]),
+                demoChart('13+', 13.9, [613, 72, 121, 49], '譜面-100号'),
+                demoChart('14+', 14.9, [1017, 98, 117, 77], 'PANDORA BOXXX'),
+                demoChart('15', 15, [1165, 72, 90, 15], 'PANDORA PARADOXXX'),
+            ],
+        },
+        {
+            FrameId: 250715, GateKey: 'pandora_orange', Id: 833, Title: 'the EmpErroR', Artist: 'sasakure.UK', Bpm: 240,
+            Charts: [
+                demoChart('5', 5, [185, 17, 8, 3]),
+                demoChart('10+', 10.6, [476, 35, 18, 4]),
+                demoChart('13', 13.4, [657, 88, 48, 19], 'すきやき奉行'),
+                demoChart('14+', 14.8, [938, 35, 62, 22], '小鳥遊さん'),
+                demoChart('14+', 14.9, [836, 104, 102, 15], '-ZONE- SaFaRi'),
+            ],
+        },
+        {
+            FrameId: 250714, GateKey: 'pandora_milk', Id: 825, Title: '雷切-RAIKIRI-', Artist: 'kanone', Bpm: 165,
+            Charts: [
+                demoChart('7', 7, [257, 13, 14, 17]),
+                demoChart('9', 9.3, [304, 64, 23, 16]),
+                demoChart('12+', 12.8, [496, 47, 73, 54], 'サファ太'),
+                demoChart('14+', 14.6, [1053, 13, 85, 39], '某S氏'),
+                demoChart('14+', 14.8, [1007, 43, 71, 46], 'Phoenix'),
+            ],
+        },
+        {
+            FrameId: 250713, GateKey: 'pandora_murasaki', Id: 820, Title: 'FFT', Artist: 'cybermiso', Bpm: 180,
+            Charts: [
+                demoChart('7', 7, [215, 23, 14, 8]),
+                demoChart('9', 9.5, [282, 68, 18, 15]),
+                demoChart('12+', 12.7, [189, 143, 53, 22], 'サファ太'),
+                demoChart('14', 14, [580, 61, 173, 35], 'safaTAmago'),
+                demoChart('14', 14.5, [711, 63, 155, 18], 'JAQ'),
+            ],
+        },
+        {
+            FrameId: 250712, GateKey: 'pandora_pink', Id: 812, Title: 'Alea jacta est!', Artist: 'BlackY fused with WAiKURO', Bpm: 162,
+            Charts: [
+                demoChart('7', 7, [313, 16, 4, 8]),
+                demoChart('9+', 9.6, [375, 27, 35, 32]),
+                demoChart('12+', 12.9, [540, 74, 82, 45], 'サファ太'),
+                demoChart('14', 14.4, [793, 51, 82, 84], '“Carpe diem” ＊ HAN∀BI'),
+                demoChart('14+', 14.8, [906, 83, 77, 71], '小鳥遊さん fused with Phoenix'),
+            ],
+        },
+        {
+            FrameId: 250711, GateKey: 'pandora_blue', Id: 803, Title: 'Schwarzschild', Artist: 'Tsukasa', Bpm: 188,
+            Charts: [
+                demoChart('7', 7, [235, 16, 5, 4]),
+                demoChart('9+', 9.7, [392, 33, 16, 2]),
+                demoChart('12+', 12.9, [392, 65, 81, 11], 'Jack'),
+                demoChart('14', 14.3, [819, 28, 49, 2], '“H”ack'),
+                demoChart('14+', 14.9, [806, 22, 45, 2], '“H”ack underground'),
+            ],
+        },
+        {
+            FrameId: 250709, GateKey: 'pandora_green', Id: 799, Title: 'QZKago Requiem', Artist: 't+pazolite', Bpm: 257,
+            Charts: [
+                demoChart('7', 7, [270, 12, 11, 13]),
+                demoChart('10+', 10.7, [509, 24, 24, 36]),
+                demoChart('13', 13, [580, 55, 64, 32], '小鳥遊さん'),
+                demoChart('14+', 14.8, [838, 12, 191, 64], 'チャン@DP皆伝'),
+                demoChart('14+', 14.9, [861, 19, 211, 90], 'Garakuta Scramble!'),
+            ],
+        },
+    ]
+    const {FrameId, GateKey, ...info} = frames.find(f => String(f.FrameId) === route.query.frame) ?? frames[0]
+    return {
+        ...info, Type: 'SD', Genre: '舞萌', From: 'maimai FiNALE', IsNew: false,
+        Prestige: {
+            Tier: 'pandora_boxxx', AreaName: prestigeLabels.pandora_boxxx, FrameId, IconId: null, GateKey,
+        },
+    }
+}
+
 function buildDemoSong(): Song {
+    if (route.query.demo === 'pandora') return demoPandora()
+    if (route.query.demo === 'tsunagite') {
+        return {
+            Id: 11663, Title: '系ぎて', Type: 'DX', Artist: 'rintaro soma',
+            Genre: '舞萌', Bpm: 88, From: 'maimai でらっくす BUDDiES', IsNew: false,
+            Prestige: {Tier: 'tsunagite', AreaName: prestigeLabels.tsunagite, GateKey: 'kop5', FrameId: 11663, IconId: null},
+            Charts: [
+                demoChart('7', 7, [282, 26, 8, 14, 14]),
+                demoChart('10', 10.5, [474, 28, 4, 25, 8]),
+                demoChart('13+', 13.8, [525, 43, 82, 53, 39], 'Luxizhel'),
+                demoChart('14+', 14.7, [862, 59, 73, 118, 88], 'maimai TEAM DX'),
+                demoChart('15', 15, [1100, 40, 70, 90, 100], 'BEYOND THE MEMORiES'),
+            ],
+        }
+    }
     if (route.query.demo === 'challenge') {
         return {
             Id: 11311, Title: '躯樹の墓守', Type: 'DX', Artist: '隣の庭は青い(庭師+Aoi)',
@@ -437,12 +639,41 @@ const isUtage = computed(() => isUtageId(song.value?.Id ?? 0))
 const topIdx  = computed(() => (song.value?.Charts.length ?? 1) - 1)
 const prestigeTier = computed(() => {
     const tier = song.value?.Prestige?.Tier
-    return !isUtage.value && (tier === 'perfect_challenge' || tier === 'kaleidxscope') ? tier : null
+    return !isUtage.value && tier && Object.prototype.hasOwnProperty.call(prestigeLabels, tier) ? tier : null
 })
-const gateKey = computed(() => prestigeTier.value === 'kaleidxscope' ? song.value?.Prestige?.GateKey ?? 'prism' : null)
+const prestigeLabel = computed(() => prestigeTier.value ? prestigeLabels[prestigeTier.value] : '')
+const gateKey = computed<GateKey | null>(() => {
+    switch (prestigeTier.value) {
+        case 'kaleidxscope': return song.value?.Prestige?.GateKey ?? 'prism'
+        case 'pandora_boxxx': {
+            const g = song.value?.Prestige?.GateKey
+            return g && Object.prototype.hasOwnProperty.call(pandoraGateLabels, g) ? g : 'pandora'
+        }
+        case 'tsunagite': return 'kop5'
+        default: return null
+    }
+})
+const gateLabel = computed(() => {
+    const key = gateKey.value
+    if (!key) return ''
+    if (key in pandoraGateLabels) return pandoraGateLabels[key as PandoraGate]
+    switch (key) {
+        case 'pandora': return 'FiNALE'
+        case 'kop5': return 'KoP 5th FINAL'
+        case 'prism': return 'FINALE PRISM'
+        default: return key.toUpperCase() + ' GATE'
+    }
+})
+const dedication = computed(() => {
+    if (prestigeTier.value === 'tsunagite') return 'and you'
+    if (gateKey.value === 'pandora_last') return 'THE LAST'
+    return ''
+})
 const frameId = computed(() => song.value?.Prestige?.FrameId ?? prismReward.frame)
+const heroSrc = computed(() => prestigeTier.value === 'tsunagite'
+    ? '/assets/maimai/prestige/UI_Frame_11663_pv.png'
+    : `/assets/maimai/prestige/UI_Frame_${frameId.value}.png`)
 const iconId = computed(() => song.value?.Prestige?.IconId ?? prismReward.icon)
-const prestigeLabel = computed(() => prestigeTier.value?.replace('_', ' ').toUpperCase() ?? '')
 
 const theme = computed(() => {
     const main = themeMainOf(topIdx.value, isUtage.value)
@@ -1110,7 +1341,7 @@ function break50Loss(chart: Chart): string {
     mask-image: linear-gradient(210deg, black, transparent 75%);
 }
 
-[data-gate] {
+[data-prestige="kaleidxscope"] {
     --gate: #85f6ff;
     --foil: linear-gradient(110deg, #4ff4ff, #b6ebff 14%, #9078ff 30%, #f6a9ff 47%, #ff5fd2 58%, #ffe79e 76%, #8affef 92%, #4ff4ff);
     --ink: #cef9ff;
@@ -1135,7 +1366,7 @@ function break50Loss(chart: Chart): string {
 [data-gate="yellow"] { --gate: #ffda58; }
 [data-gate="red"]    { --gate: #ff536b; }
 
-[data-gate] .stripe-layer {
+[data-prestige="kaleidxscope"] .stripe-layer {
     background:
         radial-gradient(1.5px 1.5px at 31px 40px, #ffffffa3, transparent) 0 0 / 159px 153px,
         radial-gradient(1px 1px at 26px 30px, #cff8ffb0, transparent) 0 0 / 87px 125px;
@@ -1170,11 +1401,107 @@ function break50Loss(chart: Chart): string {
     mix-blend-mode: screen;
 }
 
+/* FiNALE：底色从石榴红沉入炭黑，金色集中在金属边缘。 */
+[data-prestige="pandora_boxxx"] {
+    --foil: linear-gradient(112deg, #824426, #efc57d 13%, #fff1c9 19%, #b27840 32%, #762835 47%,
+        #b86543 56%, #ffdfa1 73%, #ffefd2 79%, #9a562b 94%, #d99b5d);
+    --ink: #efce95;
+    --edge: #dfaa61;
+    --gate: var(--edge);
+    --pill-bg: #1b0e15;
+    --pill-shadow: inset 0 0 0 1px #e6bd786b, inset 0 2px 4px #faaa6621, 0 3px 12px #08010499;
+    --chip-bg: #f6dfb8;
+    --chip-ink: #35101a;
+    --chip-ring: 0 0 0 1px #fff0d7;
+    --glint-left: #ffce75;
+    --glint-pearl: #fff0c7;
+    --glint-right: #ff984b;
+    --glint-end: #ac1538;
+    --resonance: #98183152;
+    --afterglow: #b5542b20;
+    background:
+        radial-gradient(ellipse 520px 330px at 80% 21%, var(--afterglow), transparent),
+        radial-gradient(ellipse 490px 560px at 18% 53%, var(--resonance), transparent),
+        radial-gradient(ellipse 550px 420px at 96% 68%, #770d282b, transparent),
+        radial-gradient(ellipse 320px 275px at 10% 83%, #c7863b18, transparent),
+        linear-gradient(158deg, #120d12, #1a0b12 38%, #0c090e 69%, #070609);
+}
+
+[data-gate="pandora_green"]    { --gate: #6fe678; }
+[data-gate="pandora_blue"]     { --gate: #66b8ff; }
+[data-gate="pandora_pink"]     { --gate: #ff7ec6; }
+[data-gate="pandora_murasaki"] { --gate: #c58cff; }
+[data-gate="pandora_milk"]     { --gate: #f5f2ff; }
+[data-gate="pandora_orange"]   { --gate: #ffa64d; }
+
+[data-gate="pandora_last"] {
+    --foil: linear-gradient(110deg, #b36a34, #ffcd72 12%, #fff6d5 21%, #cc8743 36%, #a33645 49%,
+        #a489c5 54%, #e59867 62%, #fff2bd 75%, #d0954a 91%, #ffe8b8);
+    --ink: #ffdc96;
+    --edge: #ffc265;
+    --resonance: #b21b375c;
+    --afterglow: #8557d149;
+}
+
+/* 系ぎて：蓝黑天幕下的冷暖两束折射光，呼应 PV 中的丝带。 */
+[data-prestige="tsunagite"] {
+    --foil: linear-gradient(106deg, #54dfff, #c8f7ff 13%, #f9ffff 22%, #70bcff 38%,
+        #c2acff 53%, #ff93dc 68%, #ffe2fa 76%, #79eaff 96%);
+    --ink: #c2f5ff;
+    --edge: #76e5ff;
+    --gate: var(--edge);
+    --pill-bg: #041b31;
+    --pill-shadow: inset 0 0 0 1px #8de8ff80, inset 0 2px 4px #54bcff33, 0 3px 12px #000d21a6;
+    --chip-bg: #d3f6ff;
+    --chip-ink: #06233f;
+    --chip-ring: 0 0 0 1px #f4ffff;
+    --glint-left: #67eaff;
+    --glint-pearl: #e9ffff;
+    --glint-right: #ff8bda;
+    --glint-end: #996bff;
+    background:
+        radial-gradient(ellipse 555px 360px at 70% 18%, #2d9ce644, transparent),
+        radial-gradient(ellipse 480px 545px at 14% 50%, #079ace50, transparent),
+        radial-gradient(ellipse 430px 380px at 30% 74%, #c446ad33, transparent),
+        radial-gradient(ellipse 470px 430px at 91% 64%, #24589333, transparent),
+        linear-gradient(163deg, #04152b, #031a30 38%, #030f20 72%, #020817);
+}
+
+/* 只在曲绘左侧留白中接光，提前淡出，避免切面压到封面和页脚。 */
+[data-prestige="pandora_boxxx"] .stripe-layer,
+[data-prestige="tsunagite"] .stripe-layer {
+    top: 332px;
+    bottom: 62px;
+    width: 92px;
+    mask-image: linear-gradient(transparent, black 22%, black 77%, transparent),
+                linear-gradient(90deg, black 28%, #000a 65%, transparent);
+    mask-composite: intersect;
+}
+
+[data-prestige="pandora_boxxx"] .stripe-layer {
+    background:
+        linear-gradient(114deg, transparent 31%, #efba7021 31.2%, #e9a65b09 32%, #11080b00 40%),
+        linear-gradient(65deg, transparent 44%, #ffd69724 44.2%, #d3935114 44.5%, #180a0e00 50%),
+        linear-gradient(143deg, transparent 63%, #cc854b21 63.2%, #47161936 67%, transparent 72%),
+        linear-gradient(108deg, #060407b3, #12091033 39%, #06050a80 39.3%, transparent 61%);
+}
+
+[data-prestige="tsunagite"] .stripe-layer {
+    background:
+        radial-gradient(ellipse 266px 460px at 293px 37%, transparent 95%, #7ff4ff12 99.6%, #c0f9ff38 100%, transparent 100.4%),
+        radial-gradient(ellipse 254px 465px at -208px 70%, transparent 91%, #f290ff18 97%, #eeabfd29 97.5%, transparent 98%),
+        linear-gradient(151deg, transparent 54%, #89deff24 54.2%, #53c6ff0a 55%, transparent 60%),
+        linear-gradient(112deg, #02102399, #53c6ff0c 42%, #01122780 42.3%, transparent 60%);
+}
+
 /* 保留奖励框的原比例和上沿；插画、侧光和暗幕一起淡入下方星空。 */
 .reward-hero {
     --title-shade: linear-gradient(90deg, #06081bf7, #090a22ed 28%, #0b0c29cc 50%, #0c0e3099 61%, transparent 74%);
     position: absolute;
     inset: 0 0 auto;
+    /* 在位移和滤镜所在的图层裁切，防止全页截图把画布外的内容计入滚动宽度。 */
+    overflow: clip;
+    contain: paint;
     pointer-events: none;
     mask-image: linear-gradient(to bottom, #000 0%, #000000f0 56%, #00000073 78%, transparent 100%);
 }
@@ -1212,9 +1539,139 @@ function break50Loss(chart: Chart): string {
         var(--title-shade);
 }
 
+/* BLACKBOX：折射晕在玻璃后方，原图曲名止于 57%，外环始于 61%。 */
+.reward-hero[data-frame="550302"] {
+    background:
+        radial-gradient(ellipse 172px 156px at 93% 30%, #62e4ff48, transparent 87%),
+        radial-gradient(ellipse 214px 153px at 80% 42%, #9d85ff47, transparent 92%),
+        radial-gradient(ellipse 248px 198px at 86% 28%, #242359, #44387580 55%, #466e973d 68%, transparent 84%),
+        linear-gradient(112deg, #06081b 32%, #100f2c 72%, #08091f);
+    mask-image: linear-gradient(black 55%, #000e 74%, transparent 98%);
+}
+
+.reward-hero[data-frame="550302"]::after {
+    content: none;
+}
+
+.blackbox-glass {
+    display: block;
+    width: 77%;
+    margin-left: auto;
+    mask-image: linear-gradient(90deg, transparent 57.5%, black 61.5%),
+                linear-gradient(black 78%, #000d 86%, transparent 91%);
+    mask-composite: intersect;
+}
+
+/* 顶栏、标题和谱面分开压光。底部在 CHART DATA 上沿（约 376px）前收暗。 */
+[data-prestige="pandora_boxxx"] .reward-hero {
+    --ground: #110a11;
+    --header-shade: linear-gradient(#0e0814b3, transparent 30%);
+    --glaze: transparent;
+    background: var(--ground);
+}
+
+[data-prestige="pandora_boxxx"] .reward-hero::after,
+[data-prestige="tsunagite"] .reward-hero::after {
+    background:
+        linear-gradient(transparent 54%, color-mix(in srgb, var(--ground) 19%, transparent) 62%,
+            color-mix(in srgb, var(--ground) 83%, transparent) 74%, var(--ground) 85%),
+        var(--header-shade), var(--title-shade), var(--glaze);
+}
+
+/* QZKago：遮掉黄底与左上印章，将双眼移出长标题。 */
+.reward-hero[data-frame="250709"] {
+    --title-shade: linear-gradient(90deg, #100b11 22%, #170c15fc 39%, #150d16ed 50%, #140c15b8 61%, transparent 70%);
+    --header-shade: linear-gradient(#110916df, #130c18a8 15%, transparent 37%);
+}
+
+.reward-hero[data-frame="250709"] img {
+    transform-origin: right top;
+    transform: translate(5%, -9%) scale(0.81);
+    mask-image: linear-gradient(black 86%, transparent 100%);
+}
+
+/* Schwarzschild：低亮星尘透过暗幕，右侧刃光保持冷白。 */
+.reward-hero[data-frame="250711"] {
+    --title-shade: linear-gradient(90deg, #0c0a13ba, #120d19a6 36%, #110c18ba 59%, transparent 74%);
+    --header-shade: linear-gradient(#0a0b164d, transparent 23%);
+}
+
+.reward-hero[data-frame="250711"] img {
+    transform: translateY(-13%);
+    mask-image: linear-gradient(black 84%, transparent 100%);
+}
+
+/* Alea jacta est!：纯白网格在标题末端仍有深色遮罩，剑柄上方提前放光。 */
+.reward-hero[data-frame="250712"] {
+    --title-shade: linear-gradient(90deg, #100a11fd, #180d17f8 37%, #130b15e8 56%, #120b14ca 64%, #25101a5c 73%, transparent 83%);
+    --header-shade: radial-gradient(ellipse 990px 218px at 36% -4%, #120a13fc, #120b14d9 57%, transparent);
+    --glaze: #370e161f;
+}
+
+.reward-hero[data-frame="250712"] img {
+    transform-origin: right top;
+    transform: translateY(-9%) scale(0.92);
+    mask-image: linear-gradient(black 84%, transparent 100%);
+}
+
+/* FFT 的标题很短，让鲨鱼尾部也能从左侧暗幕中浮现。 */
+.reward-hero[data-frame="250713"] {
+    --title-shade: linear-gradient(90deg, #100b12fc, #120a14ed 14%, #100a14d1 32%, #170d1b70 47%, transparent 62%);
+    --header-shade: radial-gradient(ellipse 740px 185px at 34% 2%, #0c0914de, #0e09159c 52%, transparent);
+}
+
+.reward-hero[data-frame="250714"] {
+    --title-shade: linear-gradient(90deg, #100910 9%, #190c14b8 36%, #160912cb 55%, #130910a8 63%, transparent 73%);
+    --header-shade: linear-gradient(#100812b5, transparent 28%);
+}
+
+.reward-hero[data-frame="250714"] img {
+    transform: translate(9%, -7%);
+}
+
+/* the EmpErroR：抬高下半幅的八音盒，顶部白场独立收光。 */
+.reward-hero[data-frame="250715"] {
+    --title-shade: linear-gradient(90deg, #100a11 13%, #190c15fa 36%, #130912eb 51%, #120914bc 63%, #1c0a1247 71%, transparent 79%);
+    --header-shade: linear-gradient(#100912f5, #120a14cf 14%, #1b0b178a 24%, transparent 44%);
+    --glaze: #440c1814;
+}
+
+.reward-hero[data-frame="250715"] img {
+    transform: translate(12%, -14%);
+}
+
+/* 终曲的光核避开标题末字，保留云层与轨道的纵深。 */
+.reward-hero[data-frame="250717"] {
+    --title-shade: linear-gradient(90deg, #100a11 6%, #110b16a6 34%, #110a17bf 55%, #120b199c 63%, transparent 72%);
+    --header-shade: linear-gradient(#0f0916a8, transparent 31%);
+}
+
+.reward-hero[data-frame="250717"] img {
+    transform: translateX(5%);
+}
+
+/* 水晶落在短标题与浮岛之间，顶部保留轻薄天光，眉栏背后延长一段暗部。 */
+[data-prestige="tsunagite"] .reward-hero {
+    --ground: #04172b;
+    --title-shade: linear-gradient(90deg, #041426 10%, #041932f0 24%, #031a32da 34%, #04213b92 44%, transparent 57%);
+    --header-shade: radial-gradient(ellipse 880px 230px at 29% -2%, #031429f7, #041c35cc 61%, transparent);
+    --glaze: #09549b0a;
+    background: var(--ground);
+}
+
+[data-prestige="tsunagite"] .reward-hero img {
+    transform: translateX(9%);
+    filter: saturate(1.23) contrast(1.06);
+}
+
 /* 把右侧留给人物，标题仍由 FitTitle 按实际字宽缩放。 */
 [data-gate] header {
     max-width: 790px;
+}
+
+[data-prestige="pandora_boxxx"] header,
+[data-prestige="tsunagite"] header {
+    max-width: 744px;
 }
 
 [data-gate] .mai-song-title {
@@ -1277,7 +1734,7 @@ function break50Loss(chart: Chart): string {
     text-shadow: 0 1px 2px #3d0112, 0 0 9px #ffab4959;
 }
 
-[data-gate] .prestige-emblem {
+[data-prestige="kaleidxscope"] .prestige-emblem {
     color: #f3fbff;
     background: linear-gradient(115deg, #182347, #090921 42%, #1d123a 86%, #302444) padding-box, var(--foil) border-box;
     box-shadow: inset 0 1px 0 #ffffff38, 0 0 18px #936bff45;
@@ -1289,6 +1746,30 @@ function break50Loss(chart: Chart): string {
     height: 40px;
     object-fit: contain;
     filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--edge) 52%, transparent));
+}
+
+[data-prestige="pandora_boxxx"] .prestige-emblem {
+    color: #ffedc5;
+    background: linear-gradient(112deg, #482026, #210c14 29%, #140b11 66%, #551623) padding-box,
+                var(--foil) border-box;
+    box-shadow: inset 0 1px 1px #ffedb74d, inset 0 -3px 6px #06030799, 0 3px 14px #07020699, 0 0 19px #c746302b;
+    text-shadow: 0 1px 2px #18080c, 0 0 10px #ffb35747;
+}
+
+[data-prestige="pandora_boxxx"] .prestige-crest {
+    width: 52px;
+    height: 52px;
+    margin-inline: -5px;
+    filter: url(#mai-gilt) drop-shadow(0 1px 1px #100509) drop-shadow(0 0 3px #ffb54066);
+}
+
+[data-prestige="tsunagite"] .prestige-emblem {
+    color: #f2feff;
+    letter-spacing: .13em;
+    background: linear-gradient(118deg, #0b4461, #06182d 33%, #08223d 73%, #462851) padding-box,
+                var(--foil) border-box;
+    box-shadow: inset 0 1px 1px #d3fbff50, 0 3px 14px #010e24a8, 0 0 18px #54deff36;
+    text-shadow: 0 1px 3px #041321, 0 0 10px #64dbff66;
 }
 
 .area-tag, .gate-tag {
@@ -1315,6 +1796,52 @@ function break50Loss(chart: Chart): string {
     border-color: color-mix(in srgb, var(--gate) 55%, transparent);
 }
 
+[data-prestige="pandora_boxxx"] .gate-tag {
+    letter-spacing: .1em;
+    background: linear-gradient(112deg,
+        color-mix(in srgb, var(--gate) 22%, #150e15),
+        color-mix(in srgb, var(--gate) 10%, #130b12) 72%,
+        color-mix(in srgb, var(--gate) 18%, #150e15));
+    border-color: color-mix(in srgb, var(--gate) 65%, transparent);
+    color: color-mix(in srgb, var(--gate) 56%, white);
+    text-shadow: 0 1px 2px #09030a, 0 0 10px color-mix(in srgb, var(--gate) 38%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gate) 28%, #fff3d620),
+                0 2px 7px #080307a8,
+                0 0 12px color-mix(in srgb, var(--gate) 16%, transparent);
+}
+
+[data-gate="pandora_last"] .gate-tag {
+    background: linear-gradient(114deg, #f6c36e, #ffebbc 39%, #efb562 81%, #dfacc0);
+    border-color: #ffe4aa;
+    color: #370e17;
+    letter-spacing: .12em;
+    text-shadow: none;
+    box-shadow: 0 0 15px #ed99363d, 3px 1px 9px #d16cff26;
+}
+
+[data-prestige="tsunagite"] .gate-tag {
+    background: linear-gradient(116deg, #0c3650, #041b32 57%, #312342);
+    letter-spacing: .1em;
+    box-shadow: inset 0 1px 0 #c8faff29, 0 2px 8px #020d1fb3;
+}
+
+.dedication {
+    padding: 0 1px 1px 15px;
+    border-left: 1px solid #aff6ff80;
+    font: italic 19px/1.1 Georgia, 'Times New Roman', serif;
+    letter-spacing: .055em;
+    color: #ffe3f8;
+    text-shadow: 0 1px 3px #031126, 0 0 8px #190e35, 0 0 15px #ff90ed80;
+}
+
+[data-prestige="pandora_boxxx"] .dedication {
+    border-left-color: #f3c47888;
+    font: 700 17px/1.1 'Torus', sans-serif;
+    letter-spacing: .18em;
+    color: #ffe6b8;
+    text-shadow: 0 1px 3px #12040a, 0 0 10px #c9463e66, 0 0 16px #ffb95c4d;
+}
+
 .prestige-rule {
     position: relative;
     flex: 1;
@@ -1334,13 +1861,13 @@ function break50Loss(chart: Chart): string {
     background: repeating-linear-gradient(90deg, #ffb64d 0 6px, #3f0913 6px 10px);
 }
 
-[data-gate] .prestige-rule {
+[data-prestige="kaleidxscope"] .prestige-rule {
     max-width: 226px;
     background: linear-gradient(90deg, #79f5ff, #ae97ff 24%, #ffa2e7 50%, #ffde9777 76%, transparent);
     filter: drop-shadow(0 0 4px #ad81ff99);
 }
 
-[data-gate] .prestige-rule::after {
+[data-prestige="kaleidxscope"] .prestige-rule::after {
     content: '';
     position: absolute;
     inset: -5px 0 auto;
@@ -1352,6 +1879,52 @@ function break50Loss(chart: Chart): string {
     outline: 1px solid #f5dfff;
     background: var(--foil);
     box-shadow: 0 0 10px #ff77e4;
+}
+
+/* 阶梯翼托起杯盏，金线在杯心处中断。 */
+[data-prestige="pandora_boxxx"] .prestige-rule {
+    max-width: 228px;
+    background: linear-gradient(90deg, #a4673b, #ffe4a9 21%, #af713a 36%, transparent 44% 56%, #c47f46 65%, #92243b 83%, transparent);
+    filter: drop-shadow(0 1px 3px #ee983745);
+}
+
+[data-gate="pandora_last"] .prestige-rule {
+    max-width: 184px;
+}
+
+[data-prestige="pandora_boxxx"] .prestige-rule::before,
+[data-prestige="pandora_boxxx"] .prestige-rule::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0 auto;
+    margin: auto;
+    width: 52px;
+    height: 16px;
+    background: linear-gradient(#fff2c2, var(--edge) 47%, #995532 66%, #f7d391);
+    clip-path: polygon(0 19%, 32% 19%, 40% 76%, 24% 76%, 19% 58%, 28% 58%, 25% 41%, 8% 41%,
+                       0 19%, 100% 19%, 92% 41%, 75% 41%, 72% 58%, 81% 58%, 76% 76%, 60% 76%, 68% 19%);
+}
+
+[data-prestige="pandora_boxxx"] .prestige-rule::after {
+    width: 16px;
+    clip-path: polygon(0 0, 100% 0, 81% 49%, 58% 63%, 58% 81%, 83% 91%, 83% 100%, 17% 100%, 17% 91%, 42% 81%, 42% 63%, 19% 49%);
+}
+
+[data-prestige="tsunagite"] .prestige-rule {
+    max-width: 148px;
+    background: linear-gradient(90deg, #96efff, #e4ffff 23%, #87c5ff 39%, #ff92e8 66%, transparent);
+    filter: drop-shadow(0 0 4px #6fccff80);
+}
+
+[data-prestige="tsunagite"] .prestige-rule::after {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 32%;
+    width: 32px;
+    height: 18px;
+    background: linear-gradient(121deg, #75edff 32%, #f6ffff 34% 49%, #b1acff 51% 64%, #ffa0ed 66%);
+    clip-path: polygon(0 50%, 38% 38%, 67% 0, 59% 37%, 100% 50%, 59% 62%, 32% 100%, 40% 62%);
 }
 
 [data-prestige] .artist-line {
@@ -1375,7 +1948,7 @@ function break50Loss(chart: Chart): string {
 }
 
 /* 外棱、斜切面和内侧台阶分别接光。所有反射都在原来的 6px 边内。 */
-[data-gate] .cover-frame {
+[data-prestige="kaleidxscope"] .cover-frame {
     background:
         radial-gradient(ellipse 117px 41px at 22px 3px, white, #afffff 24%, transparent),
         radial-gradient(ellipse 90px 46px at 96% 99%, white, #fff1c3 23%, transparent),
@@ -1396,6 +1969,9 @@ function break50Loss(chart: Chart): string {
     position: absolute;
     inset: 1px;
     border-radius: 29px;
+}
+
+[data-prestige="kaleidxscope"] .cover-frame::before {
     background:
         radial-gradient(ellipse 8px 100px at 0 37%, #d9ffff, #55e3ff96 26%, transparent),
         radial-gradient(ellipse 8px 82px at 100% 69%, #ffe3fc, #f98cde75 32%, transparent),
@@ -1411,8 +1987,62 @@ function break50Loss(chart: Chart): string {
     position: relative;
 }
 
-[data-gate] .cover-frame::after {
+[data-prestige="kaleidxscope"] .cover-frame::after {
     box-shadow: 0 0 0 1.5px #05061a, 0 0 0 2.2px #d1dfff72, inset 0 0 0 1px #eaffff87;
+}
+
+/* 一圈车削外棱、斜面上的窄反光和贴着曲绘的暗槽共用 6px。 */
+[data-prestige="pandora_boxxx"] .cover-frame {
+    --rim: conic-gradient(from -45deg, #fff3bf, #af743a 20deg, #5d3827 38deg, #db9751 66deg,
+        #ffedbd 84deg, #9f5d38 102deg, #3b1c20 129deg, #a4452a 155deg, #ffc275 180deg,
+        #9b542e 207deg, #4e2822 228deg, #c98f52 252deg, #ffe4a2 272deg, #92532c 296deg,
+        #503422 318deg, #fff3bf);
+    --bevel: linear-gradient(121deg, #c88844, #54301f 7%, #1d1215 13%, #99613a 18%, #f6d796 20%,
+        #784123 22%, #260f15 29%, #120d12 43%, #6b3924 52%, #edbf76 58%, #854329 59%,
+        #32151a 64%, #110d10 78%, #4d1a1a 88%, #db7541);
+    --groove: #11080b;
+    box-shadow:
+        0 6px 13px -5px #040203, -7px -6px 24px -13px #ffcb7e99, 7px 6px 20px -13px #ff522b96,
+        0 -5px 35px -13px #d38c4e94, -10px 0 54px -13px #8c122f94;
+}
+
+[data-prestige="tsunagite"] .cover-frame {
+    --rim: conic-gradient(from -45deg, #edffff, #61cefb 22deg, #185887 42deg, #89b1fa 67deg,
+        #ffe6ff 84deg, #876dad 106deg, #232e59 132deg, #cc77c4 156deg, #ffe1fc 180deg,
+        #c971b4 201deg, #5f4280 224deg, #9fb4fb 255deg, #b8feff 270deg, #3996c0 287deg,
+        #174670 317deg, #edffff);
+    --bevel: linear-gradient(121deg, #99ecff, #18415a 8%, #071e36 14%, #4b96b5 19%, #e9ffff 20%,
+        #628eb5 23%, #08203a 30%, #0f203e 42%, #715986 53%, #ffddfc 58%, #a762a5 59%,
+        #30254d 65%, #051b30 79%, #53376c 87%, #ff99d8);
+    --groove: #021428;
+    box-shadow:
+        0 6px 13px -5px #010814, -7px -6px 24px -13px #77f6ffab, 7px 6px 21px -12px #ff6eda96,
+        0 -5px 38px -12px #2bbce4a6, -10px 0 54px -13px #117bb78c;
+}
+
+[data-prestige="pandora_boxxx"] .cover-frame,
+[data-prestige="tsunagite"] .cover-frame {
+    background:
+        radial-gradient(ellipse 108px 46px at 21px 3px, white, var(--glint-pearl) 19%, transparent),
+        radial-gradient(ellipse 80px 40px at 97% 99%, white, var(--glint-right) 27%, transparent),
+        var(--rim);
+}
+
+[data-prestige="pandora_boxxx"] .cover-frame::before,
+[data-prestige="tsunagite"] .cover-frame::before {
+    background:
+        radial-gradient(ellipse 7px 89px at 0 37%, var(--glint-left), transparent),
+        radial-gradient(ellipse 7px 73px at 100% 69%, var(--glint-right), transparent),
+        radial-gradient(ellipse 73px 34px at 21px 2px, white, var(--glint-left) 25%, transparent),
+        radial-gradient(ellipse 54px 32px at 97% 99%, #fff5ed, var(--glint-right) 25%, transparent),
+        var(--bevel);
+    box-shadow: inset 0 0 0 1px #05081369, inset 0 2px 2px #fffcf53b;
+}
+
+[data-prestige="pandora_boxxx"] .cover-frame::after,
+[data-prestige="tsunagite"] .cover-frame::after {
+    box-shadow: 0 0 0 1.5px var(--groove), 0 0 0 2.2px color-mix(in srgb, var(--ink) 55%, transparent),
+                inset 0 0 0 1px color-mix(in srgb, var(--glint-pearl) 52%, transparent);
 }
 
 .bezel-light {
@@ -1443,10 +2073,22 @@ function break50Loss(chart: Chart): string {
     box-shadow: 0 0 0 1px #ffeda4, 0 0 12px #ffa6414d;
 }
 
-[data-gate] .section-tag {
+[data-prestige="kaleidxscope"] .section-tag {
     color: #1a1034;
     background: linear-gradient(105deg, #9df7ff, #d2c2ff, #ffcbf6);
     box-shadow: 0 0 0 1px #dcf9ff, 0 0 12px #a96bff66;
+}
+
+[data-prestige="pandora_boxxx"] .section-tag {
+    color: #340d16;
+    background: linear-gradient(109deg, #d89956, #ffeab9 42%, #e3ad67 90%);
+    box-shadow: 0 0 0 1px #ffdfad, 0 0 14px #cb793845;
+}
+
+[data-prestige="tsunagite"] .section-tag {
+    color: #031d38;
+    background: linear-gradient(109deg, #78eaff, #d6fbff 44%, #f4bcf1);
+    box-shadow: 0 0 0 1px #e1fbff, 0 0 14px #5bdcff52;
 }
 
 .chart-header .font-rodin {
@@ -1455,7 +2097,7 @@ function break50Loss(chart: Chart): string {
     color: var(--ink);
 }
 
-[data-gate] .chart-header .font-rodin::before {
+[data-prestige="kaleidxscope"] .chart-header .font-rodin::before {
     content: '';
     display: inline-block;
     width: 10px;
@@ -1488,10 +2130,22 @@ function break50Loss(chart: Chart): string {
     color: var(--ink);
 }
 
-[data-gate] .footer-text {
+[data-prestige="kaleidxscope"] .footer-text {
     background: linear-gradient(95deg, #a8f7ff, #d2ccff, #ffedb0);
     background-clip: text;
     color: transparent;
     text-shadow: 0 0 10px #a9ffff40;
+}
+
+[data-prestige="pandora_boxxx"] .footer-text {
+    color: #d5ac76;
+    text-shadow: 0 0 9px #db864330;
+}
+
+[data-prestige="tsunagite"] .footer-text {
+    background: linear-gradient(102deg, #88d6f4, #d6faff 45%, #f0b8e8);
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 0 10px #8beaff33;
 }
 </style>

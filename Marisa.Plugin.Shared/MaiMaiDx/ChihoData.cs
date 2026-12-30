@@ -37,6 +37,17 @@ public sealed class ChihoData
     private readonly (string Token, AreaEntry Area)[] _tokensLongestFirst;
     private readonly Dictionary<long, SongPrestigeInfo> _songPrestige = new();
 
+    private static readonly (long SongId, string GateKey, int FrameId)[] PandoraFrames =
+    [
+        (799, "pandora_green",    250709),
+        (803, "pandora_blue",     250711),
+        (812, "pandora_pink",     250712),
+        (820, "pandora_murasaki", 250713),
+        (825, "pandora_milk",     250714),
+        (833, "pandora_orange",   250715),
+        (834, "pandora_last",     250717)
+    ];
+
     public sealed record SongPrestigeInfo(
         string Tier,
         string? AreaName = null,
@@ -86,15 +97,24 @@ public sealed class ChihoData
             .ThenBy(a => a.Id, StringComparer.Ordinal)
             .ToArray();
 
+        // 仅有有效区域时启用固定曲目。按优先级首次命中即保留，不向区域 SongIds 添加成员。
+        foreach (var area in orderedAreas.Where(a => a.Id == "special:kaleidxscope"))
+        {
+            foreach (var id in area.SongIds)
+                _songPrestige.TryAdd(id, KaleidxscopePrestige(id));
+        }
+
+        if (orderedAreas.Length > 0)
+        {
+            foreach (var (id, gateKey, frame) in PandoraFrames)
+                _songPrestige.TryAdd(id, new SongPrestigeInfo("pandora_boxxx", "PANDORA BOXXX", gateKey, frame));
+            _songPrestige.TryAdd(11663, new SongPrestigeInfo("tsunagite", "KING OF PERFORMAI", "kop5", 11663));
+        }
+
         foreach (var area in orderedAreas)
         {
-            // 万花筒以区域收录为准。挑战曲按区域 Id 顺序取首个来源，不扩充区域的 SongIds。
-            if (area.Id == "special:kaleidxscope")
-            {
-                foreach (var id in area.SongIds)
-                    _songPrestige[id] = KaleidxscopePrestige(id);
-            }
-            else if (area.Kind == "chiho")
+            // 多个区域的挑战曲重复时，按区域 Id 的 Ordinal 顺序取首个来源。
+            if (area.Kind == "chiho" && area.Id != "special:kaleidxscope")
             {
                 foreach (var id in area.ChallengeSongIds)
                     _songPrestige.TryAdd(id, new SongPrestigeInfo("perfect_challenge", area.DisplayName));
@@ -114,7 +134,8 @@ public sealed class ChihoData
             .ToArray();
     }
 
-    public SongPrestigeInfo? GetSongPrestige(long songId) => _songPrestige.GetValueOrDefault(songId);
+    public SongPrestigeInfo? GetSongPrestige(long songId) =>
+        songId > 100000 ? null : _songPrestige.GetValueOrDefault(songId);
 
     private static SongPrestigeInfo KaleidxscopePrestige(long songId)
     {
