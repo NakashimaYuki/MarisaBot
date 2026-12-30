@@ -1848,7 +1848,7 @@ public partial class MaiMaiDx
                             new
                             {
                                 cmd = new[] { "游戏区域（ちほー）" },
-                                doc = "支持单体区域（`天界区域5` `天界5区域` `DECO*27区域` `Phigros区域`）、系列聚合（`天界系列` `天界系列区域` `大都会系列`）、七大区域/扉门（`神様エリア` `白之门`）与 `万花筒`（`KALEIDXSCOPE`、`7sRef`）。",
+                                doc = "支持单体区域（`天界区域5` `天界5区域` `DECO*27区域` `Phigros区域`）、系列聚合（`天界系列` `天界系列区域` `大都会系列`）、扉门区域（`神明区域` `神様エリア` `白之门`）与 `万花筒`（`KALEIDXSCOPE`、`7sRef`）。",
                                 param = (string?)null,
                                 sub = Array.Empty<object>()
                             },
@@ -2049,8 +2049,13 @@ public partial class MaiMaiDx
 
         // 标题原样使用用户输入的命令文本（含"完成表"）。
         var title = raw.Trim();
-        var im = await MaiMaiDraw.DrawPlateProgress(query!, pairs, PlateData.NamePlateCharts(query!, SongDb.SongList), scores, title);
-        var sentId = await message.ReplyWithIdAsync(MessageChain.FromImageB64(im));
+        var (payload, companion) = MaiMaiDraw.BuildPlateProgressPayload(
+            query!, pairs, PlateData.NamePlateCharts(query!, SongDb.SongList), scores, title);
+        var im = await MaiMaiDraw.DrawPlateProgress(payload);
+        var reply = companion is null
+            ? MessageChain.FromImageB64(im)
+            : new MessageChain(MessageDataImage.FromBase64(im), new MessageDataText($"\n{companion}"));
+        var sentId = await message.ReplyWithIdAsync(reply);
         RecordPlateSnapshot(message, sentId, player, nickname, title, query!, pairs, scores);
 
         return MarisaPluginTaskState.CompletedTask;

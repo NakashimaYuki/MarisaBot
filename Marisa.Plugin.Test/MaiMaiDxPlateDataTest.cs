@@ -4,6 +4,7 @@ using System.Dynamic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Newtonsoft.Json.Linq;
 using Marisa.Plugin.Shared.MaiMaiDx;
 using NUnit.Framework;
 
@@ -95,6 +96,104 @@ public class MaiMaiDxPlateDataTest
         }).ToArray();
 
         return new MaiMaiSong(song);
+    }
+
+    [TestCase(602)]
+    [TestCase(MaiMaiDraw.MaxPlateRenderCharts)]
+    public void PlateWithinLimit_KeepsEveryChartAndOriginalTitle(int count)
+    {
+        var pairs = Enumerable.Range(1, count).Select(i => (12.0, 3, CreateSong(i, "maimai"))).ToArray();
+        const string title = "舞将完成表";
+        var (payload, companion) = MaiMaiDraw.BuildPlateProgressPayload(MustParse(title), pairs, [],
+            new Dictionary<(long, int), SongScore>(), title);
+        Assert.That(payload.Title, Is.EqualTo(title));
+        Assert.That(companion, Is.Null);
+        Assert.That(JArray.FromObject(payload.GroupedSongs).Single()["x"]!.Count(), Is.EqualTo(count));
+    }
+
+    [Test]
+    public void HugePlate_KeepsOnlyContiguousWholeLevels_AndReportsAll1226Charts()
+    {
+        const string title = "真超檄橙晓桃樱紫堇白雪辉熊爽祭双镜彩丸将完成表";
+        var query = MustParse(title);
+        var levels = new[] { ("15", 15.0, 2), ("14+", 14.8, 66), ("14", 14.1, 152),
+            ("13+", 13.7, 300), ("13", 13.1, 346), ("12+", 12.7, 290), ("9", 9.0, 70) };
+        var id = 20000;
+        var pairs = levels.SelectMany(g => Enumerable.Range(0, g.Item3).Select(i =>
+        {
+            var song = CreateSong(++id, "maimai");
+            song.Levels[3] = g.Item1;
+            song.Constants[3] = g.Item2 + (i % 2) / 10.0;
+            return (Constant: song.Constants[3], LevelIdx: 3, Song: song);
+        })).ToArray();
+        var scores = pairs.ToDictionary(p => (p.Song.Id, 3), p => new SongScore
+        {
+            Achievement = p.Song.Id % 2 == 0 ? 100 : 99.9999
+        });
+        scores[(pairs[0].Song.Id, 4)] = new SongScore { Achievement = 101 };
+        var (payload, companion) = MaiMaiDraw.BuildPlateProgressPayload(query, pairs.Reverse().ToArray(), [], scores, title);
+        var groups = JArray.FromObject(payload.GroupedSongs);
+        Assert.That(groups.Select(g => (string?)g["Key"]), Is.EqualTo(new[] { "15", "14+", "14", "13+" }));
+        Assert.That(groups.Select(g => g["x"]!.Count()), Is.EqualTo(new[] { 2, 66, 152, 300 }));
+        var kept = pairs.Take(520).OrderByDescending(t => t.Constant).ThenBy(t => t.Song.Id).ToList();
+        Assert.That(groups.SelectMany(g => g["x"]!).Select(t => (long)t["Item3"]!["Id"]!),
+            Is.EqualTo(kept.Select(t => t.Song.Id)));
+        Assert.That(payload.Scores.Keys, Is.EquivalentTo(kept.Select(t => (t.Song.Id, 3))));
+        Assert.That(payload.Scores.Count, Is.LessThanOrEqualTo(MaiMaiDraw.MaxPlateRenderCharts));
+        Assert.That(payload.Title, Is.EqualTo(title + "（≥13+）"));
+        Assert.That(companion, Does.Contain("已完成 613 / 1226，剩余 613").And.Contain("≥13+ 共 520 张")
+            .And.Contain("mai 真-辉13完成表"));
+    }
+
+    [Test]
+    public void OversizedHighestLevel_CutsByConstantThenSongAndDifficulty()
+    {
+        const string title = "舞将完成表";
+        var songs = Enumerable.Range(1, 321).Select(i => CreateSong(i, "maimai")).ToList();
+        foreach (var song in songs) song.Levels[3] = song.Levels[4] = "13";
+        var pairs = songs.SelectMany(song => new[] { 4, 3 }.Select(idx =>
+            (Constant: song.Id % 2 == 0 ? 13.5 : 13.0, LevelIdx: idx, Song: song))).ToArray();
+        var (payload, companion) = MaiMaiDraw.BuildPlateProgressPayload(MustParse(title), pairs, [],
+            new Dictionary<(long, int), SongScore>(), title);
+        var group = JArray.FromObject(payload.GroupedSongs).Single();
+        var charts = group["x"]!.Select(t => ((double)t["Item1"]!, (long)t["Item3"]!["Id"]!, (int)t["Item2"]!));
+        Assert.That(charts, Is.EqualTo(pairs.OrderByDescending(t => t.Constant)
+            .ThenBy(t => t.Song.Id).ThenBy(t => t.LevelIdx).Take(620).Select(t => (t.Constant, t.Song.Id, t.LevelIdx))));
+        Assert.That(payload.Title, Is.EqualTo(title + "（高定数前620张）"));
+        Assert.That(companion, Does.Contain("已完成 0 / 642，剩余 642").And.Contain("高定数前 620 张"));
+    }
+
+    [Test]
+    public void ExplicitLevel_UsesConstantGroupsAndCountsDxScoreFromChartNotes()
+    {
+        const string title = "13完成表";
+        var query = MustParse(title) with { Threshold = new(PlateData.Dimension.DxScore, 4, "4★") };
+        var pairs = Enumerable.Range(1, 630).Select(i => (i <= 600 ? 13.5 : 13.4, 4, CreateSong(i, "maimai"))).ToArray();
+        var scores = new Dictionary<(long, int), SongScore>
+        {
+            [(1, 4)] = new() { DxScore = 342 }, // 95% of 120 notes x 3
+            [(2, 4)] = new() { DxScore = 341 },
+            [(630, 4)] = new() { DxScore = 360 },
+            [(1, 3)] = new() { DxScore = 360 }
+        };
+        var (payload, companion) = MaiMaiDraw.BuildPlateProgressPayload(query, pairs, [], scores, title);
+        var json = JObject.FromObject(payload);
+        Assert.That((string?)json["GroupedSongs"]![0]!["Key"], Is.EqualTo("13.5"));
+        Assert.That((long)json["GroupedSongs"]![0]!["x"]![0]!["Item3"]!["MaxDx"]!, Is.EqualTo(360));
+        Assert.That(((JObject)json["Scores"]!).Properties().Select(p => p.Name),
+            Is.EquivalentTo(new[] { "(1, 4)", "(2, 4)" }));
+        Assert.That(companion, Does.Contain("已完成 2 / 630，剩余 628").And.Contain("≥13.5 共 600 张"));
+    }
+
+    [TestCase(PlateData.Dimension.Fc, 3, "ap", "fcp")]
+    [TestCase(PlateData.Dimension.Fs, 4, "fdx", "fsp")]
+    public void PlateCompletion_UsesOrdinalAndRejectsMissingScores(PlateData.Dimension dim, int level, string pass, string fail)
+    {
+        var song = CreateSong(1, "maimai");
+        var threshold = new PlateData.Threshold(dim, level, "");
+        Assert.That(PlateData.IsSatisfied(threshold, new SongScore { Fc = pass, Fs = pass }, song, 3), Is.True);
+        Assert.That(PlateData.IsSatisfied(threshold, new SongScore { Fc = fail, Fs = fail }, song, 3), Is.False);
+        Assert.That(PlateData.IsSatisfied(threshold, null, song, 3), Is.False);
     }
 
     [TestCase("真大将完成表",   "真",        13)]

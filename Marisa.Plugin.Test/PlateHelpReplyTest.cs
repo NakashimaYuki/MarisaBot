@@ -118,6 +118,9 @@ public class PlateHelpReplyTest
             Assert.That(json, Does.Contain("真-辉"));
             Assert.That(json, Does.Contain("天界区域5"));
             Assert.That(json, Does.Contain("天界系列"));
+            Assert.That(json, Does.Contain("扉门区域"));
+            Assert.That(json, Does.Contain("神明区域"));
+            Assert.That(json, Does.Not.Contain("大区域"));
             Assert.That(json, Does.Contain("万花筒"));
             Assert.That(json, Does.Contain("\"sections\""));
             Assert.That(json, Does.Contain("可尝试以下指令"));

@@ -181,6 +181,15 @@ public static class PlateData
         _                     => 0,
     };
 
+    public static bool IsSatisfied(Threshold threshold, SongScore? score, MaiMaiSong song, int levelIdx)
+    {
+        if (score is null) return false;
+        if (threshold.Dim != Dimension.DxScore) return LevelOf(threshold.Dim, score) >= threshold.Level;
+
+        var maxDx = levelIdx < song.Charts.Count ? song.Charts[levelIdx].Notes.Sum() * 3L : 0L;
+        return DxScoreStar(score.DxScore, maxDx) >= threshold.Level;
+    }
+
     private static readonly string[] FinaleAndEarlierVersions =
     [
         "maimai",

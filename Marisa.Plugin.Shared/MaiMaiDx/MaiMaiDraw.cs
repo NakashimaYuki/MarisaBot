@@ -373,23 +373,32 @@ public static class MaiMaiDraw
         MaxDx = levelIdx < song.Charts.Count ? song.Charts[levelIdx].Notes.Sum() * 3 : 0,
     };
 
-    /// <summary>
-    ///     画完成表（plate progress）。复用 /maimai/summary 前端页面 + plate 模式：
-    ///     额外传 query 信息（dim/level/displayName/levelIdx），前端按维度筛达成 + 叠印章 + 居中 marker。
-    /// </summary>
-    public static async Task<string> DrawPlateProgress(
+    // 静态曲库「舞」517 紫 + 59 白 = 576 张，现场报告约 602 张（13,143px）。每行 8 张、步长 150px，
+    // 620 张约 78 行，给分组标题、末行空位和姓名框留出空间，避开 Chrome 125 的 16,384px 上限。
+    public const int MaxPlateRenderCharts = 620;
+
+    public sealed record PlateProgressPayload(
+        object[] GroupedSongs,
+        IReadOnlyDictionary<(long SongId, int LevelIdx), SongScore> Scores,
+        string Title,
+        object Plate);
+
+    public static Task<string> DrawPlateProgress(PlateProgressPayload payload) =>
+        WebApi.MaiMaiSummary(new WebContext(payload).Id);
+
+    public static (PlateProgressPayload Payload, string? CompanionText) BuildPlateProgressPayload(
         PlateData.Query query,
         IReadOnlyList<(double Constant, int LevelIdx, MaiMaiSong Song)> pairs,
         IReadOnlyList<(double Constant, int LevelIdx, MaiMaiSong Song)> namePlateCharts,
         IReadOnlyDictionary<(long SongId, int LevelIdx), SongScore> scores,
         string title)
     {
-        // 分组策略：
-        // - Level selector (输入 "14" / "14+")：按定数 F1 字符串分组（"14.6" / "14.5" / ... / "14.0"），
-        //   因为整张表都是同一 lv label，再按 label 分组等于一个大 group，没有可读性。
-        // - 其他 selector（版本/谱师/类别/作曲家/定数等）：按 lv label 分组（"15+" / "15" / "14+" / ...），
-        //   跨多 lv label 时分块呈现。
-        // 任一 selector 是 Level（如 "镜代13+" 含 Level("13+")）就按定数分组。
+        var fullTotal = pairs.Count;
+        var fullDone = pairs.Count(t => PlateData.IsSatisfied(query.Threshold,
+            scores.GetValueOrDefault((t.Song.Id, t.LevelIdx)), t.Song, t.LevelIdx));
+        var fullRemaining = fullTotal - fullDone;
+
+        // Summary.vue 按原序展示后端分组。指定等级时按定数细分，其余按游戏内显示等级分组。
         var isLevelSelector = query.Selectors.Any(s => s is PlateData.Selector.Level);
 
         string GroupKey((double Constant, int LevelIdx, MaiMaiSong Song) t) =>
@@ -402,22 +411,53 @@ public static class MaiMaiDraw
                 ? (int)Math.Round(double.Parse(key, System.Globalization.CultureInfo.InvariantCulture) * 10)
                 : LevelSortKey(key);
 
-        var grouped = pairs
-            .OrderByDescending(t => t.Constant)
-            .GroupBy(GroupKey)
-            .OrderByDescending(g => GroupSortKey(g.Key))
-            .Select(g => new
-            {
-                Key = g.Key,
-                x = g.Select(t => new { Item1 = t.Constant, Item2 = t.LevelIdx, Item3 = ProjectSong(t.Song, t.LevelIdx) }).ToArray(),
-            })
-            .ToArray();
+        var ordered = pairs.OrderByDescending(t => t.Constant);
+        if (fullTotal > MaxPlateRenderCharts)
+            ordered = ordered.ThenBy(t => t.Song.Id).ThenBy(t => t.LevelIdx);
 
-        var ctx = new WebContext();
-        ctx.Put("GroupedSongs", grouped);
-        ctx.Put("Scores", scores);
-        ctx.Put("Title", title);
-        ctx.Put("Plate", new
+        var groups = ordered.GroupBy(GroupKey).OrderByDescending(g => GroupSortKey(g.Key));
+        var grouped = new List<object>();
+        var renderedScores = new Dictionary<(long SongId, int LevelIdx), SongScore>();
+        var renderedCount = 0;
+        var lowestKept = "";
+        var partialGroup = false;
+        foreach (var group in groups)
+        {
+            // 遇到放不下的组就停，只有最高组本身超限时才允许拆组。
+            if (renderedCount + group.Count() > MaxPlateRenderCharts)
+            {
+                if (renderedCount > 0) break;
+                partialGroup = true;
+            }
+
+            var charts = group.Take(MaxPlateRenderCharts).ToArray();
+            foreach (var chart in charts)
+            {
+                var key = (chart.Song.Id, chart.LevelIdx);
+                if (scores.TryGetValue(key, out var score)) renderedScores[key] = score;
+            }
+            grouped.Add(new
+            {
+                group.Key,
+                x = charts.Select(t => new { Item1 = t.Constant, Item2 = t.LevelIdx, Item3 = ProjectSong(t.Song, t.LevelIdx) }).ToArray(),
+            });
+            lowestKept = group.Key;
+            renderedCount += charts.Length;
+            if (renderedCount == MaxPlateRenderCharts) break;
+        }
+
+        string? companion = null;
+        if (renderedCount < fullTotal)
+        {
+            var label = partialGroup ? $"高定数前{renderedCount}张" : $"≥{lowestKept}";
+            title += $"（{label}）";
+            var shown = partialGroup ? $"高定数前 {renderedCount} 张" : $"{label} 共 {renderedCount} 张";
+            companion = $"全范围进度：已完成 {fullDone} / {fullTotal}，剩余 {fullRemaining} 张。因谱面数量过多，本图仅展示 {shown}。" +
+                        "可拆分版本或加等级筛选（如「mai 真-辉13完成表」）查看其余谱面。";
+        }
+
+        // 姓名框进度覆盖全部要求难度，不能复用只含图中谱面的 renderedScores。
+        var plate = new
         {
             Dim          = query.Threshold.Dim.ToString(),  // "Achievement" / "Fc" / "Fs" / "DxScore"
             Level        = query.Threshold.Level,
@@ -430,12 +470,12 @@ public static class MaiMaiDraw
                 {
                     LevelIdx = g.Key,
                     Total    = g.Count(),
-                    Done     = g.Count(t => scores.TryGetValue((t.Song.Id, t.LevelIdx), out var s) &&
-                                            PlateData.LevelOf(query.Threshold.Dim, s) >= query.Threshold.Level),
+                    Done     = g.Count(t => PlateData.IsSatisfied(query.Threshold,
+                        scores.GetValueOrDefault((t.Song.Id, t.LevelIdx)), t.Song, t.LevelIdx)),
                 })
                 .ToArray(),
-        });
-        return await WebApi.MaiMaiSummary(ctx.Id);
+        };
+        return (new PlateProgressPayload(grouped.ToArray(), renderedScores, title, plate), companion);
     }
 
     /// <summary>把 maimai 难度字符串排序成整数（"15"=30, "15+"=31, "14"=28, "14+"=29 ...）。</summary>

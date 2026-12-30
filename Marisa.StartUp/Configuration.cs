@@ -27,13 +27,13 @@ public static class Configuration
         var error = new FileTarget("ErrorTarget")
         {
             FileName = "${basedir}/logs/error/${shortdate}.log",
-            Layout   = "[${longdate}][${level:uppercase=true}] ${message}\n\n"
+            Layout   = "[${longdate}][${level:uppercase=true}] ${message} ${exception:format=tostring}\n\n"
         };
 
         var warn = new FileTarget("WarnTarget")
         {
             FileName = "${basedir}/logs/warn/${shortdate}.log",
-            Layout   = "[${longdate}][${level:uppercase=true}] ${message}\n\n"
+            Layout   = "[${longdate}][${level:uppercase=true}] ${message} ${exception:format=tostring}\n\n"
         };
 
         var trace = new FileTarget("TraceTarget")
