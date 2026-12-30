@@ -66,6 +66,7 @@ function placeOf(row: VersusStanding) {
     --standing-line:var(--vs-border,rgba(236,228,255,.16));
     --standing-muted:var(--vs-muted,rgba(235,229,249,.7));
     --standing-font:var(--vs-rodin,'SEGA NewRodin',sans-serif);
+    --standing-torus:var(--vs-torus,'Torus',sans-serif);
     margin-top:22px;
     padding:16px 18px 10px;
     border:1px solid var(--standing-line);
@@ -102,7 +103,7 @@ function placeOf(row: VersusStanding) {
     .standing { min-height:42px; }
     .standing + .standing { border-top:1px solid #ffffff10; }
     .standing.leader { background:linear-gradient(90deg,#ffd75e10,transparent 83%); }
-    .standing-place { font:900 18px/1.3 var(--standing-font); text-align:center; color:var(--standing-muted); }
+    .standing-place { font:900 19px/1.2 var(--standing-torus); text-align:center; color:var(--standing-muted); }
     .leader .standing-place { text-shadow:0 0 10px var(--vs-gold-glow,rgba(255,201,82,.2)); }
     .standing-name { min-width:0; display:flex; align-items:center; gap:8px; font:700 16px/1.45 'Microsoft YaHei',sans-serif; }
     .standing-name>span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -130,15 +131,15 @@ function placeOf(row: VersusStanding) {
         box-shadow:inset 0 1px #ffffff30;
     }
     .rate,.record,.rounds {
-        font:700 13px/1.4 var(--standing-font);
+        font:700 14px/1.3 var(--standing-torus);
         font-kerning:none;
         font-variant-numeric:tabular-nums;
         text-align:right;
         white-space:nowrap;
         color:#e1daec;
     }
-    .rate { color:#fff; font-size:18px; }
-    .rate small { margin-left:2px; font-size:11px; color:var(--standing-muted); }
+    .rate { color:#fff; font-weight:900; font-size:21px; }
+    .rate small { margin-left:2px; font-size:12px; color:var(--standing-muted); }
     .rate.empty { color:var(--standing-muted); }
     .record i,.rounds i { margin:0 3px; font-style:normal; color:#ffffff80; }
     .left .standing-place,.left .standing-name>span,.left .rate,.left .record,.left .rounds { color:rgba(255,255,255,.62); }

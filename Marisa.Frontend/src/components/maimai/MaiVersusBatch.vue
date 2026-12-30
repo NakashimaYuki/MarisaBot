@@ -135,16 +135,18 @@ function outcomeLabel(outcome: Outcome) { return ({left: 'WIN', right: 'WIN', dr
     --vs-left:#79e6fa;
     --vs-right:#f2a6df;
     --vs-rodin:'SEGA NewRodin',sans-serif;
+    --vs-torus:'Torus',sans-serif;
     --vs-yahei:'Microsoft YaHei',sans-serif;
     --vs-name-font:var(--vs-rodin);
 }
 
 [data-game="maimai"] {
     .has-han { --vs-name-font:var(--vs-yahei); }
-    .eyebrow,.footer-text { font:700 10px/1.5 var(--vs-rodin); letter-spacing:.28em; }
-    .badge,.page-badge { font-family:var(--vs-rodin); line-height:1.4; }
-    .row-number { min-width:19px; width:auto; font:700 10px/1.4 var(--vs-rodin); white-space:nowrap; }
-    .song-id,.chart-meta .constant { font:700 10px/1.4 var(--vs-rodin); }
+    .eyebrow,.footer-text { font:700 11px/1.4 var(--vs-torus); letter-spacing:.3em; }
+    .badge,.page-badge { font-family:var(--vs-torus); line-height:1.15; }
+    .row-number { min-width:19px; width:auto; font:700 12px/1.4 var(--vs-torus); white-space:nowrap; }
+    .chart-meta .constant { font:700 12px/1.4 var(--vs-torus); translate:0 -1px; }
+    .song-id { font:700 11px/1.4 var(--vs-torus); }
     .chart-meta>b { line-height:1.4; }
     .song-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
     .vs-emblem {
@@ -152,16 +154,17 @@ function outcomeLabel(outcome: Outcome) { return ({left: 'WIN', right: 'WIN', dr
         place-items:center;
         width:64px;
         height:40px;
+        padding-bottom:3px;
         border:1px solid #ede5ff59;
         border-radius:12px;
         background:linear-gradient(150deg,#392a51,#100c1f 70%);
         box-shadow:inset 0 1px #ffffff2b,0 4px 12px #03010c66;
         color:#fff;
-        font:900 21px/1 var(--vs-rodin);
-        letter-spacing:.04em;
+        font:900 24px/1 var(--vs-torus);
+        letter-spacing:.06em;
     }
     .achievement {
-        font:900 var(--vs-score-size)/1.25 var(--vs-rodin);
+        font:900 var(--vs-score-size)/1.15 var(--vs-torus);
         font-variant-numeric:tabular-nums;
         font-kerning:none;
         white-space:nowrap;
@@ -176,7 +179,7 @@ function outcomeLabel(outcome: Outcome) { return ({left: 'WIN', right: 'WIN', dr
 .version-logo { width:112px; height:74px; object-fit:contain; }
 .eyebrow { font:700 11px 'Torus',sans-serif; letter-spacing:.3em; color:#c4b9d3; }
 h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:.08em; }
-.page-badge { display:flex; align-items:baseline; gap:5px; padding:10px 17px; border:1px solid #ffffff2a; border-radius:14px; background:#ffffff08; font-family:'Torus',sans-serif; }
+.page-badge { display:flex; align-items:baseline; gap:5px; padding:8px 17px 12px; border:1px solid #ffffff2a; border-radius:14px; background:#ffffff08; font-family:'Torus',sans-serif; }
 .page-badge strong { font-size:32px; }
 .page-badge span { font-size:16px; color:#b5a6c9; }
 .scope-line { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:20px 0 18px; font:700 14px 'Microsoft YaHei',sans-serif; color:#d4cadd; }
@@ -247,7 +250,7 @@ h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:
         margin-top:5px;
         font:700 14px var(--vs-yahei);
     }
-    .win-count b { grid-column:2; grid-row:1; font:900 41px/57px var(--vs-rodin); }
+    .win-count b { grid-column:2; grid-row:1; font:900 44px/52px var(--vs-torus); translate:0 -2px; }
     .win-count small { grid-column:3; grid-row:1; justify-self:start; font-size:15px; }
     .lead-tag {
         grid-column:1;
@@ -301,7 +304,7 @@ h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:
     .left.is-win::after { right:0; }
     .right.is-win::after { left:0; }
     /* 固定七位数字的右边界，99 与 100 开头的成绩共用小数点位置。 */
-    .achievement { width:172px; color:#ece6f4; }
+    .achievement { width:128px; color:#ece6f4; }
     .is-win .achievement { color:var(--side-color); }
     .score-badges,.completion { display:flex; align-items:center; justify-content:center; height:22px; gap:6px; }
     .completion { gap:4px; }
@@ -325,10 +328,10 @@ h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:
     }
     .outcome-cell.draw { color:var(--vs-draw); }
     .outcome-cell.unplayed { color:var(--vs-muted); }
-    .outcome-cell > :is(b, small) { translate:0 -3px; }
-    .outcome-cell:is(.draw, .unplayed) > :is(b, small) { translate:0 -5px; }
-    .outcome-cell b { font:900 19px/20px var(--vs-rodin); }
-    .outcome-cell small { font:700 10px/13px var(--vs-yahei); white-space:nowrap; }
-    .outcome-cell.left small,.outcome-cell.right small { font-family:var(--vs-rodin); letter-spacing:.06em; }
+    .outcome-cell > :is(b, small) { translate:0 -2px; }
+    .outcome-cell.unplayed > b { translate:0 -3px; }
+    .outcome-cell b { font:700 22px/20px 'Torus','Microsoft YaHei',sans-serif; }
+    .outcome-cell small { font:700 10px/12px var(--vs-yahei); white-space:nowrap; }
+    .outcome-cell.left small,.outcome-cell.right small { font-family:var(--vs-torus); letter-spacing:.06em; }
 }
 </style>

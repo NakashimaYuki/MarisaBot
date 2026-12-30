@@ -105,20 +105,22 @@ function playedCount(row: VersusChart) { return row.Cells.filter(c => c.Score.St
     --vs-left:#79e6fa;
     --vs-right:#f2a6df;
     --vs-rodin:'SEGA NewRodin',sans-serif;
+    --vs-torus:'Torus',sans-serif;
     --vs-yahei:'Microsoft YaHei',sans-serif;
     --vs-name-font:var(--vs-rodin);
 }
 
 [data-game="maimai"] {
     .has-han { --vs-name-font:var(--vs-yahei); }
-    .eyebrow,.footer-text { font:700 10px/1.5 var(--vs-rodin); letter-spacing:.28em; }
-    .badge,.page-badge { font-family:var(--vs-rodin); line-height:1.4; }
-    .row-number { min-width:19px; width:auto; font:700 10px/1.4 var(--vs-rodin); white-space:nowrap; }
-    .song-id,.chart-meta .constant { font:700 10px/1.4 var(--vs-rodin); }
+    .eyebrow,.footer-text { font:700 11px/1.4 var(--vs-torus); letter-spacing:.3em; }
+    .badge,.page-badge { font-family:var(--vs-torus); line-height:1.15; }
+    .row-number { min-width:19px; width:auto; font:700 12px/1.4 var(--vs-torus); white-space:nowrap; }
+    .chart-meta .constant { font:700 12px/1.4 var(--vs-torus); translate:0 -1px; }
+    .song-id { font:700 11px/1.4 var(--vs-torus); }
     .chart-meta>b { line-height:1.4; }
     .song-title { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
     .achievement {
-        font:900 var(--vs-score-size)/1.25 var(--vs-rodin);
+        font:900 var(--vs-score-size)/1.15 var(--vs-torus);
         font-variant-numeric:tabular-nums;
         font-kerning:none;
         white-space:nowrap;
@@ -134,7 +136,7 @@ function playedCount(row: VersusChart) { return row.Cells.filter(c => c.Score.St
 .eyebrow { font:700 11px 'Torus',sans-serif; letter-spacing:.3em; color:#c4b9d3; }
 h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:.08em; }
 .badges { display:flex; gap:10px; }
-.badge { display:flex; align-items:baseline; gap:6px; padding:10px 17px; border:1px solid #ffffff2a; border-radius:14px; background:#ffffff08; font-family:'Torus',sans-serif; }
+.badge { display:flex; align-items:baseline; gap:6px; padding:8px 17px 12px; border:1px solid #ffffff2a; border-radius:14px; background:#ffffff08; font-family:'Torus',sans-serif; }
 .badge strong { font-size:32px; }
 .badge span { font-size:13px; letter-spacing:.18em; color:#b5a6c9; }
 .scope-line { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:20px 0 18px; font:700 14px 'Microsoft YaHei',sans-serif; color:#d4cadd; }
@@ -161,8 +163,8 @@ h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:
 .hint { color:#bba7c9; font:700 12px 'Microsoft YaHei',sans-serif; }
 
 .multi-batch[data-game="maimai"] {
-    --vs-score-size:17px;
-    --vs-unit-size:10px;
+    --vs-score-size:19px;
+    --vs-unit-size:11px;
 
     /* 用内描边保留 340px 曲目区和完整的玩家列宽。 */
     .battle-list {
@@ -198,8 +200,8 @@ h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:
     .player-head.champion {
         background:radial-gradient(100% 120% at 50% 0,var(--vs-gold-glow),transparent),#ffd75e08;
     }
-    .player-place { font:700 10px/1.25 var(--vs-rodin); color:var(--place-color); }
-    .player-place b { margin-right:2px; font-size:20px; }
+    .player-place { font:700 11px/1.2 var(--vs-torus); letter-spacing:.04em; color:var(--place-color); }
+    .player-place b { margin-right:1px; font-size:22px; font-weight:900; }
     .player-name {
         max-width:100%;
         white-space:nowrap;
@@ -208,8 +210,8 @@ h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:
         font:700 13px/22px var(--vs-name-font);
     }
     .player-name.has-han { font-size:16px; }
-    .player-points { font:700 11px/1.4 var(--vs-rodin); font-variant-numeric:tabular-nums; color:var(--vs-muted); white-space:nowrap; }
-    .player-points b { font-size:15px; color:#fff; }
+    .player-points { font:700 12px/1.3 var(--vs-torus); font-variant-numeric:tabular-nums; color:var(--vs-muted); white-space:nowrap; }
+    .player-points b { font-size:17px; color:#fff; }
     .player-points i { margin:0 3px; font-style:normal; }
     .champion .player-points b { color:var(--vs-gold); }
     .battle-row {
@@ -221,7 +223,7 @@ h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:
     }
     .battle-row:nth-of-type(even) { background:#f8f1ff08; }
     .song-cell { padding-block:8px; }
-    .achievement { width:118px; color:#efe9f6; }
+    .achievement { width:100px; color:#efe9f6; }
     .score-cell.best {
         background:linear-gradient(180deg,#ffd75e0b,#ffd75e21),radial-gradient(80% 60% at 50% 100%,#ffbc3614,transparent);
     }
@@ -238,6 +240,6 @@ h1 { font:900 36px 'Microsoft YaHei',sans-serif; margin:5px 0 0; letter-spacing:
     .score-badges { display:flex; align-items:center; justify-content:center; gap:4px; height:20px; }
     .rank { width:44px; height:20px; }
     .mark { display:block; width:20px; height:20px; object-fit:contain; }
-    .missing { color:rgba(255,255,255,.44); font:700 20px/1 var(--vs-rodin); }
+    .missing { color:rgba(255,255,255,.44); font:400 22px/1 var(--vs-torus); }
 }
 </style>
