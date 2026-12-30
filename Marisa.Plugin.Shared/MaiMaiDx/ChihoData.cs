@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -8,7 +9,7 @@ using NLog;
 namespace Marisa.Plugin.Shared.MaiMaiDx;
 
 /// <summary>
-///     舞萌 DX 游戏内区域（ちほー / 系列 / 七大区域 / 万花筒）静态曲目映射表。
+///     舞萌 DX 游戏内区域（ちほー / 系列 / 扉门区域 / 万花筒）静态曲目映射表。
 ///     从 <c>chiho_areas.json</c> 加载（与 <c>dan_courses.json</c> 同目录），文件缺失时安全回退为空表。
 /// </summary>
 public sealed class ChihoData
@@ -34,6 +35,14 @@ public sealed class ChihoData
 
     private readonly Dictionary<string, AreaEntry> _exactMap;
     private readonly (string Token, AreaEntry Area)[] _tokensLongestFirst;
+    private readonly Dictionary<long, SongPrestigeInfo> _songPrestige = new();
+
+    public sealed record SongPrestigeInfo(
+        string Tier,
+        string? AreaName = null,
+        string? GateKey = null,
+        int? FrameId = null,
+        int? IconId = null);
 
     public sealed record AreaEntry(
         string Id,
@@ -48,6 +57,8 @@ public sealed class ChihoData
         string? SeriesKey = null,
         string? OverworldKey = null)
     {
+        public IReadOnlySet<long> ChallengeSongIds { get; init; } = FrozenSet<long>.Empty;
+
         public string DisplayName => !string.IsNullOrWhiteSpace(CnName)
             ? CnName
             : !string.IsNullOrWhiteSpace(JpName)
@@ -77,6 +88,18 @@ public sealed class ChihoData
 
         foreach (var area in orderedAreas)
         {
+            // 万花筒以区域收录为准。挑战曲按区域 Id 顺序取首个来源，不扩充区域的 SongIds。
+            if (area.Id == "special:kaleidxscope")
+            {
+                foreach (var id in area.SongIds)
+                    _songPrestige[id] = KaleidxscopePrestige(id);
+            }
+            else if (area.Kind == "chiho")
+            {
+                foreach (var id in area.ChallengeSongIds)
+                    _songPrestige.TryAdd(id, new SongPrestigeInfo("perfect_challenge", area.DisplayName));
+            }
+
             foreach (var token in ExpandQueryableTokens(area))
             {
                 exact.TryAdd(token, area);
@@ -89,6 +112,27 @@ public sealed class ChihoData
             .OrderByDescending(x => x.Token.Length)
             .ThenBy(x => x.Token, StringComparer.Ordinal)
             .ToArray();
+    }
+
+    public SongPrestigeInfo? GetSongPrestige(long songId) => _songPrestige.GetValueOrDefault(songId);
+
+    private static SongPrestigeInfo KaleidxscopePrestige(long songId)
+    {
+        // 各门的全难度奖励框和课程徽章。新收录曲默认使用 Xaleid◆scopiX 的 PRiSM 组合。
+        var (gate, frame, icon) = songId switch
+        {
+            11740 => ("blue",   500102, 509502),
+            11745 => ("white",  500202, 509503),
+            11749 => ("purple", 500302, 509504),
+            11753 => ("black",  500402, 509505),
+            11809 => ("yellow", 550102, 559501),
+            11814 => ("red",    550202, 559502),
+            11818 => ("prism",  550302, 559503),
+            1819  => ("prism",  550303, 559504),
+            11821 => ("prism",  550307, 559505),
+            _     => ("prism",  550305, 559505) // 11820
+        };
+        return new SongPrestigeInfo("kaleidxscope", "KALEIDXSCOPE", gate, frame, icon);
     }
 
     public static ChihoData FromAreas(IEnumerable<AreaEntry> areas) =>
@@ -129,7 +173,10 @@ public sealed class ChihoData
                 MapId: item.MapId,
                 IsCollabo: item.IsCollabo,
                 SeriesKey: string.IsNullOrWhiteSpace(item.SeriesKey) ? null : item.SeriesKey.Trim(),
-                OverworldKey: string.IsNullOrWhiteSpace(item.OverworldKey) ? null : item.OverworldKey.Trim()));
+                OverworldKey: string.IsNullOrWhiteSpace(item.OverworldKey) ? null : item.OverworldKey.Trim())
+            {
+                ChallengeSongIds = item.ChallengeSongIds?.ToFrozenSet() ?? FrozenSet<long>.Empty
+            });
         }
 
         return new ChihoData(list);
@@ -458,5 +505,8 @@ public sealed class ChihoData
 
         [JsonPropertyName("songIds")]
         public List<long>? SongIds { get; set; }
+
+        [JsonPropertyName("challengeSongIds")]
+        public List<long>? ChallengeSongIds { get; set; }
     }
 }

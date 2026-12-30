@@ -1,4 +1,6 @@
-﻿using Marisa.Plugin.Shared.Util.Cacheable;
+﻿using System.Security.Cryptography;
+using System.Text;
+using Marisa.Plugin.Shared.Util.Cacheable;
 using Marisa.Plugin.Shared.Util.SongDb;
 using SixLabors.ImageSharp;
 
@@ -104,26 +106,45 @@ public class MaiMaiSong : Song
         return ResourceManager.GetCover(Id, false);
     }
 
+    public object BuildSongDataPayload(ChihoData? chihoData = null)
+    {
+        var prestige = (chihoData ?? ChihoData.Default).GetSongPrestige(Id);
+        return new
+        {
+            Id, Title, Type,
+            Info.Artist, Info.Genre, Info.Bpm, Info.From, Info.IsNew,
+            Charts = Levels.Select((level, i) => new
+            {
+                Level    = level,
+                Constant = Constants[i],
+                Charter  = Charters[i],
+                Notes    = Charts[i].Notes,
+                MaxDx    = Charts[i].Notes.Sum() * 3
+            }).ToList(),
+            Prestige = prestige is null ? (object?)null : new
+            {
+                prestige.Tier, prestige.AreaName, prestige.GateKey, prestige.FrameId, prestige.IconId
+            }
+        };
+    }
+
     public override string GetImage()
     {
-        // 版式改动时更换后缀，让旧图片缓存失效
-        var path = Path.Join(ResourceManager.TempPath, $"Detail.{Id}.{Hash()}.capsule-v1.b64");
+        // 区域和奖励素材不在歌曲 Hash() 中。仅特殊曲按这些字段失效，并用同一份目录渲染。
+        var chihoData = ChihoData.Default;
+        var prestige = chihoData.GetSongPrestige(Id);
+        var suffix = "capsule-v1";
+        if (prestige is not null)
+        {
+            var label = Encoding.UTF8.GetBytes(
+                $"{prestige.AreaName}|{prestige.GateKey}|{prestige.FrameId}|{prestige.IconId}");
+            suffix = $"prestige-v2.{prestige.Tier}.{Convert.ToHexString(SHA256.HashData(label))[..16]}";
+        }
+        var path = Path.Join(ResourceManager.TempPath, $"Detail.{Id}.{Hash()}.{suffix}.b64");
         return new CacheableText(path, () =>
         {
             var ctx = new WebContext();
-            ctx.Put("SongData", new
-            {
-                Id, Title, Type,
-                Info.Artist, Info.Genre, Info.Bpm, Info.From, Info.IsNew,
-                Charts = Levels.Select((level, i) => new
-                {
-                    Level    = level,
-                    Constant = Constants[i],
-                    Charter  = Charters[i],
-                    Notes    = Charts[i].Notes,
-                    MaxDx    = Charts[i].Notes.Sum() * 3
-                }).ToList()
-            });
+            ctx.Put("SongData", BuildSongDataPayload(chihoData));
             return WebApi.MaiMaiSong(ctx.Id).Result;
         }).Value;
     }
