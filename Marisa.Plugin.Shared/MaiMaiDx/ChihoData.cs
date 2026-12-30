@@ -43,7 +43,7 @@ public sealed class ChihoData
         (803, "pandora_blue",     250711),
         (812, "pandora_pink",     250712),
         (820, "pandora_murasaki", 250713),
-        (825, "pandora_milk",     250714),
+        (825, "pandora_milk",     825),
         (833, "pandora_orange",   250715),
         (834, "pandora_last",     250717)
     ];

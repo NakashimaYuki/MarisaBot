@@ -115,11 +115,15 @@ public class ChihoAreaTest
         var pandora = songs.Where(s => chiho.GetSongPrestige(s.Id)?.Tier == "pandora_boxxx").ToArray();
         Assert.That(pandora.Select(s => s.Id), Is.EquivalentTo(new long[] { 799, 803, 812, 820, 825, 833, 834 }));
         foreach (var song in pandora)
-            expected.Add($"UI_Frame_{chiho.GetSongPrestige(song.Id)!.FrameId}.png");
+        {
+            var fid = chiho.GetSongPrestige(song.Id)!.FrameId;
+            expected.Add(song.Id == 825 ? $"UI_Frame_{fid}_pv.png" : $"UI_Frame_{fid}.png");
+        }
 
         var fixedArtwork = new[]
         {
-            "UI_CHS_Icon_PerfectChallenge.png", "UI_KLD_ChangeScreen_pandora_icon.png", "UI_Frame_11663_pv.png"
+            "UI_CHS_Icon_PerfectChallenge.png", "UI_KLD_ChangeScreen_pandora_icon.png",
+            "UI_Frame_825_pv.png", "UI_Frame_11663_pv.png"
         };
         var component = File.ReadAllText(Path.Join(Frontend, "src", "components", "maimai", "MaiSong.vue"));
         var referenced = Regex.Matches(component, @"/assets/maimai/prestige/(UI_\w+\.png)")
@@ -200,7 +204,7 @@ public class ChihoAreaTest
     [TestCase(803L, "pandora_boxxx", "PANDORA BOXXX", "pandora_blue", 250711, null)]
     [TestCase(812L, "pandora_boxxx", "PANDORA BOXXX", "pandora_pink", 250712, null)]
     [TestCase(820L, "pandora_boxxx", "PANDORA BOXXX", "pandora_murasaki", 250713, null)]
-    [TestCase(825L, "pandora_boxxx", "PANDORA BOXXX", "pandora_milk", 250714, null)]
+    [TestCase(825L, "pandora_boxxx", "PANDORA BOXXX", "pandora_milk", 825, null)]
     [TestCase(833L, "pandora_boxxx", "PANDORA BOXXX", "pandora_orange", 250715, null)]
     [TestCase(834L, "pandora_boxxx", "PANDORA BOXXX", "pandora_last", 250717, null)]
     [TestCase(11663L, "tsunagite", "KING OF PERFORMAI", "kop5", 11663, null)]

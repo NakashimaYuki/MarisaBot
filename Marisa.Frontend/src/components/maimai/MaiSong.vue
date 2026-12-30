@@ -493,7 +493,7 @@ function demoPandora(): Song {
             ],
         },
         {
-            FrameId: 250714, GateKey: 'pandora_milk', Id: 825, Title: '雷切-RAIKIRI-', Artist: 'kanone', Bpm: 165,
+            FrameId: 825, GateKey: 'pandora_milk', Id: 825, Title: '雷切-RAIKIRI-', Artist: 'kanone', Bpm: 165,
             Charts: [
                 demoChart('7', 7, [257, 13, 14, 17]),
                 demoChart('9', 9.3, [304, 64, 23, 16]),
@@ -670,9 +670,11 @@ const dedication = computed(() => {
     return ''
 })
 const frameId = computed(() => song.value?.Prestige?.FrameId ?? prismReward.frame)
-const heroSrc = computed(() => prestigeTier.value === 'tsunagite'
-    ? '/assets/maimai/prestige/UI_Frame_11663_pv.png'
-    : `/assets/maimai/prestige/UI_Frame_${frameId.value}.png`)
+const heroSrc = computed(() => {
+    if (prestigeTier.value === 'tsunagite') return '/assets/maimai/prestige/UI_Frame_11663_pv.png'
+    if (frameId.value === 825) return '/assets/maimai/prestige/UI_Frame_825_pv.png'
+    return `/assets/maimai/prestige/UI_Frame_${frameId.value}.png`
+})
 const iconId = computed(() => song.value?.Prestige?.IconId ?? prismReward.icon)
 
 const theme = computed(() => {
@@ -1620,13 +1622,18 @@ function break50Loss(chart: Chart): string {
     --header-shade: radial-gradient(ellipse 740px 185px at 34% 2%, #0c0914de, #0e09159c 52%, transparent);
 }
 
-.reward-hero[data-frame="250714"] {
-    --title-shade: linear-gradient(90deg, #100910 9%, #190c14b8 36%, #160912cb 55%, #130910a8 63%, transparent 73%);
-    --header-shade: linear-gradient(#100812b5, transparent 28%);
+/* 雷切-RAIKIRI-：官方 PV 红白霓虹鸟居定格，避免与曲绘交叉激光同质化。 */
+.reward-hero[data-frame="825"] {
+    --title-shade: linear-gradient(90deg, #100910 12%, #170a13e6 34%, #150912c8 48%, #13091068 60%, transparent 72%);
+    --header-shade: linear-gradient(#100812a8, transparent 26%);
 }
 
-.reward-hero[data-frame="250714"] img {
-    transform: translate(9%, -7%);
+.reward-hero[data-frame="825"] img {
+    transform-origin: right top;
+    transform: translate(12%, -3%) scale(0.84);
+    mask-image: linear-gradient(90deg, transparent 8%, black 28%),
+                linear-gradient(black 84%, transparent 100%);
+    mask-composite: intersect;
 }
 
 /* the EmpErroR：抬高下半幅的八音盒，顶部白场独立收光。 */
