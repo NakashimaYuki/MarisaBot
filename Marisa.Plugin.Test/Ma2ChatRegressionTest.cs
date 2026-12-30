@@ -292,14 +292,23 @@ public class Ma2ChatRegressionTest
     [Test]
     public async Task QualitativeOnly()
     {
-        var text = await Chat(new("紫谱手感怎么样"), "get_maimai_song_detail", """{"song_id":592}""",
-            "防蹭有50个，拟合定数是14。");
+        const string modelReply = "这首紫谱定数13.9，难点在1:31附近的收圈接扫放慢和尾杀双押扫加速，控速和防蹭都很吃手感。";
+        var text = await Chat(new("紫谱难点在哪"), "get_maimai_song_detail", """{"song_id":592}""", modelReply);
         var profileData = (JObject)Result["charts"]![3]!["chartProfile"]!;
         var profile = string.Join(" ", profileData.Properties().Where(p => p.Name is not ("danCourses" or "source")).Select(p => p.Value));
         Assert.That(profile, Does.Contain("收圈接扫放慢").And.Contain("双押扫加速").And.Not.Match(@"\d|防蹭|百分比|NPS"));
         Assert.That(Result.ToString(), Does.Not.Match("antiRub|trueBreak|exBreak|fitting"));
-        Assert.That(text, Does.Contain("收圈接扫放慢").And.Not.Match(@"\d|防蹭|[*#]"));
+        Assert.That(text, Is.EqualTo(modelReply));
         Assert.That(_solves, Is.Zero);
+    }
+
+    [Test]
+    public async Task UnverifiedHandsDoesNotTriggerOnApproxZuoYou()
+    {
+        _timeout = true;
+        const string approxReply = "这段爆发在1分30秒左右，因为没解出完整手序，建议先看录像熟悉节奏。";
+        var output = await Chat(new("怎么打"), Inspect, """{"song_id":9,"view":"hands","passage":"m1-m2"}""", approxReply);
+        Assert.That(output, Is.EqualTo(approxReply));
     }
 
     [Test]

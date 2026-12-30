@@ -129,9 +129,7 @@ public sealed class MaiMaiChatTools
                     args = (JObject)args.DeepClone();
                     args.Remove("include_break_detail");
                 }
-                var detail = GetSongDetail(args);
-                context?.RememberProfile(detail, args);
-                return Task.FromResult(detail);
+                return Task.FromResult(GetSongDetail(args));
             }),
 
         new GeminiFunctionTool(

@@ -3,12 +3,14 @@ using System.Text.RegularExpressions;
 using Marisa.Plugin.Shared.MaiMaiDx;
 using Newtonsoft.Json.Linq;
 using Marisa.Plugin.Shared.Util;
+using NLog;
 
 namespace Marisa.Plugin.MaiMaiDx;
 
 // Only immutable identifiers cross requests. Neither documents nor tool delegates enter the reply cache.
 public sealed class ChartReplyContext
 {
+    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     internal sealed record Reference(ChartKey Key, string Hash, Ma2PatternPlan Plan, string Id);
     internal sealed record Continuation(bool Find, string Arguments, string Session, DateTimeOffset Expires,
         ChartKey? Key = null, string? Hash = null, int Offset = 0, EvidenceCursor? Search = null);
@@ -38,7 +40,6 @@ public sealed class ChartReplyContext
     private readonly List<string> _requiredFacts = [];
     private sealed record Observation(string? Status, bool Incomplete, bool UnverifiedHands, bool SinglePage);
     private readonly List<Observation> _observations = [];
-    private string? _qualitative;
     private Ma2PatternPlan? _plan;
     private bool _terminal;
     internal bool QualitativeOnly => Regex.IsMatch(Intent, "手感|难点|打起来") &&
@@ -48,29 +49,14 @@ public sealed class ChartReplyContext
     {
         var status = (string?)result["status"];
         var validation = result["validation"] as JObject ?? result["verification"] as JObject;
-        bool incomplete = status is "building" or "partial" or "unsupported" or "stale" or "unavailable" or
-            "invalid" or "not_found" or "ambiguous" || (int?)result["coverage"]?["unknown"] > 0;
+        bool incomplete = status is "building" or "partial" or "unsupported" or "stale" or "unavailable"
+            || (int?)result["coverage"]?["unknown"] > 0;
         bool unverified = validation != null
             ? (string?)validation["tier"] != "Verified240Hz" || (bool?)validation["timedOut"] == true ||
               validation["gapIds"] is JArray { Count: > 0 } || (string?)validation["basis"] == "manual"
             : hands && (bool?)result["alreadyRendered"] != true;
         _observations.Add(new(status, incomplete, unverified, (int?)validation?["pages"] > 1));
         return result;
-    }
-
-    internal void RememberProfile(JObject detail, JObject args)
-    {
-        if (!QualitativeOnly || detail["charts"] is not JArray charts) return;
-        var level = Intent.Contains("白谱") ? 4 : Intent.Contains("红谱") ? 2 : 3;
-        if ((string?)args["query"] is { Length: > 0 } query &&
-            PlateData.TryStripDifficultyAffix(query.AsMemory(), out var inferred, out _)) level = inferred;
-        var profile = charts.ElementAtOrDefault(level)?["chartProfile"];
-        if (profile == null) return;
-        var highlights = profile["keyHighlights"]?.Values<string>().ToArray();
-        var traits = profile["prominentTraits"]?.Values<string>().Take(2).ToArray();
-        if (highlights is { Length: > 0 }) _qualitative = string.Join("，", highlights) + "。";
-        else if (traits is { Length: > 0 }) _qualitative = $"主要留意{string.Join("和", traits)}。";
-        else if (profile["pace"] != null) _qualitative = profile["pace"] + "。";
     }
     internal bool SpinQuestion => Regex.IsMatch(Intent, @"(?:非匀速|不匀速|变速|加减速).{0,6}圈|圈.{0,12}(变速|速度变化|加减速|非匀速)");
     internal string? SpeedSelector => SpinQuestion ? "变速圈" : Intent.Contains("加速圈") ? "加速圈" :
@@ -282,7 +268,8 @@ public sealed class ChartReplyContext
 
     public string Finish(string text)
     {
-        if (_observations.Count == 0 && _requiredFacts.Count == 0 && _qualitative == null) return text;
+        if (_observations.Count == 0 && _requiredFacts.Count == 0) return text;
+        var originalLen = text.Length;
         foreach (var fact in _requiredFacts) text = text.Replace(fact, "", StringComparison.Ordinal);
         if (_terminal && (_observations.Count == 1 || Challenge &&
             _observations.All(o => !o.Incomplete && !o.UnverifiedHands && !o.SinglePage))) text = "";
@@ -296,14 +283,18 @@ public sealed class ChartReplyContext
             else if (_observations.Any(o => o.Status == "no_match")) limits.Add("按这次的范围和条件没找到，其他形态还不能排除。");
         }
         if (_observations.Any(o => o.UnverifiedHands) &&
-            Regex.IsMatch(text, @"左|右|验证|已解|交替|换手|双手|单手|(?<![A-Za-z])[LRB]+(?![A-Za-z])"))
+            Regex.IsMatch(text, @"左(?!右)|(?<!左)右|验证|已解|交替|换手|双手|单手|(?<![A-Za-z])[LRB]+(?![A-Za-z])"))
             limits.Add("这段只核到了原谱时间轴，左右手还没验证完整。");
         if (_observations.Any(o => o.SinglePage) && Regex.IsMatch(text, "整段|全段|全谱|全部|全程|整首|整篇|每一页") &&
             Regex.IsMatch(text, "验证|核实|通过|可行|无误|确认|能打|没问题|已解"))
             limits.Add("目前只查了这一页，整段手序还没验证完。");
-        if (QualitativeOnly && Regex.IsMatch(text, @"\d|拟合|转化率|防蹭|绝赞数|NPS|antiRub|百分之|命中率|统计"))
-            limits.Add(_qualitative ?? "这次还没有足够的谱面信息判断手感。");
-        if (limits.Count > 0) text = string.Join("\n", limits);
+        if (limits.Count > 0)
+        {
+            var rewritten = string.Join("\n", limits);
+            Logger.Warn("ChartReplyContext.Finish rewrote reply ({0} chars -> {1} chars, guards={2})",
+                originalLen, rewritten.Length, limits.Count);
+            text = rewritten;
+        }
         return PlainText(string.Join("\n", _requiredFacts.Append(text)));
     }
 
