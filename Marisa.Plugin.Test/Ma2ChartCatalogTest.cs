@@ -178,7 +178,7 @@ public class Ma2ChartCatalogTest
             MakeSong(400, "7thSense", "SD", "t+pazolite", 150, "maimai PiNK", [7.0, 10.0, 13.0, 14.4])
         ]);
 
-        var tools = new MaiMaiChatTools(songDb, RecommendationDifficultyCatalog.Empty, () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(), () => [], () => [], reloaded);
+        var tools = new MaiMaiChatTools(songDb, () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(), () => [], () => [], reloaded);
         var built = tools.BuildTools().ToDictionary(t => t.Name);
         var pink = await built["find_maimai_patterns"].Handler(
             JObject.Parse("""{"preset":"slide_16_1","version":"PiNK","min_bpm":140}"""), default);
@@ -275,7 +275,7 @@ public class Ma2ChartCatalogTest
         File.WriteAllText(aliasPath, "初音ミクの消失\t初音未来的消失\t消失\n");
         var songDb = new SongDb<MaiMaiSong>(aliasPath, Path.Combine(_tempDir, "tmp_411.tsv"), () =>
             [MakeSong(411, "初音ミクの消失", "SD", "cosMo@暴走P", 240, "maimai PiNK", [7.0, 10.5, 13.0, 14.6])]);
-        var tools = new MaiMaiChatTools(songDb, RecommendationDifficultyCatalog.Empty, () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(), () => [], () => [], catalog);
+        var tools = new MaiMaiChatTools(songDb, () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(), () => [], () => [], catalog);
 
         var inspect = tools.BuildTools().Single(t => t.Name == "inspect_maimai_chart");
         var sequence = await inspect.Handler(JObject.Parse("""
@@ -1180,7 +1180,6 @@ public class Ma2ChartCatalogTest
 
         var toolsHost = new MaiMaiChatTools(
             songDb,
-            RecommendationDifficultyCatalog.FromJson(File.ReadAllText(Path.Combine(maiRes!, "difficulty_curves.json"))),
             () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(),
             () => [],
             () => [],

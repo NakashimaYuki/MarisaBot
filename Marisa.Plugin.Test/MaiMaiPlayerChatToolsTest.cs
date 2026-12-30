@@ -29,6 +29,7 @@ using YamlDotNet.Serialization.NamingConventions;
 
 namespace Marisa.Plugin.Test;
 
+[NonParallelizable]
 public class MaiMaiPlayerChatToolsTest
 {
     private sealed class FakeTimeProvider(DateTimeOffset startUtc) : TimeProvider
@@ -1092,7 +1093,7 @@ public class MaiMaiPlayerChatToolsTest
     }
 
     [Test]
-    public async Task QueryPlayerScores_ShouldSortByTrueBreak_AndAttachBreakAndFittingMetadata()
+    public async Task QueryPlayerScores_SortsByBreaksAndOfficialFields_AndIgnoresRemovedModes()
     {
         var chartDir = Path.Combine(_tempDir, "charts");
         Directory.CreateDirectory(chartDir);
@@ -1214,17 +1215,16 @@ public class MaiMaiPlayerChatToolsTest
         }
         """);
 
+        using var loaded = new LoadedDifficultyStats(diffCatalog);
         var tools = new MaiMaiPlayerChatTools(
             db,
             new MaiMaiPlayerContext(123456, []),
             new MaiMaiPlayerScoreCache(),
             (_, _) => Task.FromResult(dataset),
-            chartCatalog: chartCatalog,
-            difficultyCatalog: diffCatalog);
+            chartCatalog: chartCatalog);
 
         // 1. 101% sorted by true_break_desc: TrueBreakBoss (10) > ClassicTrueBreak (8) > FakeBreakHeaven (3)
         //    (Not101Chart with 99 breaks must be excluded by min_ach=101)
-        //    Break sort includes break breakdown but MUST still omit fitting stats unless include_stats=true!
         var byTrueBreak = await tools.QueryPlayerScoresAsync(new JObject
         {
             ["min_ach"] = 101.0,
@@ -1241,8 +1241,6 @@ public class MaiMaiPlayerChatToolsTest
             Assert.That(tbItems[0]!["totalBreak"]!.Value<int>(), Is.EqualTo(12));
             Assert.That(tbItems[0]!["exBreak"]!.Value<int>(), Is.EqualTo(1));
             Assert.That(tbItems[0]!["breakSlide"]!.Value<int>(), Is.EqualTo(1));
-            Assert.That(tbItems[0]!["fittedDs"], Is.Null, "break 排序未开 include_stats 时不得附带 fittedDs");
-            Assert.That(tbItems[0]!["ssspToApRatePct"], Is.Null, "break 排序未开 include_stats 时不得附带 ssspToApRatePct");
 
             Assert.That(tbItems[1]!["songId"]!.Value<long>(), Is.EqualTo(500));
             Assert.That(tbItems[1]!["trueBreak"]!.Value<int>(), Is.EqualTo(8));
@@ -1255,7 +1253,6 @@ public class MaiMaiPlayerChatToolsTest
             Assert.That(tbItems[2]!["breakSlide"]!.Value<int>(), Is.EqualTo(2));
         });
 
-        // 1b. Explicit include_stats=true alongside true_break_desc attaches both break & fitting metadata
         var byTrueBreakWithStats = await tools.QueryPlayerScoresAsync(new JObject
         {
             ["min_ach"] = 101.0,
@@ -1263,14 +1260,8 @@ public class MaiMaiPlayerChatToolsTest
             ["include_stats"] = true,
             ["limit"] = 10
         });
-        var tbStatsItems = (JArray)byTrueBreakWithStats["items"]!;
-        Assert.Multiple(() =>
-        {
-            Assert.That(tbStatsItems[0]!["trueBreak"]!.Value<int>(), Is.EqualTo(10));
-            Assert.That(tbStatsItems[0]!["fittedDs"]!.Value<double>(), Is.EqualTo(14.22));
-            Assert.That(tbStatsItems[0]!["deltaDs"]!.Value<double>(), Is.EqualTo(0.22));
-            Assert.That(tbStatsItems[0]!["ssspToApRatePct"]!.Value<double>(), Is.EqualTo(9.4));
-        });
+        LoadedDifficultyStats.AssertAbsent(byTrueBreakWithStats);
+        Assert.That(JToken.DeepEquals(byTrueBreak, byTrueBreakWithStats), Is.True);
 
         // 2. 101% sorted by break_desc: FakeBreakHeaven (25) > TrueBreakBoss (12) > ClassicTrueBreak (8)
         var byTotalBreak = await tools.QueryPlayerScoresAsync(new JObject
@@ -1295,34 +1286,23 @@ public class MaiMaiPlayerChatToolsTest
         Assert.That(exItems[0]!["songId"]!.Value<long>(), Is.EqualTo(11001));
         Assert.That(exItems[1]!["songId"]!.Value<long>(), Is.EqualTo(11002));
 
-        // 4. 101% sorted by ap_hardest (stats sort -> includes stats, omits break breakdown)
-        var byApHardest = await tools.QueryPlayerScoresAsync(new JObject
+        var defaults = await tools.QueryPlayerScoresAsync(new JObject());
+        foreach (var mode in new[] { "fitted_ds_asc", "fitted_ds_desc", "ap_hardest", "unknown", "rating_desc" })
         {
-            ["fc"] = "app",
-            ["sort_by"] = "ap_hardest",
-            ["limit"] = 10
-        });
-        var apItems = (JArray)byApHardest["items"]!;
-        Assert.Multiple(() =>
+            var result = await tools.QueryPlayerScoresAsync(new JObject { ["sort_by"] = mode });
+            Assert.That(JToken.DeepEquals(result, defaults), Is.True, mode);
+            LoadedDifficultyStats.AssertAbsent(result);
+        }
+        foreach (var (mode, key) in new[] { ("ds", "ds"), ("ach", "ach"), ("achievement", "ach") })
         {
-            Assert.That(apItems[0]!["songId"]!.Value<long>(), Is.EqualTo(11002));
-            Assert.That(apItems[0]!["ssspToApRatePct"]!.Value<double>(), Is.EqualTo(9.4));
-            Assert.That(apItems[0]!["trueBreak"], Is.Null, "统计排序未开 include_break_detail 时不得附带 trueBreak");
-            Assert.That(apItems[1]!["songId"]!.Value<long>(), Is.EqualTo(500));
-            Assert.That(apItems[2]!["songId"]!.Value<long>(), Is.EqualTo(11001));
-        });
-
-        // 5. fitted_ds_asc (stats sort) orders easiest fitted first
-        var byFittedAsc = await tools.QueryPlayerScoresAsync(new JObject
-        {
-            ["fc"] = "app",
-            ["sort_by"] = "fitted_ds_asc",
-            ["limit"] = 10
-        });
-        var fitAscItems = (JArray)byFittedAsc["items"]!;
-        Assert.That(fitAscItems[0]!["songId"]!.Value<long>(), Is.EqualTo(11001)); // 13.30
-        Assert.That(fitAscItems[1]!["songId"]!.Value<long>(), Is.EqualTo(500));   // 14.15
-        Assert.That(fitAscItems[2]!["songId"]!.Value<long>(), Is.EqualTo(11002)); // 14.22
+            foreach (var direction in new[] { "asc", "desc" })
+            {
+                var result = await tools.QueryPlayerScoresAsync(new JObject { ["sort_by"] = $"{mode}_{direction}" });
+                var values = result["items"]!.Select(x => (double)x[key]!).ToList();
+                Assert.That(values.Distinct().Count(), Is.GreaterThan(1));
+                Assert.That(values, direction == "asc" ? Is.Ordered.Ascending : Is.Ordered.Descending);
+            }
+        }
     }
 
     [Test]
@@ -1494,7 +1474,7 @@ public class MaiMaiPlayerChatToolsTest
         }
     }
 
-    // ─── 6. Four-Metric Detox, BandSummary, Silent Difficulty Selection & 2-Player Comparison ───
+    // Player tools must not expose difficulty estimates, even with warm native-command caches.
 
     private static readonly string[] ForbiddenDefaultMetricKeys =
     [
@@ -1503,6 +1483,8 @@ public class MaiMaiPlayerChatToolsTest
         "exBreak",
         "breakSlide",
         "trueBreakRatioPct",
+        "statsSource",
+        "fitting",
         "fittedDs",
         "deltaDs",
         "bandPct",
@@ -1541,7 +1523,7 @@ public class MaiMaiPlayerChatToolsTest
     }
 
     [Test]
-    public void ToolSchemas_Should_DetoxFourMetricHype_AndExposeCompareAndOptInSwitches()
+    public void ToolSchemas_ExposeOnlyBreakDetailOptIn()
     {
         var db = CreateRichFixtureSongDb();
         var tools = new MaiMaiPlayerChatTools(db, new MaiMaiPlayerContext(100001, []), new MaiMaiPlayerScoreCache())
@@ -1556,16 +1538,16 @@ public class MaiMaiPlayerChatToolsTest
 
             var b50 = tools["get_player_maimai_b50"];
             Assert.That(b50.Description, Does.Not.Contain("真绝赞").And.Not.Contain("拟合难度"));
-            Assert.That(b50.ParametersSchema["properties"]?["include_stats"], Is.Not.Null);
+            Assert.That(b50.ParametersSchema["properties"]?["include_stats"], Is.Null);
 
             var query = tools["query_player_maimai_scores"];
             Assert.That(query.Description, Does.Not.Contain("无保护真绝赞").And.Not.Contain("真假绝赞拆解").And.Not.Contain("拟合难度"));
             var qProps = (JObject)query.ParametersSchema["properties"]!;
-            Assert.That(qProps["include_stats"], Is.Not.Null);
+            Assert.That(qProps["include_stats"], Is.Null);
             Assert.That(qProps["include_break_detail"], Is.Not.Null);
             Assert.That(qProps["level"], Is.Not.Null);
             Assert.That(qProps["sort_by"]?["description"]?.Value<string>(), Does.Contain("true_break_desc"));
-            Assert.That(qProps["sort_by"]?["description"]?.Value<string>(), Does.Contain("fitted_ds_asc"));
+            Assert.That(qProps.ToString(), Does.Not.Contain("fitted_ds_asc").And.Not.Contain("fitted_ds_desc").And.Not.Contain("ap_hardest"));
 
             var compare = tools["compare_maimai_players"];
             var cProps = (JObject)compare.ParametersSchema["properties"]!;
@@ -1576,12 +1558,12 @@ public class MaiMaiPlayerChatToolsTest
             Assert.That(cProps["max_ds"], Is.Not.Null);
             Assert.That(cProps["level_index"], Is.Not.Null);
             Assert.That(cProps["version"], Is.Not.Null);
-            Assert.That(cProps["include_stats"], Is.Not.Null);
+            Assert.That(cProps["include_stats"], Is.Null);
         });
     }
 
     [Test]
-    public async Task DefaultPayloads_Should_OmitAllFourMetricFields_AndHonorOptInSwitchesWithDivingFishFallback()
+    public async Task PlayerTools_IgnoreLegacyStatsEvenWithWarmCaches_ButHonorBreakDetail()
     {
         var sOld = MakeSong(500, "ClassicBoss", "SD", "A", "maimai FiNALE", false, [6.0, 8.0, 11.0, 13.8],
             notes: [[100, 10, 10, 5], [100, 10, 10, 5], [200, 20, 20, 5], [600, 30, 50, 18]]);
@@ -1600,7 +1582,7 @@ public class MaiMaiPlayerChatToolsTest
         var dataset = new MaiMaiPlayerScoreDataset(
             "CleanPlayer", "DivingFish", "all_scores", 100001, null, scores, null, null, null, DateTimeOffset.UtcNow);
 
-        // Static difficulty_curves only covers 500; 11846 comes strictly from DivingFishChartStatsCatalog fallback!
+        // Cover a chart from each native data source.
         var staticCatalog = RecommendationDifficultyCatalog.FromJson("""
         {
           "500": {
@@ -1624,36 +1606,23 @@ public class MaiMaiPlayerChatToolsTest
         Directory.CreateDirectory(emptyChartDir);
         var isolatedChartCatalog = new Ma2ChartCatalog(emptyChartDir);
 
+        using var loaded = new LoadedDifficultyStats(staticCatalog, dfCatalog);
         var tools = new MaiMaiPlayerChatTools(
             db,
             new MaiMaiPlayerContext(100001, []),
             new MaiMaiPlayerScoreCache(),
             (_, _) => Task.FromResult(dataset),
-            chartCatalog: isolatedChartCatalog,
-            difficultyCatalog: staticCatalog,
-            divingFishStatsCatalog: dfCatalog);
+            chartCatalog: isolatedChartCatalog);
 
         // 1. Default get_player_maimai_b50 -> ZERO 4-metric fields
         var defaultB50 = await tools.GetPlayerB50Async(new JObject());
         AssertZeroFourMetricFields(defaultB50, "get_player_maimai_b50(default)");
 
-        // 2. Opt-in get_player_maimai_b50(include_stats=true) -> static + DivingFish fallback!
         var statsB50 = await tools.GetPlayerB50Async(new JObject { ["include_stats"] = true });
-        Assert.Multiple(() =>
-        {
-            var b35Item = (JObject)statsB50["b35"]![0]!;
-            Assert.That(b35Item["fittedDs"]?.Value<double>(), Is.EqualTo(14.14).Within(0.001));
-            Assert.That(b35Item["deltaDs"]?.Value<double>(), Is.EqualTo(0.34).Within(0.001));
-            Assert.That(b35Item["bandPct"]?.Value<double>(), Is.EqualTo(88.5).Within(0.1));
-            Assert.That(b35Item["scoreRankInDs"]?.Value<string>(), Is.EqualTo("2/40"));
-            Assert.That(b35Item["ssspToApRatePct"]?.Value<double>(), Is.EqualTo(12.4).Within(0.1));
-            Assert.That(b35Item["statsSource"]?.Value<string>(), Is.EqualTo(DivingFishChartStatsCatalog.StaticDifficultySource));
-
-            var b15Item = (JObject)statsB50["b15"]![0]!;
-            Assert.That(b15Item["fittedDs"]?.Value<double>(), Is.EqualTo(14.12).Within(0.001));
-            Assert.That(b15Item["deltaDs"]?.Value<double>(), Is.EqualTo(0.42).Within(0.001));
-            Assert.That(b15Item["statsSource"]?.Value<string>(), Is.EqualTo(DivingFishChartStatsCatalog.DivingFishSource));
-        });
+        Assert.That(statsB50["b35"], Is.Not.Empty);
+        Assert.That(statsB50["b15"], Is.Not.Empty);
+        Assert.That(JToken.DeepEquals(statsB50, defaultB50), Is.True);
+        LoadedDifficultyStats.AssertAbsent(statsB50);
 
         // 3. Default query_player_maimai_scores & plate_name -> ZERO 4-metric fields
         var defaultScores = await tools.QueryPlayerScoresAsync(new JObject { ["min_ds"] = 13.6, ["max_ds"] = 13.9 });
@@ -1662,29 +1631,21 @@ public class MaiMaiPlayerChatToolsTest
         var defaultPlate = await tools.QueryPlayerScoresAsync(new JObject { ["plate_name"] = "彩将" });
         AssertZeroFourMetricFields(defaultPlate, "query_player_maimai_scores(plate_name default)");
 
-        // 4. Opt-in include_stats=true -> emits fitting stats (incl. DivingFish fallback) and STILL omits break detail
         var optInStats = await tools.QueryPlayerScoresAsync(new JObject
         {
             ["min_ds"] = 13.6,
             ["max_ds"] = 13.9,
             ["include_stats"] = true
         });
-        var statsItems = ((JArray)optInStats["items"]!).Cast<JObject>().ToDictionary(x => x["songId"]!.Value<long>());
-        Assert.Multiple(() =>
+        Assert.That((int?)optInStats["totalMatched"], Is.EqualTo(2));
+        Assert.That(JToken.DeepEquals(optInStats, defaultScores), Is.True);
+        LoadedDifficultyStats.AssertAbsent(optInStats);
+        var legacyPlate = await tools.QueryPlayerScoresAsync(new JObject
         {
-            Assert.That(statsItems[500]["fittedDs"]?.Value<double>(), Is.EqualTo(14.14).Within(0.001));
-            Assert.That(statsItems[500]["deltaDs"]?.Value<double>(), Is.EqualTo(0.34).Within(0.001));
-            Assert.That(statsItems[500]["bandPct"]?.Value<double>(), Is.EqualTo(88.5).Within(0.1));
-            Assert.That(statsItems[500]["scoreRankInDs"]?.Value<string>(), Is.EqualTo("2/40"));
-            Assert.That(statsItems[500]["ssspToApRatePct"]?.Value<double>(), Is.EqualTo(12.4).Within(0.1));
-            Assert.That(statsItems[500]["trueBreak"], Is.Null);
-            Assert.That(statsItems[500]["totalBreak"], Is.Null);
-
-            Assert.That(statsItems[11846]["fittedDs"]?.Value<double>(), Is.EqualTo(14.12).Within(0.001));
-            Assert.That(statsItems[11846]["deltaDs"]?.Value<double>(), Is.EqualTo(0.42).Within(0.001));
-            Assert.That(statsItems[11846]["statsSource"]?.Value<string>(), Is.EqualTo(DivingFishChartStatsCatalog.DivingFishSource));
-            Assert.That(statsItems[11846]["trueBreak"], Is.Null);
+            ["plate_name"] = "彩将", ["include_stats"] = true, ["sort_by"] = "ap_hardest"
         });
+        Assert.That(JToken.DeepEquals(legacyPlate, defaultPlate), Is.True);
+        Assert.That((string?)legacyPlate["sortBy"], Is.EqualTo("ds_desc"));
 
         // 5. Opt-in include_break_detail=true -> emits break breakdown and STILL omits fitting stats
         var optInBreak = await tools.QueryPlayerScoresAsync(new JObject
@@ -1705,7 +1666,7 @@ public class MaiMaiPlayerChatToolsTest
     }
 
     [Test]
-    public async Task QueryPlayerScores_BandSummary_ShouldSplitDifficultiesAndTiers_AndSilentlyPromoteHard137OverSoft139()
+    public async Task QueryPlayerScores_BandSummary_UsesOfficialDsAndAchievementAndBadgesOnly()
     {
         var songs = new List<MaiMaiSong>
         {
@@ -1730,8 +1691,7 @@ public class MaiMaiPlayerChatToolsTest
         var scores = new Dictionary<(long, int), SongScore>
         {
             // 13+ plays (9 total):
-            // 4 SSS+: Last Samurai (soft 13.9, 100.57%), Crush On You Re:M (hard 13.7, 100.53% FC),
-            //         We Gonna Party MAS (hard 13.7, 100.53%), スナネコのうた MAS (DivingFish fallback 14.15, 100.61% AP)
+            // Similar SSS+ clears with different official constants and FC/AP badges.
             [(1001, 3)] = MakeScore(1001, 3, 13.9, 100.5700, "", "", 1000, "Last Samurai", "DX"),
             [(1002, 4)] = MakeScore(1002, 4, 13.7, 100.5300, "fc", "", 1000, "Crush On You", "SD"),
             [(1003, 3)] = MakeScore(1003, 3, 13.7, 100.5300, "", "", 1000, "We Gonna Party", "SD"),
@@ -1779,11 +1739,15 @@ public class MaiMaiPlayerChatToolsTest
             new MaiMaiPlayerContext(100001, []),
             new MaiMaiPlayerScoreCache(),
             (_, _) => Task.FromResult(dataset),
-            chartCatalog: isolatedChartCatalog,
-            difficultyCatalog: staticCatalog,
-            divingFishStatsCatalog: dfCatalog);
+            chartCatalog: isolatedChartCatalog);
 
+        using var empty = new LoadedDifficultyStats(RecommendationDifficultyCatalog.Empty);
+        var baseline = await tools.QueryPlayerScoresAsync(new JObject { ["level"] = "13+" });
+        using var loaded = new LoadedDifficultyStats(staticCatalog, dfCatalog);
+        Assert.That(RecommendationDifficultyCatalog.Default.TryGetPooled(1002, 4, out var fitted), Is.True);
+        Assert.That(fitted, Is.EqualTo(14.65).Within(0.001));
         var res = await tools.QueryPlayerScoresAsync(new JObject { ["level"] = "13+" });
+        Assert.That(JToken.DeepEquals(res, baseline), Is.True);
 
         // Zero 4-metric fields anywhere in the JSON!
         AssertZeroFourMetricFields(res, "query_player_maimai_scores(13+)");
@@ -1832,18 +1796,11 @@ public class MaiMaiPlayerChatToolsTest
             Assert.That(nearSss[0]["ach"]?.Value<double>(), Is.EqualTo(99.91).Within(1e-4));
             Assert.That(nearSss[1]["title"]?.Value<string>(), Is.EqualTo("RedNearTrack"));
 
-            // Silent true-difficulty representative selection:
-            // Hard 13.7s (Crush On You Re:M, スナネコのうた via DivingFish fallback, We Gonna Party MAS)
-            // MUST ALL outrank soft 13.9 Last Samurai (100.57%)!
             Assert.That(reps.Count, Is.EqualTo(6));
-            Assert.That(repTitles[0], Is.EqualTo("Crush On You"));
-            var idxCrush = repTitles.IndexOf("Crush On You");
-            var idxSunaneko = repTitles.IndexOf("スナネコのうた");
-            var idxWeGonna = repTitles.IndexOf("We Gonna Party");
-            var idxLastSamurai = repTitles.IndexOf("Last Samurai");
-            Assert.That(idxCrush, Is.GreaterThanOrEqualTo(0).And.LessThan(idxLastSamurai));
-            Assert.That(idxSunaneko, Is.GreaterThanOrEqualTo(0).And.LessThan(idxLastSamurai));
-            Assert.That(idxWeGonna, Is.GreaterThanOrEqualTo(0).And.LessThan(idxLastSamurai));
+            Assert.That(repTitles.Take(4), Is.EqualTo(new[]
+            {
+                "Last Samurai", "スナネコのうた", "Crush On You", "We Gonna Party"
+            }));
             // Low-score 96.4% sightread MUST NOT appear in representativeCharts when >= 99% clears exist
             Assert.That(repTitles, Does.Not.Contain("RemasterSightread"));
 
@@ -1854,7 +1811,7 @@ public class MaiMaiPlayerChatToolsTest
     }
 
     [Test]
-    public async Task ComparePlayers_Should_SupportSelfVsMention_TwoMentions_HeadToHead_SilentRanking_AndPrivacySafety()
+    public async Task ComparePlayers_SupportsMentionsAndPrivacy_AndIgnoresFittedDifficulty()
     {
         var songs = new List<MaiMaiSong>
         {
@@ -1939,10 +1896,13 @@ public class MaiMaiPlayerChatToolsTest
             db,
             new MaiMaiPlayerContext(aliceQq, [bobQq], CurrentUserPrompt: "对比一下我和 @被@群友 的13+"),
             new MaiMaiPlayerScoreCache(),
-            fetcher,
-            difficultyCatalog: staticCatalog);
+            fetcher);
 
+        using var empty = new LoadedDifficultyStats(RecommendationDifficultyCatalog.Empty);
+        var baseline = await selfVsMentionTools.ComparePlayersAsync(new JObject { ["level"] = "13+" });
+        using var loaded = new LoadedDifficultyStats(staticCatalog);
         var cmp1 = await selfVsMentionTools.ComparePlayersAsync(new JObject { ["level"] = "13+" });
+        Assert.That(JToken.DeepEquals(cmp1, baseline), Is.True);
         AssertZeroFourMetricFields(cmp1, "compare_maimai_players(default)");
 
         var serializedCmp1 = cmp1.ToString(Formatting.None);
@@ -1967,10 +1927,8 @@ public class MaiMaiPlayerChatToolsTest
             Assert.That(pB["bandSummary"]?["totalPlayed"]?.Value<int>(), Is.EqualTo(7));
             Assert.That(pB["bandSummary"]?["byTier"]?["casualBelow99"]?.Value<int>(), Is.EqualTo(1));
 
-            // Silent representative ranking for Alice: Crush On You (13.7) & We Gonna Party (13.7) beat soft 13.9 Last Samurai
             var aRepTitles = ((JArray)pA["representativeCharts"]!).Select(x => x["title"]!.Value<string>()!).ToList();
-            Assert.That(aRepTitles[0], Is.EqualTo("Crush On You"));
-            Assert.That(aRepTitles.IndexOf("We Gonna Party"), Is.LessThan(aRepTitles.IndexOf("Last Samurai")));
+            Assert.That(aRepTitles.Take(3), Is.EqualTo(new[] { "Last Samurai", "CloseDuelTrack", "Crush On You" }));
 
             // Head-to-head exact counts & rankings
             var h2h = (JObject)cmp1["headToHead"]!;
@@ -2008,22 +1966,20 @@ public class MaiMaiPlayerChatToolsTest
         Assert.That(antiBleed["found"]?.Value<bool>(), Is.True);
         Assert.That(antiBleed["playerB"]?["nickname"]?.Value<string>(), Is.EqualTo("Bob"));
 
-        // 3. Opt-in include_stats=true attaches fittedDs/deltaDs
         var cmpWithStats = await selfVsMentionTools.ComparePlayersAsync(new JObject
         {
             ["level"] = "13+",
             ["include_stats"] = true
         });
-        Assert.That(cmpWithStats["playerA"]?["representativeCharts"]?[0]?["fittedDs"]?.Value<double>(), Is.EqualTo(14.65).Within(0.001));
-        Assert.That(cmpWithStats["headToHead"]?["playerABiggestWins"]?[0]?["fittedDs"]?.Value<double>(), Is.EqualTo(14.65).Within(0.001));
+        LoadedDifficultyStats.AssertAbsent(cmpWithStats);
+        Assert.That(JToken.DeepEquals(cmpWithStats, cmp1), Is.True);
 
         // 4. Two @mentions (Bob vs Carol): compares MentionedQqs[0] vs MentionedQqs[1], handles b50_only + sanitizes raw QQ nickname!
         var twoMentionsTools = new MaiMaiPlayerChatTools(
             db,
             new MaiMaiPlayerContext(aliceQq, [bobQq, carolQq], CurrentUserPrompt: "对比一下这两位13+"),
             new MaiMaiPlayerScoreCache(),
-            fetcher,
-            difficultyCatalog: staticCatalog);
+            fetcher);
 
         var cmp2 = await twoMentionsTools.ComparePlayersAsync(new JObject { ["level"] = "13+" });
         AssertZeroFourMetricFields(cmp2, "compare_maimai_players(two mentions default)");

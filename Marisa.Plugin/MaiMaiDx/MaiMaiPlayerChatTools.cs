@@ -22,8 +22,8 @@ public sealed record MaiMaiPlayerContext(
 ///     Player-scoped maimai DX analysis tools exposed to Gemini via native Function Calling:
 ///     1. get_player_maimai_b50: exact B35 + B15 + pre-computed summary + B35 bench (#36..#43) + full-account overview.
 ///     2. query_player_maimai_scores: millisecond in-memory filtering over a player's entire score table
-///        with scoped bandSummary, silent real-difficulty representative chart selection, plate gaps, and push candidates.
-///     3. compare_maimai_players: dedicated 2-player band & head-to-head comparison with silent difficulty ranking.
+///        with scoped bandSummary, representative clears, plate gaps, and push candidates.
+///     3. compare_maimai_players: dedicated 2-player band & head-to-head comparison.
 /// </summary>
 public sealed class MaiMaiPlayerChatTools
 {
@@ -37,8 +37,6 @@ public sealed class MaiMaiPlayerChatTools
     private readonly MaiMaiPlayerScoreCache _cache;
     private readonly PlayerScoreFetcherDelegate _scoreFetcher;
     private readonly Func<Ma2ChartCatalog> _chartCatalogProvider;
-    private readonly Func<RecommendationDifficultyCatalog> _difficultyCatalogProvider;
-    private readonly DivingFishChartStatsProvider? _divingFishStatsProvider;
 
     public MaiMaiPlayerChatTools(
         SongDb<MaiMaiSong> songDb,
@@ -46,10 +44,7 @@ public sealed class MaiMaiPlayerChatTools
         MaiMaiPlayerScoreCache? cache = null,
         PlayerScoreFetcherDelegate? scoreFetcher = null,
         MaiMaiDx? plugin = null,
-        Ma2ChartCatalog? chartCatalog = null,
-        RecommendationDifficultyCatalog? difficultyCatalog = null,
-        DivingFishChartStatsCatalog? divingFishStatsCatalog = null,
-        DivingFishChartStatsProvider? divingFishStatsProvider = null)
+        Ma2ChartCatalog? chartCatalog = null)
     {
         _songDb = songDb;
         _context = context;
@@ -58,22 +53,6 @@ public sealed class MaiMaiPlayerChatTools
         _chartCatalogProvider = chartCatalog is not null
             ? () => chartCatalog
             : () => Ma2ChartCatalog.Default;
-        _difficultyCatalogProvider = difficultyCatalog is not null
-            ? () => difficultyCatalog
-            : () => RecommendationDifficultyCatalog.Default;
-
-        if (divingFishStatsCatalog is not null)
-        {
-            _divingFishStatsProvider = DivingFishChartStatsProvider.FromCatalog(divingFishStatsCatalog);
-        }
-        else if (divingFishStatsProvider is not null)
-        {
-            _divingFishStatsProvider = divingFishStatsProvider;
-        }
-        else if (plugin is not null)
-        {
-            _divingFishStatsProvider = DivingFishChartStatsProvider.Default;
-        }
     }
 
     public IReadOnlyList<GeminiFunctionTool> BuildTools()
@@ -95,10 +74,6 @@ public sealed class MaiMaiPlayerChatTools
                     "username": {
                       "type": "STRING",
                       "description": "可选：仅当当前提问者在本条消息中亲口写出具体水鱼查分器账号名时才填写；若用户@了群友、引用了B50图或查自己，严禁填写此字段，也严禁从群聊历史里借用其他人的账号名"
-                    },
-                    "include_stats": {
-                      "type": "BOOLEAN",
-                      "description": "可选，默认false；仅当用户明确询问B50含金量/水不水/拟合定数/AP转化率时才设为true"
                     }
                   }
                 }
@@ -109,7 +84,7 @@ public sealed class MaiMaiPlayerChatTools
                 "query_player_maimai_scores",
                 "基于玩家全账号所有成绩做精确筛选、区间结构汇总、牌子缺口检查与推分候选检索（非全成绩权限时自动降级为b50_only并明确标出scope）。" +
                 "支持：查个人单曲/别名/谱师成绩(query)、查牌子缺口(plate_name 如 彩将/晓将/辉将/霸者/真极/舞神)、按定数/等级(level 如 13+/14)/难度(红/紫/白)/版本/新旧曲/达成率/FC/FS筛选、只看未打曲(unplayed_only)，以及推分排序(close_to_sssp/close_to_sss/close_to_ap)。" +
-                "返回当前筛选区间的 bandSummary（红/紫/白谱深度、鸟加/鸟/寸鸟/低分分布、寸鸟样例与代表高难曲）和全账号精确统计 accountStats（apCount已含AP+，fcCount已含FC+/AP/AP+，sssCount已含SSS+，切勿重复相加）。默认不附带统计拟合或绝赞拆解字段，仅当用户明确追问相关指标时才开启对应开关。",
+                "返回当前筛选区间的 bandSummary（红/紫/白谱深度、鸟加/鸟/寸鸟/低分分布、寸鸟样例与代表高难曲）和全账号精确统计 accountStats（apCount已含AP+，fcCount已含FC+/AP/AP+，sssCount已含SSS+，切勿重复相加）。仅在用户明确追问绝赞拆解时开启 include_break_detail。",
                 JObject.Parse("""
                 {
                   "type": "OBJECT",
@@ -146,11 +121,7 @@ public sealed class MaiMaiPlayerChatTools
                     "unplayed_only": { "type": "BOOLEAN", "description": "可选：true 仅返回未游玩的谱面" },
                     "sort_by": {
                       "type": "STRING",
-                      "description": "排序方式：ra_desc(默认)、ach_desc、ach_asc、ds_desc、ds_asc、dx_ratio_desc、close_to_sssp(自动排除>=100.5%按最接近鸟加排)、close_to_sss(自动排除>=100.0%按最接近鸟排)、close_to_ap(自动排除已AP按达成率降序)、total_notes_desc；仅在用户明确询问绝赞或拟合统计时使用：break_desc、break_asc、true_break_desc、true_break_asc、ex_break_desc、fitted_ds_desc、fitted_ds_asc、ap_hardest"
-                    },
-                    "include_stats": {
-                      "type": "BOOLEAN",
-                      "description": "可选，默认false；仅当用户明确询问拟合定数、水不水、AP转化率或同定数排名时才设为true"
+                      "description": "排序方式：ra_desc(默认)、ach_desc、ach_asc、ds_desc(牌子缺口默认)、ds_asc、dx_ratio_desc、close_to_sssp(自动排除>=100.5%按最接近鸟加排)、close_to_sss(自动排除>=100.0%按最接近鸟排)、close_to_ap(自动排除已AP按达成率降序)、total_notes_desc。仅在用户明确询问绝赞时使用 break_desc、break_asc、true_break_desc、true_break_asc、ex_break_desc"
                     },
                     "include_break_detail": {
                       "type": "BOOLEAN",
@@ -184,11 +155,7 @@ public sealed class MaiMaiPlayerChatTools
                     "min_ds": { "type": "NUMBER", "description": "可选：最低定数（含），如 13.6" },
                     "max_ds": { "type": "NUMBER", "description": "可选：最高定数（含），如 13.9" },
                     "level_index": { "type": "INTEGER", "description": "可选：难度索引 0=Basic, 1=Advanced, 2=Expert(红), 3=Master(紫), 4=Re:Master(白)" },
-                    "version": { "type": "STRING", "description": "可选：版本名或牌子代字，如 彩、镜、舞萌DX 2026" },
-                    "include_stats": {
-                      "type": "BOOLEAN",
-                      "description": "可选，默认false；仅当用户明确询问拟合定数、含金量或水不水统计数值时才设为true"
-                    }
+                    "version": { "type": "STRING", "description": "可选：版本名或牌子代字，如 彩、镜、舞萌DX 2026" }
                   }
                 }
                 """),
@@ -223,11 +190,6 @@ public sealed class MaiMaiPlayerChatTools
         }
 
         var computed = ComputeB50AndStats(dataset);
-        var includeStats = args["include_stats"]?.Value<bool?>() ?? false;
-        RecommendationDifficultyCatalog? diffCatalog = includeStats ? _difficultyCatalogProvider() : null;
-        DivingFishChartStatsCatalog? divingFishStats = includeStats
-            ? await ResolveDivingFishStatsAsync(awaitIfUncached: true, cancellationToken)
-            : null;
         var b35Floor = computed.B35.Count >= DivingFishDataFetcher.OldScoreLimit
             ? computed.B35[^1].Rating
             : 0;
@@ -244,8 +206,8 @@ public sealed class MaiMaiPlayerChatTools
             ["statsNote"] = StatsNote,
             ["summary"] = BuildSummaryJson(computed.Summary),
             ["accountStats"] = BuildAccountStatsJson(computed),
-            ["b35"] = BuildRankedScoreArray(computed.B35, startRank: 1, defaultIsNew: false, b35Floor: null, includeStats, diffCatalog, divingFishStats),
-            ["b15"] = BuildRankedScoreArray(computed.B15, startRank: 1, defaultIsNew: true, b35Floor: null, includeStats, diffCatalog, divingFishStats)
+            ["b35"] = BuildRankedScoreArray(computed.B35, startRank: 1, defaultIsNew: false, b35Floor: null),
+            ["b15"] = BuildRankedScoreArray(computed.B15, startRank: 1, defaultIsNew: true, b35Floor: null)
         };
 
         if (dataset.Scope == "all_scores" && computed.B35Bench.Count > 0)
@@ -254,10 +216,7 @@ public sealed class MaiMaiPlayerChatTools
                 computed.B35Bench,
                 startRank: computed.B35.Count + 1,
                 defaultIsNew: false,
-                b35Floor: b35Floor,
-                includeStats,
-                diffCatalog,
-                divingFishStats);
+                b35Floor: b35Floor);
         }
 
         if (matchingSnapshot is { IsFiltered: true })
@@ -336,20 +295,14 @@ public sealed class MaiMaiPlayerChatTools
         var fcFilter = args["fc"]?.Value<string>()?.Trim().ToLowerInvariant();
         var fsFilter = args["fs"]?.Value<string>()?.Trim().ToLowerInvariant();
         var unplayedOnly = args["unplayed_only"]?.Value<bool?>() ?? false;
-        var rawSort = args["sort_by"]?.Value<string>()?.Trim().ToLowerInvariant();
-        var includeStatsArg = args["include_stats"]?.Value<bool?>() ?? false;
+        var rawSort = args["sort_by"] is { Type: JTokenType.String } sort ? sort.Value<string>()?.Trim().ToLowerInvariant() : null;
         var includeBreakDetailArg = args["include_break_detail"]?.Value<bool?>() ?? false;
         var limit = Math.Clamp(args["limit"]?.Value<int?>() ?? 15, 1, 30);
 
-        var effectiveSortForFlags = string.IsNullOrWhiteSpace(rawSort)
-            ? (!string.IsNullOrWhiteSpace(plateName) ? "ds_desc" : "ra_desc")
-            : rawSort;
-        var includeBreakDetail = includeBreakDetailArg || IsBreakSortMode(effectiveSortForFlags);
-        var includeStats = includeStatsArg || IsStatsSortMode(effectiveSortForFlags);
+        var effectiveSort = NormalizeSort(rawSort, !string.IsNullOrWhiteSpace(plateName));
+        var includeBreakDetail = includeBreakDetailArg || IsBreakSortMode(effectiveSort);
 
         var chartCatalog = includeBreakDetail ? _chartCatalogProvider().Capture() : null;
-        var diffCatalog = _difficultyCatalogProvider();
-        var divingFishStats = await ResolveDivingFishStatsAsync(awaitIfUncached: true, cancellationToken);
 
         if (!string.IsNullOrWhiteSpace(plateName))
         {
@@ -364,16 +317,12 @@ public sealed class MaiMaiPlayerChatTools
                 minAch,
                 maxAch,
                 unplayedOnly,
-                rawSort,
+                effectiveSort,
                 limit,
-                includeStats,
                 includeBreakDetail,
-                chartCatalog,
-                diffCatalog,
-                divingFishStats);
+                chartCatalog);
         }
 
-        var effectiveSort = string.IsNullOrWhiteSpace(rawSort) ? "ra_desc" : rawSort;
         int? inferredDiff = null;
         var candidates = new List<EvaluatedChartScore>();
 
@@ -400,7 +349,7 @@ public sealed class MaiMaiPlayerChatTools
                 if (!MatchesScoreFilters(score, minAch, maxAch, fcFilter, fsFilter, effectiveSort, includeUnplayed: unplayedOnly || (!minAch.HasValue && !maxAch.HasValue && string.IsNullOrEmpty(fcFilter) && string.IsNullOrEmpty(fsFilter))))
                     continue;
 
-                candidates.Add(CreateEvaluated(song, idx, score, computed, chartCatalog, diffCatalog, divingFishStats, includeBreakDetail));
+                candidates.Add(CreateEvaluated(song, idx, score, computed, chartCatalog, includeBreakDetail));
             }
         }
         else if (unplayedOnly)
@@ -419,7 +368,7 @@ public sealed class MaiMaiPlayerChatTools
                     if (maxDs.HasValue && ds > maxDs.Value + 0.001) continue;
                     if (dataset.Scores.ContainsKey((song.Id, idx))) continue;
 
-                    candidates.Add(CreateEvaluated(song, idx, score: null, computed, chartCatalog, diffCatalog, divingFishStats, includeBreakDetail));
+                    candidates.Add(CreateEvaluated(song, idx, score: null, computed, chartCatalog, includeBreakDetail));
                 }
             }
         }
@@ -440,7 +389,7 @@ public sealed class MaiMaiPlayerChatTools
                 if (isNew.HasValue && (song?.Info.IsNew ?? false) != isNew.Value) continue;
                 if (!MatchesScoreFilters(score, minAch, maxAch, fcFilter, fsFilter, effectiveSort, includeUnplayed: false)) continue;
 
-                candidates.Add(CreateEvaluated(song, idx, score, computed, chartCatalog, diffCatalog, divingFishStats, includeBreakDetail));
+                candidates.Add(CreateEvaluated(song, idx, score, computed, chartCatalog, includeBreakDetail));
             }
         }
 
@@ -460,9 +409,9 @@ public sealed class MaiMaiPlayerChatTools
             ["sortBy"] = effectiveSort,
             ["totalMatched"] = candidates.Count,
             ["returned"] = top.Count,
-            ["bandSummary"] = BuildBandSummaryJson(candidates, includeRepresentativeCharts: true, includeStatsInRepresentative: false),
+            ["bandSummary"] = BuildBandSummaryJson(candidates, includeRepresentativeCharts: true),
             ["accountStats"] = BuildAccountStatsJson(computed),
-            ["items"] = new JArray(top.Select(item => ToItemJson(item, includeStats, includeBreakDetail)))
+            ["items"] = new JArray(top.Select(item => ToItemJson(item, includeBreakDetail)))
         };
 
         if (inferredDiff.HasValue)
@@ -508,16 +457,13 @@ public sealed class MaiMaiPlayerChatTools
 
         var levelIndex = args["level_index"]?.Value<int?>();
         var version = args["version"]?.Value<string>()?.Trim();
-        var includeStats = args["include_stats"]?.Value<bool?>() ?? false;
 
         var taskA = LoadDatasetAsync(targetA, snapA, cancellationToken);
         var taskB = LoadDatasetAsync(targetB, snapB, cancellationToken);
-        var taskStats = ResolveDivingFishStatsAsync(awaitIfUncached: true, cancellationToken);
-        await Task.WhenAll(taskA, taskB, taskStats);
+        await Task.WhenAll(taskA, taskB);
 
         var (datasetA, errorA) = await taskA;
         var (datasetB, errorB) = await taskB;
-        var divingFishStats = await taskStats;
 
         if (errorA is not null || datasetA is null)
         {
@@ -537,12 +483,11 @@ public sealed class MaiMaiPlayerChatTools
             };
         }
 
-        var diffCatalog = _difficultyCatalogProvider();
         var computedA = ComputeB50AndStats(datasetA);
         var computedB = ComputeB50AndStats(datasetB);
 
-        var filteredA = CollectFilteredPlayedScores(datasetA, computedA, minDs, maxDs, levelIndex, version, diffCatalog, divingFishStats);
-        var filteredB = CollectFilteredPlayedScores(datasetB, computedB, minDs, maxDs, levelIndex, version, diffCatalog, divingFishStats);
+        var filteredA = CollectFilteredPlayedScores(datasetA, computedA, minDs, maxDs, levelIndex, version);
+        var filteredB = CollectFilteredPlayedScores(datasetB, computedB, minDs, maxDs, levelIndex, version);
 
         var result = new JObject
         {
@@ -564,9 +509,9 @@ public sealed class MaiMaiPlayerChatTools
         if (!string.IsNullOrWhiteSpace(version)) filterObj["version"] = version;
         if (filterObj.Count > 0) result["filter"] = filterObj;
 
-        result["playerA"] = BuildComparisonPlayerJson(datasetA, targetA, computedA, filteredA, "玩家A", includeStats);
-        result["playerB"] = BuildComparisonPlayerJson(datasetB, targetB, computedB, filteredB, "玩家B", includeStats);
-        result["headToHead"] = BuildHeadToHeadJson(filteredA, filteredB, includeStats);
+        result["playerA"] = BuildComparisonPlayerJson(datasetA, targetA, computedA, filteredA, "玩家A");
+        result["playerB"] = BuildComparisonPlayerJson(datasetB, targetB, computedB, filteredB, "玩家B");
+        result["headToHead"] = BuildHeadToHeadJson(filteredA, filteredB);
 
         if (datasetA.Scope != "all_scores" || datasetB.Scope != "all_scores")
         {
@@ -587,13 +532,10 @@ public sealed class MaiMaiPlayerChatTools
         double? minAch,
         double? maxAch,
         bool unplayedOnly,
-        string? rawSort,
+        string effectiveSort,
         int limit,
-        bool includeStats,
         bool includeBreakDetail,
-        Ma2CatalogSnapshot? chartCatalog,
-        RecommendationDifficultyCatalog? diffCatalog,
-        DivingFishChartStatsCatalog divingFishStats)
+        Ma2CatalogSnapshot? chartCatalog)
     {
         var normalized = rawPlateName.EndsWith(PlateData.CommandSuffix, StringComparison.Ordinal)
             ? rawPlateName
@@ -645,7 +587,7 @@ public sealed class MaiMaiPlayerChatTools
             dataset.Scores.TryGetValue((song.Id, lvlIdx), out var rawScore);
             var score = rawScore is not null ? NormalizeScore(rawScore, song) : null;
 
-            if (IsThresholdReached(plateQuery!.Threshold, score, song, lvlIdx))
+            if (PlateData.IsSatisfied(plateQuery!.Threshold, score, song, lvlIdx))
             {
                 completedCount++;
                 continue;
@@ -661,10 +603,9 @@ public sealed class MaiMaiPlayerChatTools
             if (minAch.HasValue && (score is null || score.Achievement < minAch.Value - 1e-6)) continue;
             if (maxAch.HasValue && (score is null || score.Achievement > maxAch.Value + 1e-6)) continue;
 
-            gaps.Add(CreateEvaluated(song, lvlIdx, score, computed, chartCatalog, diffCatalog, divingFishStats, includeBreakDetail));
+            gaps.Add(CreateEvaluated(song, lvlIdx, score, computed, chartCatalog, includeBreakDetail));
         }
 
-        var effectiveSort = string.IsNullOrWhiteSpace(rawSort) ? "ds_desc" : rawSort;
         var orderedGaps = ApplySort(gaps, effectiveSort, defaultUnplayedLast: false);
         var topGaps = orderedGaps.Take(limit).ToList();
 
@@ -690,7 +631,7 @@ public sealed class MaiMaiPlayerChatTools
                 var grpTotal = grp.Count();
                 var grpDone = grp.Count(c =>
                     dataset.Scores.TryGetValue((c.Song.Id, c.LevelIdx), out var s) &&
-                    IsThresholdReached(plateQuery.Threshold, NormalizeScore(s, c.Song), c.Song, c.LevelIdx));
+                    PlateData.IsSatisfied(plateQuery.Threshold, NormalizeScore(s, c.Song), c.Song, c.LevelIdx));
                 allDone += grpDone;
                 byDiff.Add(new JObject
                 {
@@ -733,7 +674,7 @@ public sealed class MaiMaiPlayerChatTools
             ["accountStats"] = BuildAccountStatsJson(computed),
             ["items"] = new JArray(topGaps.Select(g =>
             {
-                var obj = ToItemJson(g, includeStats, includeBreakDetail);
+                var obj = ToItemJson(g, includeBreakDetail);
                 obj["plateStatus"] = g.Played ? "below_threshold" : "unplayed";
                 return obj;
             }))
@@ -994,38 +935,6 @@ public sealed class MaiMaiPlayerChatTools
         return sanitized;
     }
 
-    private async Task<DivingFishChartStatsCatalog> ResolveDivingFishStatsAsync(
-        bool awaitIfUncached,
-        CancellationToken cancellationToken)
-    {
-        if (_divingFishStatsProvider is null) return DivingFishChartStatsCatalog.Empty;
-
-        var cached = _divingFishStatsProvider.CachedCatalog;
-        if (cached is not null) return cached;
-
-        if (!awaitIfUncached)
-        {
-            _divingFishStatsProvider.TriggerBackgroundRefresh();
-            return DivingFishChartStatsCatalog.Empty;
-        }
-
-        try
-        {
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(3));
-            return await _divingFishStatsProvider.GetAsync(timeoutCts.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return _divingFishStatsProvider.GetCachedOrEmpty();
-        }
-        catch (Exception ex)
-        {
-            Logger.Debug(ex, "DivingFish chart stats fallback unavailable; proceeding without fallback");
-            return _divingFishStatsProvider.GetCachedOrEmpty();
-        }
-    }
-
     private static bool TryParseLevelRange(string? rawLevel, out double minDs, out double maxDs)
     {
         minDs = 0;
@@ -1069,9 +978,16 @@ public sealed class MaiMaiPlayerChatTools
         "break_desc" or "break_asc" or
         "ex_break_desc";
 
-    private static bool IsStatsSortMode(string sortBy) => sortBy is
-        "fitted_ds_desc" or "fitted_ds_asc" or
-        "ap_hardest";
+    private static string NormalizeSort(string? sortBy, bool plate) => sortBy switch
+    {
+        "achievement_desc" => "ach_desc",
+        "achievement_asc" => "ach_asc",
+        "rating_desc" => "ra_desc",
+        "ra_desc" or "ach_desc" or "ach_asc" or "ds_desc" or "ds_asc" or "dx_ratio_desc" or
+            "close_to_sssp" or "close_to_sss" or "close_to_ap" or "total_notes_desc" => sortBy,
+        not null when IsBreakSortMode(sortBy) => sortBy,
+        _ => plate ? "ds_desc" : "ra_desc"
+    };
 
     private (MaiMaiPlayerTarget? Target, MaiMaiB50Snapshot? MatchingSnapshot, string? Error) ResolveTarget(
         string? rawTarget,
@@ -1518,10 +1434,7 @@ public sealed class MaiMaiPlayerChatTools
         IReadOnlyList<SongScore> scores,
         int startRank,
         bool defaultIsNew,
-        int? b35Floor,
-        bool includeStats = false,
-        RecommendationDifficultyCatalog? diffCatalog = null,
-        DivingFishChartStatsCatalog? divingFishStats = null)
+        int? b35Floor)
     {
         var arr = new JArray();
         for (var i = 0; i < scores.Count; i++)
@@ -1557,89 +1470,9 @@ public sealed class MaiMaiPlayerChatTools
                 obj["raBelowB35Floor"] = Math.Max(0, b35Floor.Value - snap.Ra);
             }
 
-            if (includeStats)
-            {
-                AttachOptInStats(obj, snap.SongId, snap.LevelIndex, snap.Ds, diffCatalog, divingFishStats);
-            }
-
             arr.Add(obj);
         }
         return arr;
-    }
-
-    private static void AttachOptInStats(
-        JObject obj,
-        long songId,
-        int levelIdx,
-        double ds,
-        RecommendationDifficultyCatalog? diffCatalog,
-        DivingFishChartStatsCatalog? divingFishStats)
-    {
-        var resolved = ResolveChartStats(songId, levelIdx, ds, diffCatalog, divingFishStats);
-        if (resolved.FittedDs.HasValue) obj["fittedDs"] = Math.Round(resolved.FittedDs.Value, 3);
-        if (resolved.DeltaDs.HasValue) obj["deltaDs"] = Math.Round(resolved.DeltaDs.Value, 3);
-        if (resolved.BandPct.HasValue) obj["bandPct"] = Math.Round(resolved.BandPct.Value, 1);
-        if (resolved.ScoreRank.HasValue && resolved.ScoreRankOf.HasValue)
-            obj["scoreRankInDs"] = $"{resolved.ScoreRank.Value}/{resolved.ScoreRankOf.Value}";
-        if (resolved.ApRatePct.HasValue) obj["ssspToApRatePct"] = Math.Round(resolved.ApRatePct.Value, 1);
-        if (resolved.ApRank.HasValue && resolved.ApRankOf.HasValue)
-            obj["apDifficultyRankInDs"] = $"{resolved.ApRank.Value}/{resolved.ApRankOf.Value}";
-        if (!string.IsNullOrEmpty(resolved.StatsSource) &&
-            (resolved.FittedDs.HasValue || resolved.BandPct.HasValue || resolved.ApRatePct.HasValue))
-        {
-            obj["statsSource"] = resolved.StatsSource;
-        }
-    }
-
-    private readonly record struct ResolvedChartStats(
-        double? FittedDs,
-        double? DeltaDs,
-        double? BandPct,
-        int? ScoreRank,
-        int? ScoreRankOf,
-        double? ApRatePct,
-        int? ApRank,
-        int? ApRankOf,
-        string? StatsSource);
-
-    private static ResolvedChartStats ResolveChartStats(
-        long songId,
-        int levelIdx,
-        double officialDs,
-        RecommendationDifficultyCatalog? diffCatalog,
-        DivingFishChartStatsCatalog? divingFishStats)
-    {
-        if (DivingFishChartStatsCatalog.TryResolveEffectiveFittedDs(
-                songId, levelIdx, officialDs, diffCatalog, divingFishStats, out var effective))
-        {
-            var st = effective.StaticSummary;
-            return new ResolvedChartStats(
-                FittedDs: effective.FittedDifficulty,
-                DeltaDs: effective.DeltaDs,
-                BandPct: st?.BandPercentile,
-                ScoreRank: st?.ScoreRank,
-                ScoreRankOf: st?.ScoreRankOf,
-                ApRatePct: st?.ApRatePct,
-                ApRank: st?.ApRank,
-                ApRankOf: st?.ApRankOf,
-                StatsSource: effective.Source);
-        }
-
-        if (diffCatalog is not null && diffCatalog.TryGetSummary(songId, levelIdx, out var staticOnly))
-        {
-            return new ResolvedChartStats(
-                FittedDs: staticOnly.FittedDifficulty,
-                DeltaDs: staticOnly.PooledDelta,
-                BandPct: staticOnly.BandPercentile,
-                ScoreRank: staticOnly.ScoreRank,
-                ScoreRankOf: staticOnly.ScoreRankOf,
-                ApRatePct: staticOnly.ApRatePct,
-                ApRank: staticOnly.ApRank,
-                ApRankOf: staticOnly.ApRankOf,
-                StatsSource: DivingFishChartStatsCatalog.StaticDifficultySource);
-        }
-
-        return default;
     }
 
     private sealed record EvaluatedChartScore(
@@ -1668,16 +1501,7 @@ public sealed class MaiMaiPlayerChatTools
         int? TrueBreak = null,
         int? ExBreak = null,
         int? BreakSlide = null,
-        double? TrueBreakRatioPct = null,
-        double? FittedDs = null,
-        double? DeltaDs = null,
-        double? BandPct = null,
-        int? ScoreRank = null,
-        int? ScoreRankOf = null,
-        double? ApRatePct = null,
-        int? ApRank = null,
-        int? ApRankOf = null,
-        string? StatsSource = null);
+        double? TrueBreakRatioPct = null);
 
     private EvaluatedChartScore CreateEvaluated(
         MaiMaiSong? song,
@@ -1685,8 +1509,6 @@ public sealed class MaiMaiPlayerChatTools
         SongScore? score,
         ComputedB50 computed,
         Ma2CatalogSnapshot? chartCatalog,
-        RecommendationDifficultyCatalog? diffCatalog,
-        DivingFishChartStatsCatalog? divingFishStats = null,
         bool includeBreakDetail = false)
     {
         var songId = song?.Id ?? score!.Id;
@@ -1736,8 +1558,6 @@ public sealed class MaiMaiPlayerChatTools
             trueBreakRatioPct = Math.Round(100.0 * ma2Feat.TrueBreakCount / ma2Feat.TotalBreakCount, 1);
         }
 
-        var stats = ResolveChartStats(songId, levelIdx, ds, diffCatalog, divingFishStats);
-
         var maxDx = score is { MaxDx: > 0 }
             ? score.MaxDx
             : (totalNotes.HasValue ? totalNotes.Value * 3L : 0L);
@@ -1770,16 +1590,7 @@ public sealed class MaiMaiPlayerChatTools
                 TrueBreak: trueBreak,
                 ExBreak: exBreak,
                 BreakSlide: breakSlide,
-                TrueBreakRatioPct: trueBreakRatioPct,
-                FittedDs: stats.FittedDs,
-                DeltaDs: stats.DeltaDs,
-                BandPct: stats.BandPct,
-                ScoreRank: stats.ScoreRank,
-                ScoreRankOf: stats.ScoreRankOf,
-                ApRatePct: stats.ApRatePct,
-                ApRank: stats.ApRank,
-                ApRankOf: stats.ApRankOf,
-                StatsSource: stats.StatsSource);
+                TrueBreakRatioPct: trueBreakRatioPct);
         }
 
         var ach = Math.Round(score.Achievement, 4);
@@ -1834,19 +1645,10 @@ public sealed class MaiMaiPlayerChatTools
             TrueBreak: trueBreak,
             ExBreak: exBreak,
             BreakSlide: breakSlide,
-            TrueBreakRatioPct: trueBreakRatioPct,
-            FittedDs: stats.FittedDs,
-            DeltaDs: stats.DeltaDs,
-            BandPct: stats.BandPct,
-            ScoreRank: stats.ScoreRank,
-            ScoreRankOf: stats.ScoreRankOf,
-            ApRatePct: stats.ApRatePct,
-            ApRank: stats.ApRank,
-            ApRankOf: stats.ApRankOf,
-            StatsSource: stats.StatsSource);
+            TrueBreakRatioPct: trueBreakRatioPct);
     }
 
-    private static JObject ToItemJson(EvaluatedChartScore x, bool includeStats, bool includeBreakDetail)
+    private static JObject ToItemJson(EvaluatedChartScore x, bool includeBreakDetail)
     {
         var obj = new JObject
         {
@@ -1891,23 +1693,6 @@ public sealed class MaiMaiPlayerChatTools
             }
         }
 
-        if (includeStats)
-        {
-            if (x.FittedDs.HasValue) obj["fittedDs"] = Math.Round(x.FittedDs.Value, 3);
-            if (x.DeltaDs.HasValue) obj["deltaDs"] = Math.Round(x.DeltaDs.Value, 3);
-            if (x.BandPct.HasValue) obj["bandPct"] = Math.Round(x.BandPct.Value, 1);
-            if (x.ScoreRank.HasValue && x.ScoreRankOf.HasValue)
-                obj["scoreRankInDs"] = $"{x.ScoreRank.Value}/{x.ScoreRankOf.Value}";
-            if (x.ApRatePct.HasValue) obj["ssspToApRatePct"] = Math.Round(x.ApRatePct.Value, 1);
-            if (x.ApRank.HasValue && x.ApRankOf.HasValue)
-                obj["apDifficultyRankInDs"] = $"{x.ApRank.Value}/{x.ApRankOf.Value}";
-            if (!string.IsNullOrEmpty(x.StatsSource) &&
-                (x.FittedDs.HasValue || x.BandPct.HasValue || x.ApRatePct.HasValue))
-            {
-                obj["statsSource"] = x.StatsSource;
-            }
-        }
-
         return obj;
     }
 
@@ -1917,9 +1702,7 @@ public sealed class MaiMaiPlayerChatTools
         double? minDs,
         double? maxDs,
         int? levelIndex,
-        string? version,
-        RecommendationDifficultyCatalog diffCatalog,
-        DivingFishChartStatsCatalog divingFishStats)
+        string? version)
     {
         var list = new List<EvaluatedChartScore>();
         foreach (var rawScore in dataset.Scores.Values)
@@ -1935,15 +1718,14 @@ public sealed class MaiMaiPlayerChatTools
             if (maxDs.HasValue && ds > maxDs.Value + 0.001) continue;
             if (!string.IsNullOrWhiteSpace(version) && (song is null || !MatchesVersionFilter(song.Version, version))) continue;
 
-            list.Add(CreateEvaluated(song, idx, score, computed, chartCatalog: null, diffCatalog, divingFishStats, includeBreakDetail: false));
+            list.Add(CreateEvaluated(song, idx, score, computed, chartCatalog: null, includeBreakDetail: false));
         }
         return list;
     }
 
     private static JObject BuildBandSummaryJson(
         IReadOnlyList<EvaluatedChartScore> candidates,
-        bool includeRepresentativeCharts,
-        bool includeStatsInRepresentative)
+        bool includeRepresentativeCharts)
     {
         var played = candidates.Where(c => c.Played).ToList();
 
@@ -2015,9 +1797,9 @@ public sealed class MaiMaiPlayerChatTools
             played
                 .Where(c => c.Ach >= 99.5 - 1e-9 && c.Ach < 100.0 - 1e-9)
                 .OrderByDescending(c => c.Ach)
-                .ThenByDescending(ComputeSilentEffectiveDifficulty)
                 .ThenByDescending(c => c.Ds)
                 .ThenBy(c => c.SongId)
+                .ThenBy(c => c.LevelIndex)
                 .Take(5)
                 .Select(c => new JObject
                 {
@@ -2038,15 +1820,13 @@ public sealed class MaiMaiPlayerChatTools
 
         if (includeRepresentativeCharts)
         {
-            summary["representativeCharts"] = BuildRepresentativeChartsJson(played, includeStatsInRepresentative);
+            summary["representativeCharts"] = BuildRepresentativeChartsJson(played);
         }
 
         return summary;
     }
 
-    private static JArray BuildRepresentativeChartsJson(
-        IReadOnlyList<EvaluatedChartScore> played,
-        bool includeStats)
+    private static JArray BuildRepresentativeChartsJson(IReadOnlyList<EvaluatedChartScore> played)
     {
         if (played.Count == 0) return [];
 
@@ -2055,10 +1835,11 @@ public sealed class MaiMaiPlayerChatTools
         var pool = qualityPool.Count > 0 ? qualityPool : played;
 
         var selected = pool
-            .OrderByDescending(ComputeSilentRepresentativeScore)
-            .ThenByDescending(ComputeSilentEffectiveDifficulty)
+            .OrderByDescending(ComputeRepresentativeScore)
+            .ThenByDescending(c => c.Ds)
             .ThenByDescending(c => c.Ach)
             .ThenBy(c => c.SongId)
+            .ThenBy(c => c.LevelIndex)
             .Take(6)
             .ToList();
 
@@ -2078,38 +1859,13 @@ public sealed class MaiMaiPlayerChatTools
                 ["fs"] = c.Fs
             };
 
-            if (includeStats)
-            {
-                if (c.FittedDs.HasValue) obj["fittedDs"] = Math.Round(c.FittedDs.Value, 3);
-                if (c.DeltaDs.HasValue) obj["deltaDs"] = Math.Round(c.DeltaDs.Value, 3);
-                if (!string.IsNullOrEmpty(c.StatsSource) && c.FittedDs.HasValue)
-                    obj["statsSource"] = c.StatsSource;
-            }
-
             arr.Add(obj);
         }
         return arr;
     }
 
-    private static double ComputeSilentEffectiveDifficulty(EvaluatedChartScore c)
+    private static double ComputeRepresentativeScore(EvaluatedChartScore c)
     {
-        if (c.FittedDs is { } fitted && double.IsFinite(fitted) && fitted > 0)
-        {
-            return fitted;
-        }
-
-        if (c.BandPct is { } bandPct && double.IsFinite(bandPct))
-        {
-            // Map 0..100 within-band percentile around official DS (-0.45..+0.45) when fitted_ds is unavailable.
-            return c.Ds + ((bandPct - 50.0) / 50.0) * 0.45;
-        }
-
-        return c.Ds;
-    }
-
-    private static double ComputeSilentRepresentativeScore(EvaluatedChartScore c)
-    {
-        var effectiveDs = ComputeSilentEffectiveDifficulty(c);
         var ach = c.Ach;
 
         double achAdjustment;
@@ -2148,11 +1904,7 @@ public sealed class MaiMaiPlayerChatTools
             _ => 0.0
         };
 
-        var apDifficultyBonus = fcLv >= 3 && c.ApRatePct is { } apRate && apRate < 25.0
-            ? Math.Clamp((25.0 - apRate) * 0.008, 0.0, 0.20)
-            : 0.0;
-
-        return effectiveDs + achAdjustment + badgeBonus + apDifficultyBonus;
+        return c.Ds + achAdjustment + badgeBonus;
     }
 
     private static string DifficultyBucketKey(int levelIdx) => levelIdx switch
@@ -2170,8 +1922,7 @@ public sealed class MaiMaiPlayerChatTools
         MaiMaiPlayerTarget target,
         ComputedB50 computed,
         IReadOnlyList<EvaluatedChartScore> filteredPlayed,
-        string fallbackLabel,
-        bool includeStats)
+        string fallbackLabel)
     {
         var obj = new JObject
         {
@@ -2185,8 +1936,8 @@ public sealed class MaiMaiPlayerChatTools
                 ["b35"] = computed.Summary.B35Sum,
                 ["b15"] = computed.Summary.B15Sum
             },
-            ["bandSummary"] = BuildBandSummaryJson(filteredPlayed, includeRepresentativeCharts: false, includeStatsInRepresentative: false),
-            ["representativeCharts"] = BuildRepresentativeChartsJson(filteredPlayed, includeStats)
+            ["bandSummary"] = BuildBandSummaryJson(filteredPlayed, includeRepresentativeCharts: false),
+            ["representativeCharts"] = BuildRepresentativeChartsJson(filteredPlayed)
         };
 
         if (!string.IsNullOrWhiteSpace(dataset.PrivacyNote))
@@ -2201,13 +1952,11 @@ public sealed class MaiMaiPlayerChatTools
         EvaluatedChartScore ChartA,
         EvaluatedChartScore ChartB,
         double SignedGapPct,
-        double AbsGapPct,
-        double EffectiveDs);
+        double AbsGapPct);
 
     private static JObject BuildHeadToHeadJson(
         IReadOnlyList<EvaluatedChartScore> filteredA,
-        IReadOnlyList<EvaluatedChartScore> filteredB,
-        bool includeStats)
+        IReadOnlyList<EvaluatedChartScore> filteredB)
     {
         var mapB = new Dictionary<(long SongId, int LevelIdx), EvaluatedChartScore>(filteredB.Count);
         foreach (var b in filteredB)
@@ -2237,8 +1986,7 @@ public sealed class MaiMaiPlayerChatTools
                 ChartA: a,
                 ChartB: b,
                 SignedGapPct: signedGap,
-                AbsGapPct: absGap,
-                EffectiveDs: ComputeSilentEffectiveDifficulty(a)));
+                AbsGapPct: absGap));
         }
 
         double ComputeWinPriority(SharedMatchup m, double winnerAch, double loserAch)
@@ -2247,7 +1995,7 @@ public sealed class MaiMaiPlayerChatTools
                             (winnerAch >= 100.0 && loserAch < 100.0 ? 0.4 : 0.0);
             var meaningfulDelta = Math.Min(m.AbsGapPct, 2.5) + tierDelta;
             if (loserAch < 97.0) meaningfulDelta *= 0.45;
-            return (m.EffectiveDs - 10.0) * 1.15 + meaningfulDelta;
+            return (m.ChartA.Ds - 10.0) * 1.15 + meaningfulDelta;
         }
 
         JObject ToMatchupJson(SharedMatchup m, bool includeWinner)
@@ -2268,12 +2016,6 @@ public sealed class MaiMaiPlayerChatTools
                 item["winner"] = m.SignedGapPct > 1e-6 ? "A" : (m.SignedGapPct < -1e-6 ? "B" : "draw");
             }
 
-            if (includeStats)
-            {
-                if (m.ChartA.FittedDs.HasValue) item["fittedDs"] = Math.Round(m.ChartA.FittedDs.Value, 3);
-                if (m.ChartA.DeltaDs.HasValue) item["deltaDs"] = Math.Round(m.ChartA.DeltaDs.Value, 3);
-            }
-
             return item;
         }
 
@@ -2282,6 +2024,7 @@ public sealed class MaiMaiPlayerChatTools
             .OrderByDescending(m => ComputeWinPriority(m, m.ChartA.Ach, m.ChartB.Ach))
             .ThenByDescending(m => m.AbsGapPct)
             .ThenBy(m => m.ChartA.SongId)
+            .ThenBy(m => m.ChartA.LevelIndex)
             .Take(4)
             .Select(m => ToMatchupJson(m, includeWinner: false));
 
@@ -2290,6 +2033,7 @@ public sealed class MaiMaiPlayerChatTools
             .OrderByDescending(m => ComputeWinPriority(m, m.ChartB.Ach, m.ChartA.Ach))
             .ThenByDescending(m => m.AbsGapPct)
             .ThenBy(m => m.ChartA.SongId)
+            .ThenBy(m => m.ChartA.LevelIndex)
             .Take(4)
             .Select(m => ToMatchupJson(m, includeWinner: false));
 
@@ -2297,9 +2041,10 @@ public sealed class MaiMaiPlayerChatTools
         var closePool = highQualityShared.Count > 0 ? highQualityShared : shared;
         var closestMatchups = closePool
             .OrderBy(m => m.AbsGapPct)
-            .ThenByDescending(m => m.EffectiveDs)
+            .ThenByDescending(m => m.ChartA.Ds)
             .ThenByDescending(m => Math.Max(m.ChartA.Ach, m.ChartB.Ach))
             .ThenBy(m => m.ChartA.SongId)
+            .ThenBy(m => m.ChartA.LevelIndex)
             .Take(3)
             .Select(m => ToMatchupJson(m, includeWinner: true));
 
@@ -2463,21 +2208,6 @@ public sealed class MaiMaiPlayerChatTools
                 .OrderByDescending(x => x.TotalNotes!.Value)
                 .ThenByDescending(x => x.Ds),
 
-            "fitted_ds_desc" => items
-                .Where(x => x.FittedDs.HasValue)
-                .OrderByDescending(x => x.FittedDs!.Value)
-                .ThenByDescending(x => x.Ds),
-
-            "fitted_ds_asc" => items
-                .Where(x => x.FittedDs.HasValue)
-                .OrderBy(x => x.FittedDs!.Value)
-                .ThenBy(x => x.Ds),
-
-            "ap_hardest" => items
-                .Where(x => x.ApRatePct.HasValue)
-                .OrderBy(x => x.ApRatePct!.Value)
-                .ThenByDescending(x => x.Ds),
-
             _ => items // ra_desc
                 .OrderByDescending(x => x.Played)
                 .ThenByDescending(x => x.Ra)
@@ -2546,21 +2276,6 @@ public sealed class MaiMaiPlayerChatTools
             }
         }
         return byCharter;
-    }
-
-    private static bool IsThresholdReached(
-        PlateData.Threshold threshold,
-        SongScore? score,
-        MaiMaiSong song,
-        int levelIdx)
-    {
-        if (score is null) return false;
-        if (threshold.Dim == PlateData.Dimension.DxScore)
-        {
-            var maxDx = levelIdx < song.Charts.Count ? song.Charts[levelIdx].Notes.Sum() * 3 : 0;
-            return PlateData.DxScoreStar(score.DxScore, maxDx) >= threshold.Level;
-        }
-        return PlateData.LevelOf(threshold.Dim, score) >= threshold.Level;
     }
 
     private SongScore NormalizeScore(SongScore score, MaiMaiSong? song) => NormalizeScoreStatic(score, song);

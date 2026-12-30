@@ -509,7 +509,10 @@ public class P0MaiMaiCoreTest
     [Test]
     public async Task YearSummary_GroupFriend_SendsTokenViaDm_AndTempChatRepliesDirectly()
     {
-        var (provider, queue, sender, driver, dispatcher) = CreateHarness(isFriend: true);
+        // 编辑链接会生成版本快照。提供离线曲库，避免依赖水鱼或临时目录中不存在的 SongInfo.json。
+        using var http = new HttpTest();
+        var (provider, queue, sender, driver, dispatcher) = CreateHarness(
+            isFriend: true, overrideSongs: [CreateSong(8, false, "maimai")]);
         await using var _ = provider;
         driver.FriendIds.Add(66002);
 

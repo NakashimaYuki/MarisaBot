@@ -662,7 +662,7 @@ public class P0AiResilienceTest
         Assert.That(prompt, Does.Contain("戒掉四件套复读"));
         Assert.That(prompt, Does.Contain("严禁当“数据库报数器”"));
         Assert.That(prompt, Does.Contain("机械报数列表"));
-        Assert.That(prompt, Does.Contain("include_stats=true"));
+        Assert.That(prompt, Does.Not.Contain("include_stats").And.Not.Contain("query_maimai_difficulty_rank"));
         Assert.That(prompt, Does.Contain("include_break_detail=true"));
         Assert.That(prompt, Does.Contain("严禁串台"));
         Assert.That(prompt, Does.Contain("chartProfile"));

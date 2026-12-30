@@ -470,14 +470,18 @@ public class MarisaChatContextFixTest
             Assert.That(prompt, Does.Not.Contain("无保护绝赞"));
             Assert.That(prompt, Does.Not.Contain("真绝赞50"));
 
-            // Anti-boilerplate & general anti-count-chanting ("数据库报数器") + opt-in stats rule
+            // Keep chart commentary qualitative unless the user asks for exact counts.
             Assert.That(prompt, Does.Contain("戒掉四件套复读"));
             Assert.That(prompt, Does.Contain("严禁当“数据库报数器”"));
             Assert.That(prompt, Does.Contain("防蹭条数/双押占比/滑条数/物量数"));
             Assert.That(prompt, Does.Contain("机械报数列表"));
             Assert.That(prompt, Does.Contain("不要照抄里面的词"));
-            Assert.That(prompt, Does.Contain("不要主动报拟合定数"));
-            Assert.That(prompt, Does.Contain("include_stats=true"));
+            Assert.That(prompt, Does.Not.Contain("include_stats").And.Not.Contain("query_maimai_difficulty_rank"));
+            Assert.That(prompt, Does.Contain("search_maimai_songs").And.Contain("min_ds").And.Contain("max_ds")
+                .And.Contain("google_search 查舞萌玩家社区").And.Contain("严禁编造拟合定数"));
+            Assert.That(prompt, Does.Contain("mai 曲线 <歌名>").And.Contain("mai 曲线 定数 <定数>").And.Contain("mai 含金量分析"));
+            Assert.That(prompt, Does.Contain("难度排行或社区共识被质疑时，必须重新用 google_search")
+                .And.Contain("护短嘴硬到底只适用于玩笑和个人喜好"));
             Assert.That(prompt, Does.Contain("include_break_detail=true"));
 
             // Casual chat / banter anti-bleed guardrail

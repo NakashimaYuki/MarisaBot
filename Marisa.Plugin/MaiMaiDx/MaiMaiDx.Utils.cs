@@ -2240,18 +2240,7 @@ public partial class MaiMaiDx
         foreach (var p in pairs)
         {
             var sc = scores.GetValueOrDefault((p.Song.Id, p.LevelIdx));
-            bool reached;
-            if (query.Threshold.Dim == PlateData.Dimension.DxScore)
-            {
-                var maxDx = p.LevelIdx < p.Song.Charts.Count ? p.Song.Charts[p.LevelIdx].Notes.Sum() * 3L : 0L;
-                reached = sc != null && PlateData.DxScoreStar(sc.DxScore, maxDx) >= query.Threshold.Level;
-            }
-            else
-            {
-                reached = sc != null && PlateData.LevelOf(query.Threshold.Dim, sc) >= query.Threshold.Level;
-            }
-
-            if (reached) doneCount++;
+            if (PlateData.IsSatisfied(query.Threshold, sc, p.Song, p.LevelIdx)) doneCount++;
             else remaining.Add((p.Constant, p.LevelIdx, p.Song, sc));
         }
 

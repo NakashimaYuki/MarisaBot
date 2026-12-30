@@ -606,6 +606,73 @@ public class Stage2MaiWiringTest
     #region 5. Universal BotCardSnapshot Recording (Kadai, Plate, ValueAnalysis, Versus)
 
     [Test]
+    public async Task NativeCurveValueAndHowToCommands_RemainAvailableWithFittedData()
+    {
+        const long qq = 100019, group = 20019;
+        var plugin = CreateConfiguredPlugin(out _, out _, out var cards);
+        var path = Path.Combine(ConfigurationManager.Configuration.MaiMai.ResourcePath, "difficulty_curves.json");
+        using var loaded = new LoadedDifficultyStats(RecommendationDifficultyCatalog.FromJson(File.ReadAllText(path)));
+        var song = plugin.SongDb.SongList.Single(s => s.Id == 834);
+        var score = CreateScore(song.Id, 3, 100.55, song.Constants[3], title: song.Title);
+        var rating = new DxRating { Nickname = "Alice", OldScores = [score], NewScores = [] };
+        var fetcher = new FakeDataFetcher(plugin.SongDb, "Alice", new() { [(song.Id, 3)] = score }, rating);
+        SetInternalProp(plugin, "ResolvePlayerOverride",
+            new Func<Message, bool, ResolvedPlayer>((_, _) => new ResolvedPlayer(qq, null, true, fetcher)));
+        await using var harness = CreateHarness(plugin);
+        await harness.DispatchAsync(CreateMessage(harness.Sender, "mai 曲线 834", qq, group));
+        await harness.DispatchAsync(CreateMessage(harness.Sender, "mai 曲线 定数 14.9", qq, group, 2));
+        await harness.DispatchAsync(CreateMessage(harness.Sender, "mai 含金量分析", qq, group, 3));
+        Assert.That(harness.Sent.Count, Is.EqualTo(3));
+        foreach (var sent in harness.Sent)
+            Assert.That(sent.MessageChain.Messages.OfType<MessageDataImage>().Count(), Is.EqualTo(1));
+        Assert.That(cards.TryGet(group, harness.SentIds[2], out var card), Is.True);
+        Assert.That(card.Kind, Is.EqualTo(BotCardKind.MaiMaiValueAnalysis));
+        Assert.That(card.StructuredSummary, Does.Contain("拟合曲线=1").And.Contain("拟合="));
+
+        await harness.DispatchAsync(CreateMessage(harness.Sender, "mai howto 1", qq, group, 4));
+        Assert.That(harness.Sent[^1].MessageChain.Text, Does.Contain("无需推分到 1"));
+    }
+
+    [Test]
+    public async Task Plate_OnlyTruncatesTheImage_AndSnapshotsAllSelectedCharts()
+    {
+        const string title = "真超檄橙晓桃樱紫堇白雪辉熊爽祭双镜彩丸将完成表";
+        const long qq = 100018, group = 20018;
+        var plugin = CreateConfiguredPlugin(out _, out _, out var cards);
+        var songs = plugin.SongDb.SongList;
+        Assert.That(PlateData.TryParse("舞将完成表", [], [], out var mai, out _), Is.True);
+        var old = PlateData.SelectCharts(mai!, songs);
+        Assert.That(old.Count(p => p.LevelIdx == 3), Is.EqualTo(517));
+        Assert.That(old.Count(p => p.LevelIdx == 4), Is.EqualTo(59));
+        Assert.That(old.Count, Is.LessThanOrEqualTo(MaiMaiDraw.MaxPlateRenderCharts));
+
+        Assert.That(PlateData.TryParse(title, [], [], out var query, out _), Is.True);
+        var pairs = PlateData.SelectCharts(query!, songs);
+        var scores = pairs.Where(t => t.Song.Levels[t.LevelIdx] == "13")
+            .ToDictionary(t => (t.Song.Id, t.LevelIdx), t => CreateScore(t.Song.Id, t.LevelIdx, 100, t.Constant));
+        var fetcher = new FakeDataFetcher(plugin.SongDb, "Alice", scores, new DxRating { Nickname = "Alice" });
+        SetInternalProp(plugin, "ResolvePlayerOverride",
+            new Func<Message, bool, ResolvedPlayer>((_, _) => new ResolvedPlayer(qq, null, true, fetcher)));
+        await using var harness = CreateHarness(plugin);
+        await harness.DispatchAsync(CreateMessage(harness.Sender, "mai 舞将完成表", qq, group));
+        var normal = harness.Sent.Single().MessageChain.Messages;
+        Assert.That(normal.OfType<MessageDataImage>().Count(), Is.EqualTo(1));
+        Assert.That(normal.OfType<MessageDataText>(), Is.Empty);
+
+        await harness.DispatchAsync(CreateMessage(harness.Sender, "mai " + title, qq, group, messageId: 2));
+        Assert.That(harness.Sent.Count, Is.EqualTo(2));
+        var reply = harness.Sent[^1].MessageChain;
+        Assert.That(reply.Messages.OfType<MessageDataImage>().Count(), Is.EqualTo(1));
+        Assert.That(reply.Messages.OfType<MessageDataText>().Count(), Is.EqualTo(1));
+        Assert.That(reply.Text, Does.Contain("已完成 337 / 1188，剩余 851").And.Contain("≥13+ 共 507 张"));
+        Assert.That(cards.TryGet(group, harness.SentIds[^1], out var card), Is.True);
+        Assert.That(card.Title, Is.EqualTo(title));
+        Assert.That(card.ExtraData!["total"], Is.EqualTo("1188"));
+        Assert.That(card.ExtraData["done"], Is.EqualTo("337"));
+        Assert.That(card.ExtraData["remaining"], Is.EqualTo("851"));
+    }
+
+    [Test]
     public async Task CardCommands_RecordBotCardSnapshots_ForKadaiPlateValueAnalysisAndVersus()
     {
         var plugin = CreateConfiguredPlugin(out _, out _, out var cardStore);

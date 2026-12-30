@@ -1131,7 +1131,6 @@ public class MaiMaiChartGuideTest
 
             var rawMaiTools = new MaiMaiChatTools(
                 songDb,
-                RecommendationDifficultyCatalog.Empty,
                 () => new Dictionary<long, IReadOnlyList<MaiMaiSongTitleEntry>>(),
                 () => [],
                 () => [],
